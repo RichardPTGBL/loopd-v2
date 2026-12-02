@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import multipart from "@fastify/multipart";
 import { z } from "zod";
+import { registerAccount } from "./account";
 import { registerAuthoryContract } from "./authory";
 import { createPool, type Pool } from "./db";
 import { registerProduct, type ProductOptions } from "./events";
@@ -65,6 +66,11 @@ export async function createServer(options: ServerOptions = {}) {
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
   });
+  registerAccount(app, {
+    pool,
+    sessionSecret,
+    objectStore,
+  });
   registerGuest(app, {
     pool,
     objectStore,
@@ -75,8 +81,12 @@ export async function createServer(options: ServerOptions = {}) {
     app.post("/dev/session", async (_request, reply) => {
       const accountId = "00000000-0000-4000-8000-000000000001";
       await pool.query(
-        `insert into account (id, account_name) values ($1, 'Local')
-         on conflict (id) do update set account_name = excluded.account_name`,
+        `insert into account (id, account_name, given_name, family_name)
+         values ($1, 'Local', 'Local', 'User')
+         on conflict (id) do update set
+           account_name = excluded.account_name,
+           given_name = excluded.given_name,
+           family_name = excluded.family_name`,
         [accountId],
       );
       return reply.header("set-cookie", sessionCookie(signSession(accountId, sessionSecret))).send({

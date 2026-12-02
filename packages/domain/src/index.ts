@@ -35,5 +35,8 @@ export {
   tokenResponseSchema,
 } from "./authory-contract";
 
+export { agencyBundleFor, agencyBundles } from "./agency-config";
+export type { AgencyBundle, AgencyBundleSize } from "./agency-config";
+
 export { limitsFor, planConfig } from "./plan-config";
 export type { PlanLimits, PlanName } from "./plan-config";

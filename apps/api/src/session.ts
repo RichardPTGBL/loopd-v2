@@ -65,6 +65,10 @@ export function sessionCookie(token: string): string {
   return `${cookieName}=${token}; HttpOnly; Path=/; SameSite=Lax`;
 }
 
+export function clearSessionCookie(): string {
+  return `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
+}
+
 function readCookie(header: string | undefined, name: string): string | null {
   if (!header) {
     return null;
