@@ -2,11 +2,11 @@
 
 Wave 3 custom guest fields are in progress on `ws/w3-guest-fields`. The brief is `docs/work/W3-guest-fields.md`. Plus and Pro organisers can define guest form fields. Guests answer them on sign-in.
 
-i18n (English / German / Arabic and Arabic RTL), profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
+Video upload through ffmpeg, i18n (English / German / Arabic and Arabic RTL), profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 
-The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Video upload wiring may sit on a separate branch.
+The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Loopd video upload now enqueues through the worker onto that service when S3 signing is configured.
 
 Wave 1 is on `main`. The local API serves the Authory contract. Member sign-in is still waiting on Authory’s Better Auth configuration.
 

@@ -6,6 +6,7 @@ import { createServer } from "./server";
 import { createPool, migrate } from "./db";
 import { createMemoryStore } from "./objects";
 import { processThumbnail } from "./thumbnail";
+import { processVideo } from "./video";
 import { signSession } from "./session";
 
 const databaseUrl = process.env.DATABASE_URL ?? "postgres://loopd:loopd@localhost:5432/loopd";
@@ -226,11 +227,13 @@ test("an upload over the storage cap stores nothing", async () => {
 });
 
 test("a video is rejected while the event switch is off", async () => {
+  const store = createMemoryStore();
   const app = await createServer({
     pool,
     sessionSecret,
-    objectStore: createMemoryStore(),
+    objectStore: store,
     plans: tinyPlans,
+    enqueueVideo: async (assetId) => processVideo({ pool, objectStore: store }, assetId),
   });
   const owner = cookie(ownerId);
   const created = await app.inject({
@@ -250,6 +253,51 @@ test("a video is rejected while the event switch is off", async () => {
   });
   assert.equal(response.statusCode, 400);
   assert.equal(response.json().error, "video_not_allowed");
+  await app.close();
+});
+
+test("a plus event stores a video through the processor", async () => {
+  const store = createMemoryStore();
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: store,
+    plans: tinyPlans,
+    enqueueVideo: async (assetId) => processVideo({ pool, objectStore: store }, assetId),
+  });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Reel" },
+  });
+  const event = created.json();
+  await pool.query(`update event set event_level = 'plus', videos_allowed = true where event_uuid = $1`, [
+    event.event_uuid,
+  ]);
+  const clip = Buffer.from("fake-video-bytes");
+  const uploaded = await app.inject({
+    method: "POST",
+    url: "/file/upload",
+    headers: {
+      cookie: owner,
+      "content-type": "multipart/form-data; boundary=loopd",
+    },
+    payload: formBody(event.event_id, clip, "clip.mp4", "video/mp4"),
+  });
+  assert.equal(uploaded.statusCode, 201);
+  assert.equal(uploaded.json().content_type, "video");
+  assert.equal(uploaded.json().status, "processing");
+  const row = await pool.query<{ object_key: string | null; thumbnail_key: string | null; mime_type: string }>(
+    `select object_key, thumbnail_key, mime_type from user_asset where id = $1`,
+    [uploaded.json().id],
+  );
+  assert.equal(row.rows[0].mime_type, "video/mp4");
+  assert.ok(row.rows[0].object_key);
+  assert.ok(row.rows[0].thumbnail_key);
+  assert.ok(await store.get(row.rows[0].object_key!));
+  assert.ok(await store.get(row.rows[0].thumbnail_key!));
   await app.close();
 });
 

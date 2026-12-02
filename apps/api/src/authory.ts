@@ -310,6 +310,7 @@ export function registerAuthoryContract(app: FastifyInstance, options: ContractO
        where a.event_uuid = $1
          and a.deleted = 0
          and a.asset_visible = 1
+         and a.object_key is not null
          and ($2::text is null or f.name = $2)
          and ($3::timestamptz is null or a.created_at > $3)
          and ($4::timestamptz is null or (a.created_at, a.id) > ($4::timestamptz, $5::uuid))
