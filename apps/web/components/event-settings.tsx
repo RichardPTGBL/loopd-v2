@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type EventItem } from "../lib/api";
-import { Notice, sessionMessage, Shell } from "./shell";
+import { sessionMessage, Shell, Status } from "./shell";
 
 const tabs = [
   ["general", "General"],
@@ -81,7 +81,7 @@ export function EventSettings({ eventId, tab }: { eventId: string; tab: string }
             </Link>
           ))}
         </nav>
-        {message ? <div className="mt-6"><Notice>{message}</Notice></div> : null}
+        {message ? <div className="mt-6"><Status message={message} /></div> : null}
         {event && active === "general" ? <GeneralForm event={event} onMessage={setMessage} /> : null}
         {event && active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
         {event && active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}

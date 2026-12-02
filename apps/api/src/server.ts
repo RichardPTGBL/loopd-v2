@@ -4,7 +4,9 @@ import { z } from "zod";
 import { registerAuthoryContract } from "./authory";
 import { createPool, type Pool } from "./db";
 import { registerProduct, type ProductOptions } from "./events";
+import { registerGuest } from "./guest";
 import { createMemoryStore, type ObjectStore } from "./objects";
+import { sessionCookie, signSession } from "./session";
 
 const healthCheck = z.object({
   status: z.literal("ok"),
@@ -63,6 +65,25 @@ export async function createServer(options: ServerOptions = {}) {
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
   });
+  registerGuest(app, {
+    pool,
+    objectStore,
+    plans: options.plans,
+    enqueueThumbnail: options.enqueueThumbnail,
+  });
+  if (process.env.NODE_ENV !== "production" && sessionSecret === "local-dev-session-secret") {
+    app.post("/dev/session", async (_request, reply) => {
+      const accountId = "00000000-0000-4000-8000-000000000001";
+      await pool.query(
+        `insert into account (id, account_name) values ($1, 'Local')
+         on conflict (id) do update set account_name = excluded.account_name`,
+        [accountId],
+      );
+      return reply.header("set-cookie", sessionCookie(signSession(accountId, sessionSecret))).send({
+        account_name: "Local",
+      });
+    });
+  }
   if (!options.pool) {
     app.addHook("onClose", async () => {
       await pool.end();

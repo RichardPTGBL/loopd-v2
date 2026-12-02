@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type EventItem, type MediaItem } from "../lib/api";
-import { Notice, sessionMessage, Shell } from "./shell";
+import { sessionMessage, Shell, Status } from "./shell";
 
 export function EventHome({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<EventItem | null>(null);
@@ -56,7 +56,7 @@ export function EventHome({ eventId }: { eventId: string }) {
           Photo wall
         </Link>
       </div>
-      {message ? <div className="px-6"><Notice>{message}</Notice></div> : null}
+      {message ? <div className="px-6"><Status message={message} /></div> : null}
     </Shell>
   );
 }

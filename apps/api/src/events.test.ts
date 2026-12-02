@@ -26,7 +26,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
+    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Editor')`, [
     ownerId,
@@ -376,6 +376,66 @@ test("settings save general fields, reject a free plan change, and store an invi
   await app.close();
 });
 
+test("a guest can sign in, upload a photo, and list it on the wall", async () => {
+  const store = createMemoryStore();
+  const app = await createServer({ pool, sessionSecret, objectStore: store, plans: tinyPlans });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Harbour" },
+  });
+  const event = created.json();
+  const guestEvent = await app.inject({ method: "GET", url: `/events/guest/${event.event_id}` });
+  assert.equal(guestEvent.statusCode, 200);
+  assert.equal(guestEvent.json().welcome_title, "Harbour");
+  const signedIn = await app.inject({
+    method: "POST",
+    url: "/guest/signin",
+    payload: { event_id: event.event_id, name: "Alex", email: "alex@example.com", consent: true },
+  });
+  assert.equal(signedIn.statusCode, 201);
+  const photo = await jpeg(64);
+  const guestId = signedIn.json().id as string;
+  const payload = guestFormBody(guestId, photo);
+  const uploaded = await app.inject({
+    method: "POST",
+    url: `/file/guest-upload/${event.event_id}`,
+    headers: {
+      "content-type": "multipart/form-data; boundary=loopd",
+      "content-length": String(payload.length),
+    },
+    payload,
+  });
+  assert.equal(uploaded.statusCode, 201);
+  const listed = await app.inject({ method: "GET", url: `/file/guest-list/${event.event_id}` });
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.json().items.length, 1);
+  assert.equal(listed.json().items[0].guest_name, "Alex");
+  await app.close();
+});
+
+test("the local session opens the event list and another secret does not", async () => {
+  const local = await createServer({
+    pool,
+    sessionSecret: "local-dev-session-secret",
+    objectStore: createMemoryStore(),
+    plans: tinyPlans,
+  });
+  const opened = await local.inject({ method: "POST", url: "/dev/session" });
+  assert.equal(opened.statusCode, 200);
+  const cookie = String(opened.headers["set-cookie"]).split(";")[0];
+  const events = await local.inject({ method: "GET", url: "/events", headers: { cookie } });
+  assert.equal(events.statusCode, 200);
+  await local.close();
+
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
+  const refused = await app.inject({ method: "POST", url: "/dev/session" });
+  assert.equal(refused.statusCode, 404);
+  await app.close();
+});
+
 function cookie(accountId: string): string {
   return `loopd_account=${signSession(accountId, sessionSecret)}`;
 }
@@ -425,6 +485,18 @@ function formBody(eventId: string, body: Buffer, filename: string, mimeType: str
       ? `--loopd\r\nContent-Disposition: form-data; name="folder_id"\r\n\r\n${folderId}\r\n`
       : "",
     `--loopd\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${mimeType}\r\n\r\n`,
+  ];
+  return Buffer.concat([
+    Buffer.from(parts.join("")),
+    body,
+    Buffer.from("\r\n--loopd--\r\n"),
+  ]);
+}
+
+function guestFormBody(guestId: string, body: Buffer): Buffer {
+  const parts = [
+    `--loopd\r\nContent-Disposition: form-data; name="guest_id"\r\n\r\n${guestId}\r\n`,
+    `--loopd\r\nContent-Disposition: form-data; name="file"; filename="guest.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
   ];
   return Buffer.concat([
     Buffer.from(parts.join("")),
