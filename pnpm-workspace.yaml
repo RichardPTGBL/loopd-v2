@@ -1,11 +1,12 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "services/*"
 
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
-  sharp: false
+  sharp: true
   unrs-resolver: false
 
 minimumReleaseAgeExclude:

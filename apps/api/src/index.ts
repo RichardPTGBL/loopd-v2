@@ -1,11 +1,14 @@
+import { Queue } from "bullmq";
 import { z } from "zod";
 import { createServer } from "./server";
 import { createPool, migrate, seedOauthClient } from "./db";
+import { createObjectStoreFromEnv } from "./objects";
 
 const env = z
   .object({
     PORT: z.coerce.number().int().positive().default(3001),
     DATABASE_URL: z.string().default("postgres://loopd:loopd@localhost:5432/loopd"),
+    VALKEY_URL: z.string().default("redis://localhost:6379"),
     LOOPD_OAUTH_CLIENT_ID: z.string().optional(),
     LOOPD_OAUTH_CLIENT_SECRET: z.string().optional(),
     LOOPD_OAUTH_REDIRECT_URIS: z.string().optional(),
@@ -22,5 +25,18 @@ if (env.LOOPD_OAUTH_CLIENT_ID && env.LOOPD_OAUTH_CLIENT_SECRET && env.LOOPD_OAUT
   });
 }
 
-const app = await createServer({ pool });
+const thumbnails = new Queue("thumbnails", {
+  connection: { url: env.VALKEY_URL },
+  prefix: "loopd",
+});
+const app = await createServer({
+  pool,
+  objectStore: createObjectStoreFromEnv(),
+  enqueueThumbnail: async (assetId) => {
+    await thumbnails.add("thumbnail", { assetId }, { jobId: assetId, removeOnComplete: 100 });
+  },
+});
+app.addHook("onClose", async () => {
+  await thumbnails.close();
+});
 await app.listen({ port: env.PORT, host: "0.0.0.0" });

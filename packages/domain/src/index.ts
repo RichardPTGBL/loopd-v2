@@ -34,3 +34,6 @@ export {
   mediaListResponseSchema,
   tokenResponseSchema,
 } from "./authory-contract";
+
+export { limitsFor, planConfig } from "./plan-config";
+export type { PlanLimits, PlanName } from "./plan-config";
