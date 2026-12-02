@@ -38,5 +38,14 @@ export {
 export { agencyBundleFor, agencyBundles } from "./agency-config";
 export type { AgencyBundle, AgencyBundleSize } from "./agency-config";
 
+export {
+  guestFieldSchema,
+  guestFieldTypes,
+  guestFieldsSchema,
+  parseGuestFields,
+  validateGuestAnswers,
+} from "./guest-fields";
+export type { GuestAnswers, GuestField, GuestFieldType } from "./guest-fields";
+
 export { limitsFor, planConfig } from "./plan-config";
 export type { PlanLimits, PlanName } from "./plan-config";

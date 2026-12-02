@@ -49,6 +49,22 @@ export type PublicEvent = {
   guest_terms_link: string | null;
   guest_require_consent: boolean;
   remove_branding: boolean;
+  custom_datafields: Array<{
+    id: string;
+    position: number;
+    title: string;
+    type: "text" | "number" | "email" | "phone" | "list";
+    prompt?: string;
+    required?: boolean;
+    min_length?: number;
+    max_length?: number;
+    pattern?: string;
+    min?: number;
+    max?: number;
+    step?: number;
+    list_options?: string[];
+    allow_other?: boolean;
+  }>;
 };
 
 export type GuestMedia = {

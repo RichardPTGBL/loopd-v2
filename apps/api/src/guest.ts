@@ -1,5 +1,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { limitsFor, type PlanLimits } from "@loopd/domain";
+import {
+  guestFieldsSchema,
+  limitsFor,
+  validateGuestAnswers,
+  type GuestField,
+  type PlanLimits,
+} from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
 import { objectKey, sourceKey, type ObjectStore } from "./objects";
@@ -44,6 +50,7 @@ type PublicEvent = {
   guest_consent_message: string;
   guest_terms_link: string | null;
   guest_require_consent: boolean;
+  custom_datafields: GuestField[];
 };
 
 const signInBody = z.object({
@@ -52,6 +59,7 @@ const signInBody = z.object({
   email: z.email(),
   marketing_opt_in: z.boolean().optional(),
   consent: z.boolean().optional(),
+  custom_data: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
 });
 
 export function registerGuest(app: FastifyInstance, options: GuestOptions) {
@@ -75,11 +83,22 @@ export function registerGuest(app: FastifyInstance, options: GuestOptions) {
     if (event.guest_require_consent && body.data.consent !== true) {
       return reply.code(400).send({ error: "consent_required" });
     }
+    const answers = validateGuestAnswers(event.custom_datafields, body.data.custom_data);
+    if (!answers.ok) {
+      return reply.code(400).send({ error: answers.error });
+    }
     const id = crypto.randomUUID();
     await options.pool.query(
-      `insert into event_guest (id, event_uuid, name, email, marketing_opt_in)
-       values ($1, $2, $3, $4, $5)`,
-      [id, event.event_uuid, body.data.name, body.data.email, body.data.marketing_opt_in ?? false],
+      `insert into event_guest (id, event_uuid, name, email, marketing_opt_in, custom_data)
+       values ($1, $2, $3, $4, $5, $6::jsonb)`,
+      [
+        id,
+        event.event_uuid,
+        body.data.name,
+        body.data.email,
+        body.data.marketing_opt_in ?? false,
+        JSON.stringify(answers.data),
+      ],
     );
     return reply.code(201).send({
       id,
@@ -257,20 +276,26 @@ function publicPayload(event: PublicEvent) {
     guest_consent_message: event.guest_consent_message,
     guest_terms_link: event.guest_terms_link,
     guest_require_consent: event.guest_require_consent,
+    custom_datafields: [...event.custom_datafields].sort((a, b) => a.position - b.position),
   };
 }
 
 async function loadPublicEvent(pool: Pool, eventId: string): Promise<PublicEvent | null> {
-  const found = await pool.query<PublicEvent>(
+  const found = await pool.query<Omit<PublicEvent, "custom_datafields"> & { custom_datafields: unknown }>(
     `select event_uuid, owner_uuid, event_id, event_name, event_date, event_level, locale, theme_colour,
             image_seconds, video_seconds, side_images, qr_code, video_sound, captions, approval_needed,
             photos_allowed, videos_allowed, text_posts_allowed, album_rights, guest_download, public_upload,
             wall_opacity, wall_blur, remove_branding, welcome_title, welcome_description, welcome_submit,
-            guest_consent_message, guest_terms_link, guest_require_consent
+            guest_consent_message, guest_terms_link, guest_require_consent, custom_datafields
      from event where event_id = $1`,
     [eventId],
   );
-  return found.rows[0] ?? null;
+  const event = found.rows[0];
+  if (!event) {
+    return null;
+  }
+  const parsed = guestFieldsSchema.safeParse(event.custom_datafields ?? []);
+  return { ...event, custom_datafields: parsed.success ? parsed.data : [] };
 }
 
 async function findGuest(pool: Pool, eventUuid: string, guestId: string) {
