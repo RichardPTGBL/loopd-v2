@@ -31,6 +31,20 @@ services:
     volumes:
       - loopd-minio:/data
 
+  ffmpeg:
+    build: ./services/ffmpeg
+    environment:
+      VALKEY_URL: redis://loopd-valkey:6379
+      FFMPEG_QUEUES: loopd,authory
+    depends_on:
+      - loopd-valkey
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
 volumes:
   loopd-postgres:
   loopd-valkey:

@@ -25,7 +25,7 @@ Cloudflare (or local hosts): **different hostnames** → Loopd vs Authory origin
 - [ ] Loopd services join Authory Compose network (or shared overlay) as **sibling** containers (`loopd-web`, `loopd-api`, optional `loopd-worker`, `loopd-postgres`)
 - [ ] Loopd **not** processes inside Authory images
 - [ ] Separate Postgres database (or instance): e.g. `loopd` DB, not Authory `core` schema
-- [ ] Valkey: separate instance **or** shared with hard prefix `loopd:` and **no** shared BullMQ queue names
+- [ ] Valkey: separate instance **or** shared with hard prefix `loopd:` and **no** shared BullMQ queue names. The ffmpeg service is the exception that consumes two prefixed queues, `loopd` / `ffmpeg` and `authory` / `ffmpeg`. See [`loopd-ffmpeg-handover.md`](loopd-ffmpeg-handover.md)
 - [ ] Independent deploy pipeline (Loopd CI ≠ Authory CI green)
 
 Illustrative service names: see foundation §7.4.

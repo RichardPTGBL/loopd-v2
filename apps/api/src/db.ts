@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -26,10 +27,13 @@ export function newToken(): string {
 }
 
 export async function migrate(pool: pg.Pool): Promise<void> {
-  const migrationPath = fileURLToPath(
-    new URL("../../../db/migrations/001_authory_contract.sql", import.meta.url),
-  );
-  await pool.query(readFileSync(migrationPath, "utf8"));
+  const directory = fileURLToPath(new URL("../../../db/migrations/", import.meta.url));
+  const files = readdirSync(directory)
+    .filter((name) => /^\d.*\.sql$/.test(name))
+    .sort();
+  for (const name of files) {
+    await pool.query(readFileSync(path.join(directory, name), "utf8"));
+  }
 }
 
 export async function seedOauthClient(
