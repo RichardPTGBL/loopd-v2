@@ -38,12 +38,12 @@ export function UploadPanel({ eventId }: { eventId: string }) {
     <Shell eventId={eventId}>
       <main className="px-5 py-8 md:pl-[45px]">
         <h1 className="text-[28px] font-extrabold">Add to album</h1>
-        <p className="mt-2 text-[#666666]">Pick photos, or add a text post.</p>
+        <p className="mt-2 text-[#666666]">Pick photos or videos, or add a text post.</p>
         <label className="mt-6 inline-flex h-12 cursor-pointer items-center rounded-md bg-[#3D38F5] px-4 font-semibold text-white">
-          Pick Photos
+          Pick media
           <input
             type="file"
-            accept="image/*"
+            accept="image/*,video/*"
             className="sr-only"
             onChange={(event) => {
               const file = event.target.files?.[0];

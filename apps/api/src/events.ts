@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitsFor, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
-import { brandingKey, objectKey, thumbnailKey, type ObjectStore } from "./objects";
+import { brandingKey, objectKey, sourceKey, thumbnailKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 import { hasSessionCookie, readSession } from "./session";
 
@@ -134,6 +134,7 @@ export type ProductOptions = {
   objectStore: ObjectStore;
   plans?: Record<string, PlanLimits>;
   enqueueThumbnail?: (assetId: string) => Promise<void>;
+  enqueueVideo?: (assetId: string) => Promise<void>;
 };
 
 export function registerProduct(app: FastifyInstance, options: ProductOptions) {
@@ -649,11 +650,24 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
         if (!event.videos_allowed) {
           return reply.code(400).send({ error: "video_not_allowed" });
         }
+        if (!options.enqueueVideo) {
+          return reply.code(400).send({ error: "video_processing_unavailable" });
+        }
         const limits = options.plans?.[event.event_level] ?? limitsFor(event.event_level);
         if (input.length > limits.videoBytes) {
           return reply.code(400).send({ error: "video_too_large" });
         }
-        return reply.code(400).send({ error: "video_processing_unavailable" });
+        const saved = await saveAsset(options, event, {
+          folderId,
+          filename: form.file.filename ?? null,
+          contentType: "video",
+          mimeType,
+          body: input,
+        });
+        if ("error" in saved) {
+          return reply.code(saved.error === "not_found" ? 404 : 400).send({ error: saved.error });
+        }
+        return reply.code(201).send(saved);
       }
       if (!mimeType.startsWith("image/")) {
         return reply.code(400).send({ error: "invalid_image" });
@@ -893,14 +907,20 @@ async function saveAsset(
   asset: {
     folderId?: string | null;
     filename: string | null;
-    contentType: "photo" | "text_post";
+    contentType: "photo" | "text_post" | "video";
     mimeType: string;
     body: Buffer;
   },
-): Promise<{ id: string; content_type: string; bytes: number; object_key: string } | { error: string }> {
+): Promise<
+  | { id: string; content_type: string; bytes: number; object_key: string | null; status?: string }
+  | { error: string }
+> {
   const limits = options.plans?.[event.event_level] ?? limitsFor(event.event_level);
   const assetId = crypto.randomUUID();
-  const key = objectKey(event.owner_uuid, event.event_uuid, assetId);
+  const key =
+    asset.contentType === "video"
+      ? sourceKey(event.owner_uuid, event.event_uuid, assetId)
+      : objectKey(event.owner_uuid, event.event_uuid, assetId);
   if (asset.folderId && !z.uuid().safeParse(asset.folderId).success) {
     return { error: "invalid_request" };
   }
@@ -933,23 +953,43 @@ async function saveAsset(
         return { error: "not_found" };
       }
     }
-    await client.query(
-      `insert into user_asset (
-         id, account_id, event_uuid, event_id, folder_id, filename, content_type, mime_type, bytes, object_key
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [
-        assetId,
-        event.owner_uuid,
-        event.event_uuid,
-        event.event_id,
-        asset.folderId ?? null,
-        asset.filename,
-        asset.contentType,
-        asset.mimeType,
-        asset.body.length,
-        key,
-      ],
-    );
+    if (asset.contentType === "video") {
+      await client.query(
+        `insert into user_asset (
+           id, account_id, event_uuid, event_id, folder_id, filename, content_type, mime_type, bytes, source_key
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          assetId,
+          event.owner_uuid,
+          event.event_uuid,
+          event.event_id,
+          asset.folderId ?? null,
+          asset.filename,
+          asset.contentType,
+          asset.mimeType,
+          asset.body.length,
+          key,
+        ],
+      );
+    } else {
+      await client.query(
+        `insert into user_asset (
+           id, account_id, event_uuid, event_id, folder_id, filename, content_type, mime_type, bytes, object_key
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          assetId,
+          event.owner_uuid,
+          event.event_uuid,
+          event.event_id,
+          asset.folderId ?? null,
+          asset.filename,
+          asset.contentType,
+          asset.mimeType,
+          asset.body.length,
+          key,
+        ],
+      );
+    }
     await options.objectStore.put(key, asset.body, asset.mimeType);
     await client.query("commit");
   } catch (error) {
@@ -965,6 +1005,20 @@ async function saveAsset(
     } catch {
       // The photo is already stored. A later delivery can write the thumbnail.
     }
+  }
+  if (asset.contentType === "video") {
+    try {
+      await options.enqueueVideo?.(assetId);
+    } catch {
+      // Source is stored. A later worker delivery can finish the MP4.
+    }
+    return {
+      id: assetId,
+      content_type: asset.contentType,
+      bytes: asset.body.length,
+      object_key: null,
+      status: "processing",
+    };
   }
   return {
     id: assetId,

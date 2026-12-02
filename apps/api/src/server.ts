@@ -23,6 +23,7 @@ export type ServerOptions = {
   objectStore?: ObjectStore;
   plans?: ProductOptions["plans"];
   enqueueThumbnail?: ProductOptions["enqueueThumbnail"];
+  enqueueVideo?: ProductOptions["enqueueVideo"];
 };
 
 export async function createServer(options: ServerOptions = {}) {
@@ -65,6 +66,7 @@ export async function createServer(options: ServerOptions = {}) {
     objectStore,
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
+    enqueueVideo: options.enqueueVideo,
   });
   registerAccount(app, {
     pool,
@@ -76,6 +78,7 @@ export async function createServer(options: ServerOptions = {}) {
     objectStore,
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
+    enqueueVideo: options.enqueueVideo,
   });
   if (process.env.NODE_ENV !== "production" && sessionSecret === "local-dev-session-secret") {
     app.post("/dev/session", async (_request, reply) => {
