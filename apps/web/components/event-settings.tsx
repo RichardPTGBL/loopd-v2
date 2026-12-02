@@ -40,6 +40,24 @@ type EventSettings = EventItem & {
   album_background: string | null;
   wall_background: string | null;
   welcome_background: string | null;
+  custom_datafields: GuestFieldDraft[];
+};
+
+type GuestFieldDraft = {
+  id: string;
+  position: number;
+  title: string;
+  type: "text" | "number" | "email" | "phone" | "list";
+  prompt?: string;
+  required?: boolean;
+  min_length?: number;
+  max_length?: number;
+  pattern?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  list_options?: string[];
+  allow_other?: boolean;
 };
 
 const languages = [
@@ -323,11 +341,27 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
   const [download, setDownload] = useState(event.guest_download);
   const [approval, setApproval] = useState(event.approval_needed);
   const [publicUpload, setPublicUpload] = useState(event.public_upload);
+  const [fields, setFields] = useState<GuestFieldDraft[]>(event.custom_datafields ?? []);
   return (
     <form
       className="mt-8 max-w-lg"
       onSubmit={(submit) => void save(submit, event.event_id, {
-        ...(plus ? { photos_allowed: photos, videos_allowed: videos, text_posts_allowed: textPosts } : {}),
+        ...(plus
+          ? {
+              photos_allowed: photos,
+              videos_allowed: videos,
+              text_posts_allowed: textPosts,
+              custom_datafields: fields.map((field, index) => ({
+                ...field,
+                position: index,
+                title: field.title.trim(),
+                list_options:
+                  field.type === "list"
+                    ? (field.list_options ?? []).map((option) => option.trim()).filter(Boolean)
+                    : undefined,
+              })),
+            }
+          : {}),
         ...(pro ? { album_rights: Number(rights), guest_download: download, approval_needed: approval } : {}),
         public_upload: publicUpload,
       }, onMessage)}
@@ -349,8 +383,151 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
         <Check label="Guest download" checked={download} onChange={setDownload} disabled={!pro} />
       </Locked>
       <Check label="Public upload link" checked={publicUpload} onChange={setPublicUpload} />
+      <GuestFieldsEditor fields={fields} onChange={setFields} plus={plus} eventId={event.event_id} />
       <Save />
     </form>
+  );
+}
+
+function GuestFieldsEditor({
+  fields,
+  onChange,
+  plus,
+  eventId,
+}: {
+  fields: GuestFieldDraft[];
+  onChange: (fields: GuestFieldDraft[]) => void;
+  plus: boolean;
+  eventId: string;
+}) {
+  return (
+    <Locked plan="Plus" open={plus} href={`/events/${eventId}/upgrade`}>
+      <h2 className="mt-8 text-base font-bold">Guest form</h2>
+      <p className="mt-1 text-sm text-[#666666]">Custom fields shown on guest sign-in.</p>
+      <ul className="mt-4 flex flex-col gap-4">
+        {fields.map((field, index) => (
+          <li key={field.id} className="rounded-md border border-[#e5e5e5] p-3">
+            <Field label="Title">
+              <input
+                required
+                disabled={!plus}
+                value={field.title}
+                onChange={(input) =>
+                  onChange(fields.map((item, itemIndex) => (itemIndex === index ? { ...item, title: input.target.value } : item)))
+                }
+                className={controlClass}
+              />
+            </Field>
+            <Field label="Type">
+              <select
+                disabled={!plus}
+                value={field.type}
+                onChange={(input) =>
+                  onChange(
+                    fields.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? {
+                            ...item,
+                            type: input.target.value as GuestFieldDraft["type"],
+                            list_options: input.target.value === "list" ? item.list_options ?? ["Option 1"] : undefined,
+                          }
+                        : item,
+                    ),
+                  )
+                }
+                className={controlClass}
+              >
+                <option value="text">Text</option>
+                <option value="number">Number</option>
+                <option value="email">Email</option>
+                <option value="phone">Phone</option>
+                <option value="list">List</option>
+              </select>
+            </Field>
+            <Field label="Prompt">
+              <input
+                disabled={!plus}
+                value={field.prompt ?? ""}
+                onChange={(input) =>
+                  onChange(
+                    fields.map((item, itemIndex) =>
+                      itemIndex === index ? { ...item, prompt: input.target.value || undefined } : item,
+                    ),
+                  )
+                }
+                className={controlClass}
+              />
+            </Field>
+            {field.type === "list" ? (
+              <Field label="List options, one per line">
+                <textarea
+                  disabled={!plus}
+                  rows={3}
+                  value={(field.list_options ?? []).join("\n")}
+                  onChange={(input) =>
+                    onChange(
+                      fields.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, list_options: input.target.value.split("\n") }
+                          : item,
+                      ),
+                    )
+                  }
+                  className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
+                />
+              </Field>
+            ) : null}
+            <Check
+              label="Required"
+              checked={Boolean(field.required)}
+              disabled={!plus}
+              onChange={(value) =>
+                onChange(fields.map((item, itemIndex) => (itemIndex === index ? { ...item, required: value } : item)))
+              }
+            />
+            {field.type === "list" ? (
+              <Check
+                label="Allow other"
+                checked={Boolean(field.allow_other)}
+                disabled={!plus}
+                onChange={(value) =>
+                  onChange(
+                    fields.map((item, itemIndex) => (itemIndex === index ? { ...item, allow_other: value } : item)),
+                  )
+                }
+              />
+            ) : null}
+            <button
+              type="button"
+              disabled={!plus}
+              className="mt-3 text-sm font-semibold text-red-500 disabled:opacity-40"
+              onClick={() => onChange(fields.filter((_, itemIndex) => itemIndex !== index))}
+            >
+              Remove field
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        disabled={!plus || fields.length >= 30}
+        className="mt-4 text-sm font-semibold text-[#3D38F5] disabled:opacity-40"
+        onClick={() =>
+          onChange([
+            ...fields,
+            {
+              id: crypto.randomUUID(),
+              position: fields.length,
+              title: "New field",
+              type: "text",
+              required: false,
+            },
+          ])
+        }
+      >
+        Add field
+      </button>
+    </Locked>
   );
 }
 

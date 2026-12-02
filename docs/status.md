@@ -1,16 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-video`. The brief is `docs/work/W3-video.md`. That package wires Loopd video uploads through the shared ffmpeg service, with a local processor for tests.
+Wave 3 custom guest fields are in progress on `ws/w3-guest-fields`. The brief is `docs/work/W3-guest-fields.md`. Plus and Pro organisers can define guest form fields. Guests answer them on sign-in.
 
-Language switch, English / German / Arabic copy, and Arabic right-to-left layout are on `main`.
-
-Profile, sign out, and the agency sub-account dashboard are on `main`.
-
-Media library moderation and Appearance branding uploads are on `main`.
-
-The local session and guest welcome, sign-in, upload, and photo wall are on `main`.
-
-Event settings are on `main`. Collaborator invites are stored, and email and SMS are not sent yet.
+Video upload through ffmpeg, i18n (English / German / Arabic and Arabic RTL), profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 

@@ -53,7 +53,9 @@ function GuestSignInBody({
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [marketing, setMarketing] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [message, setMessage] = useState(missing ? translate("guest.notFound") : "");
+  const fields = [...(event?.custom_datafields ?? [])].sort((a, b) => a.position - b.position);
 
   return (
     <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
@@ -66,6 +68,14 @@ function GuestSignInBody({
           className="mt-8"
           onSubmit={(submit) => {
             submit.preventDefault();
+            const custom_data: Record<string, string | number> = {};
+            for (const field of fields) {
+              const raw = answers[field.id];
+              if (raw === undefined || raw === "") {
+                continue;
+              }
+              custom_data[field.id] = field.type === "number" ? Number(raw) : raw;
+            }
             void publicApi<{ id: string; event_id: string; name: string; email: string }>("/guest/signin", {
               method: "POST",
               body: JSON.stringify({
@@ -74,6 +84,7 @@ function GuestSignInBody({
                 email,
                 marketing_opt_in: marketing,
                 consent: event.guest_require_consent ? consent : true,
+                custom_data,
               }),
             })
               .then((session) => {
@@ -93,6 +104,49 @@ function GuestSignInBody({
             {translate("guest.email")}
             <input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3" />
           </label>
+          {fields.map((field) => (
+            <label key={field.id} className="mt-4 block text-sm font-semibold">
+              {field.title}
+              {field.prompt ? <span className="mt-1 block font-normal text-[#666666]">{field.prompt}</span> : null}
+              {field.type === "list" ? (
+                <select
+                  required={field.required}
+                  value={answers[field.id] ?? ""}
+                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
+                >
+                  <option value="">Choose</option>
+                  {(field.list_options ?? []).map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  required={field.required}
+                  type={field.type === "number" ? "number" : field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"}
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  minLength={field.min_length}
+                  maxLength={field.max_length}
+                  pattern={field.pattern}
+                  value={answers[field.id] ?? ""}
+                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
+                />
+              )}
+              {field.type === "list" && field.allow_other ? (
+                <input
+                  placeholder="Other"
+                  value={answers[field.id] && !(field.list_options ?? []).includes(answers[field.id]) ? answers[field.id] : ""}
+                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  className="mt-2 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
+                />
+              ) : null}
+            </label>
+          ))}
           {event.guest_require_consent ? (
             <label className="mt-4 flex items-start gap-2 text-sm">
               <input type="checkbox" checked={consent} onChange={(input) => setConsent(input.target.checked)} className="mt-1" />
