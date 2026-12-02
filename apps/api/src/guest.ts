@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitsFor, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
-import { objectKey, type ObjectStore } from "./objects";
+import { objectKey, sourceKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 
 type GuestOptions = {
@@ -10,6 +10,7 @@ type GuestOptions = {
   objectStore: ObjectStore;
   plans?: Record<string, PlanLimits>;
   enqueueThumbnail?: (assetId: string) => Promise<void>;
+  enqueueVideo?: (assetId: string) => Promise<void>;
 };
 
 type PublicEvent = {
@@ -106,6 +107,7 @@ export function registerGuest(app: FastifyInstance, options: GuestOptions) {
       `select id, content_type, filename, guest_name, thumbnail_key
        from user_asset
        where event_uuid = $1 and deleted = 0 and approved = 1 and asset_visible = 1
+         and object_key is not null
        order by created_at desc`,
       [event.event_uuid],
     );
@@ -172,14 +174,37 @@ export function registerGuest(app: FastifyInstance, options: GuestOptions) {
       }
       return reply.code(201).send(saved);
     }
-    if (!event.photos_allowed) {
-      return reply.code(400).send({ error: "photo_not_allowed" });
-    }
     if (!form.file?.toBuffer) {
       return reply.code(400).send({ error: "invalid_request" });
     }
     const input = await form.file.toBuffer();
     const mimeType = form.file.mimetype ?? "application/octet-stream";
+    if (mimeType.startsWith("video/")) {
+      if (!event.videos_allowed) {
+        return reply.code(400).send({ error: "video_not_allowed" });
+      }
+      if (!options.enqueueVideo) {
+        return reply.code(400).send({ error: "video_processing_unavailable" });
+      }
+      const limits = options.plans?.[event.event_level] ?? limitsFor(event.event_level);
+      if (input.length > limits.videoBytes) {
+        return reply.code(400).send({ error: "video_too_large" });
+      }
+      const saved = await saveGuestAsset(options, event, {
+        contentType: "video",
+        mimeType,
+        body: input,
+        filename: form.file.filename ?? null,
+        guest,
+      });
+      if ("error" in saved) {
+        return reply.code(400).send({ error: saved.error });
+      }
+      return reply.code(201).send(saved);
+    }
+    if (!event.photos_allowed) {
+      return reply.code(400).send({ error: "photo_not_allowed" });
+    }
     if (!mimeType.startsWith("image/")) {
       return reply.code(400).send({ error: "invalid_image" });
     }
@@ -260,16 +285,19 @@ async function saveGuestAsset(
   options: GuestOptions,
   event: PublicEvent,
   asset: {
-    contentType: "photo" | "text_post";
+    contentType: "photo" | "text_post" | "video";
     mimeType: string;
     body: Buffer;
     filename: string | null;
     guest: { id: string; name: string; email: string } | null;
   },
-): Promise<{ id: string; content_type: string; bytes: number } | { error: string }> {
+): Promise<{ id: string; content_type: string; bytes: number; status?: string } | { error: string }> {
   const limits = options.plans?.[event.event_level] ?? limitsFor(event.event_level);
   const assetId = crypto.randomUUID();
-  const key = objectKey(event.owner_uuid, event.event_uuid, assetId);
+  const key =
+    asset.contentType === "video"
+      ? sourceKey(event.owner_uuid, event.event_uuid, assetId)
+      : objectKey(event.owner_uuid, event.event_uuid, assetId);
   const approved = event.approval_needed ? 0 : 1;
   const client = await options.pool.connect();
   try {
@@ -290,26 +318,49 @@ async function saveGuestAsset(
       await client.query("rollback");
       return { error: "storage_cap" };
     }
-    await client.query(
-      `insert into user_asset (
-         id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes, object_key,
-         approved, guest_name, guest_email
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [
-        assetId,
-        event.owner_uuid,
-        event.event_uuid,
-        event.event_id,
-        asset.filename,
-        asset.contentType,
-        asset.mimeType,
-        asset.body.length,
-        key,
-        approved,
-        asset.guest?.name ?? null,
-        asset.guest?.email ?? null,
-      ],
-    );
+    if (asset.contentType === "video") {
+      await client.query(
+        `insert into user_asset (
+           id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes, source_key,
+           approved, guest_name, guest_email
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          assetId,
+          event.owner_uuid,
+          event.event_uuid,
+          event.event_id,
+          asset.filename,
+          asset.contentType,
+          asset.mimeType,
+          asset.body.length,
+          key,
+          approved,
+          asset.guest?.name ?? null,
+          asset.guest?.email ?? null,
+        ],
+      );
+    } else {
+      await client.query(
+        `insert into user_asset (
+           id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes, object_key,
+           approved, guest_name, guest_email
+         ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          assetId,
+          event.owner_uuid,
+          event.event_uuid,
+          event.event_id,
+          asset.filename,
+          asset.contentType,
+          asset.mimeType,
+          asset.body.length,
+          key,
+          approved,
+          asset.guest?.name ?? null,
+          asset.guest?.email ?? null,
+        ],
+      );
+    }
     await options.objectStore.put(key, asset.body, asset.mimeType);
     await client.query("commit");
   } catch (error) {
@@ -325,6 +376,14 @@ async function saveGuestAsset(
     } catch {
       // Stored without a thumbnail until a later delivery.
     }
+  }
+  if (asset.contentType === "video") {
+    try {
+      await options.enqueueVideo?.(assetId);
+    } catch {
+      // Source is stored. A later worker delivery can finish the MP4.
+    }
+    return { id: assetId, content_type: asset.contentType, bytes: asset.body.length, status: "processing" };
   }
   return { id: assetId, content_type: asset.contentType, bytes: asset.body.length };
 }

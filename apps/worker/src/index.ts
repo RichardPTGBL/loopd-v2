@@ -1,8 +1,9 @@
 import { Worker } from "bullmq";
 import { z } from "zod";
 import { createPool } from "@loopd/api/db";
-import { createObjectStoreFromEnv } from "@loopd/api/objects";
+import { createObjectPresignerFromEnv, createObjectStoreFromEnv } from "@loopd/api/objects";
 import { processThumbnail } from "@loopd/api/thumbnail";
+import { processVideo } from "@loopd/api/video";
 
 export const queuePrefix = "loopd";
 
@@ -15,7 +16,9 @@ const env = z
 
 const pool = createPool(env.DATABASE_URL);
 const objectStore = createObjectStoreFromEnv();
-const worker = new Worker(
+const presigner = createObjectPresignerFromEnv();
+
+const thumbnails = new Worker(
   "thumbnails",
   async (job) => {
     const assetId = z.uuid().parse((job.data as { assetId?: unknown }).assetId);
@@ -27,11 +30,32 @@ const worker = new Worker(
   },
 );
 
-await worker.waitUntilReady();
+const videos = new Worker(
+  "videos",
+  async (job) => {
+    const assetId = z.uuid().parse((job.data as { assetId?: unknown }).assetId);
+    await processVideo(
+      {
+        pool,
+        objectStore,
+        presigner,
+        valkeyUrl: env.VALKEY_URL,
+      },
+      assetId,
+    );
+  },
+  {
+    connection: { url: env.VALKEY_URL },
+    prefix: queuePrefix,
+  },
+);
+
+await Promise.all([thumbnails.waitUntilReady(), videos.waitUntilReady()]);
 console.log("worker ready");
 
 async function close() {
-  await worker.close();
+  await thumbnails.close();
+  await videos.close();
   await pool.end();
   process.exit(0);
 }

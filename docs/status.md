@@ -1,6 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-i18n`. The brief is `docs/work/W3-i18n.md`. That package covers the member and guest language switch, English / German / Arabic copy, and Arabic right-to-left layout.
+Wave 3 is in progress on `ws/w3-video`. The brief is `docs/work/W3-video.md`. That package wires Loopd video uploads through the shared ffmpeg service, with a local processor for tests.
+
+Language switch, English / German / Arabic copy, and Arabic right-to-left layout are on `main`.
 
 Profile, sign out, and the agency sub-account dashboard are on `main`.
 
@@ -12,7 +14,7 @@ Event settings are on `main`. Collaborator invites are stored, and email and SMS
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 
-The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Loopd's upload route does not send video jobs yet.
+The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Loopd video upload now enqueues through the worker onto that service when S3 signing is configured.
 
 Wave 1 is on `main`. The local API serves the Authory contract. Member sign-in is still waiting on Authory’s Better Auth configuration.
 

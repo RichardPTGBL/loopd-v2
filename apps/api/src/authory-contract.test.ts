@@ -49,10 +49,10 @@ test.beforeEach(async () => {
   await pool.query(
     `insert into user_asset (
        id, account_id, event_uuid, event_id, folder_id, filename, content_type, mime_type,
-       bytes, width, height, taken_at, guest_name, created_at
+       bytes, width, height, taken_at, guest_name, created_at, object_key
      ) values
-       ($1, $2, $3, 'wedding1', $4, 'DSC_0123.jpg', 'photo', 'image/jpeg', 4200000, 6000, 4000, $5, 'Alex', $5),
-       ($6, $2, $3, 'wedding1', null, null, 'text_post', 'text/plain', null, null, null, null, 'Sam', $7)`,
+       ($1, $2, $3, 'wedding1', $4, 'DSC_0123.jpg', 'photo', 'image/jpeg', 4200000, 6000, 4000, $5, 'Alex', $5, $8),
+       ($6, $2, $3, 'wedding1', null, null, 'text_post', 'text/plain', null, null, null, null, 'Sam', $7, $9)`,
     [
       photoId,
       accountId,
@@ -61,6 +61,8 @@ test.beforeEach(async () => {
       new Date("2026-06-14T15:00:00.000Z"),
       textId,
       new Date("2026-06-14T16:00:00.000Z"),
+      `loopd/accounts/${accountId}/events/${eventId}/${photoId}`,
+      `loopd/accounts/${accountId}/events/${eventId}/${textId}`,
     ],
   );
 });
