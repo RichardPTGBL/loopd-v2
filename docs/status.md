@@ -1,6 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-settings`. The brief is `docs/work/W3-screens.md`. Event settings now save the general, appearance, photo-wall, and moderation fields the event record stores. Collaborator invites are stored, and email and SMS are not sent yet.
+Wave 3 is in progress on `ws/w3-guest`. The brief is `docs/work/W3-guest.md`. That package covers the local session for this computer and the guest welcome, sign-in, upload, and photo wall.
+
+Event settings are on `main`. Collaborator invites are stored, and email and SMS are not sent yet.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 

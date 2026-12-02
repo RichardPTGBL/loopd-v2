@@ -1,0 +1,79 @@
+export type GuestSession = {
+  id: string;
+  event_id: string;
+  name: string;
+  email: string;
+};
+
+const key = "loopd_guest";
+
+export function readGuestSession(eventId: string): GuestSession | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as GuestSession;
+    if (parsed.event_id !== eventId) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeGuestSession(session: GuestSession) {
+  window.localStorage.setItem(key, JSON.stringify(session));
+}
+
+export type PublicEvent = {
+  event_id: string;
+  event_name: string;
+  event_date: string | null;
+  event_level: string;
+  locale: string;
+  theme_colour: string;
+  image_seconds: number;
+  album_rights: number;
+  public_upload: boolean;
+  photos_allowed: boolean;
+  text_posts_allowed: boolean;
+  welcome_title: string;
+  welcome_description: string;
+  welcome_submit: string;
+  guest_consent_message: string;
+  guest_terms_link: string | null;
+  guest_require_consent: boolean;
+  remove_branding: boolean;
+};
+
+export type GuestMedia = {
+  id: string;
+  content_type: string;
+  filename: string | null;
+  guest_name: string | null;
+  thumbnail_path: string | null;
+  content_path: string;
+};
+
+export async function publicApi<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...init,
+    headers: {
+      ...(init?.body instanceof FormData ? {} : { "content-type": "application/json" }),
+      ...init?.headers,
+    },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw Object.assign(new Error(body.error ?? "request_failed"), { status: response.status });
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return response.json() as Promise<T>;
+}
