@@ -1,0 +1,75 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const cookieName = "loopd_account";
+const twelveHoursMs = 12 * 60 * 60 * 1000;
+
+type SessionPayload = {
+  accountId: string;
+  exp: number;
+};
+
+export function signSession(
+  accountId: string,
+  secret: string,
+  now = Date.now(),
+): string {
+  const payload = Buffer.from(
+    JSON.stringify({ accountId, exp: now + twelveHoursMs } satisfies SessionPayload),
+  ).toString("base64url");
+  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+export function readSession(
+  cookieHeader: string | undefined,
+  secret: string,
+  now = Date.now(),
+): string | null {
+  const cookie = readCookie(cookieHeader, cookieName);
+  if (!cookie) {
+    return null;
+  }
+  const separator = cookie.lastIndexOf(".");
+  if (separator <= 0) {
+    return null;
+  }
+  const payload = cookie.slice(0, separator);
+  const signature = cookie.slice(separator + 1);
+  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
+  const actualBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expected);
+  if (
+    actualBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(actualBuffer, expectedBuffer)
+  ) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as SessionPayload;
+    if (typeof parsed.accountId !== "string" || parsed.exp <= now) {
+      return null;
+    }
+    return parsed.accountId;
+  } catch {
+    return null;
+  }
+}
+
+export function sessionCookie(token: string): string {
+  return `${cookieName}=${token}; HttpOnly; Path=/; SameSite=Lax`;
+}
+
+function readCookie(header: string | undefined, name: string): string | null {
+  if (!header) {
+    return null;
+  }
+  for (const part of header.split(";")) {
+    const [rawName, ...rest] = part.trim().split("=");
+    if (rawName === name) {
+      return rest.join("=");
+    }
+  }
+  return null;
+}
