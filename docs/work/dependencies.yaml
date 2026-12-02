@@ -3,7 +3,7 @@ waves:
     status: done
     outcome: Scaffold, Compose, and agent rules
   - id: "1"
-    status: blocked
+    status: in_progress
     needs: ["0"]
     outcome: Authory OpenAPI on a local API
   - id: "2"
