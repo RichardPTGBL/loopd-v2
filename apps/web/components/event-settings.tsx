@@ -1,0 +1,389 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api, type EventItem } from "../lib/api";
+import { Notice, sessionMessage, Shell } from "./shell";
+
+const tabs = [
+  ["general", "General"],
+  ["appearance", "Appearance"],
+  ["photo-wall", "Photo Wall"],
+  ["moderation", "Moderation"],
+  ["collaborators", "Collaborators"],
+] as const;
+
+type Tab = (typeof tabs)[number][0];
+
+type EventSettings = EventItem & {
+  event_type: string;
+  locale: string;
+  theme_colour: string;
+  theme_shade: boolean;
+  image_seconds: number;
+  video_seconds: number;
+  side_images: boolean;
+  qr_code: boolean;
+  video_sound: boolean;
+  captions: boolean;
+  approval_needed: boolean;
+  photos_allowed: boolean;
+  videos_allowed: boolean;
+  text_posts_allowed: boolean;
+  album_rights: number;
+  guest_download: boolean;
+  public_upload: boolean;
+  wall_opacity: number;
+  wall_blur: number;
+  remove_branding: boolean;
+};
+
+const languages = [
+  ["en", "English"],
+  ["fr", "French"],
+  ["es", "Spanish"],
+  ["de", "German"],
+  ["ru", "Russian"],
+  ["vi", "Vietnamese"],
+  ["it", "Italian"],
+  ["hi", "Hindi"],
+  ["ar", "Arabic"],
+  ["pl", "Polish"],
+  ["tr", "Turkish"],
+] as const;
+
+export function EventSettings({ eventId, tab }: { eventId: string; tab: string }) {
+  const active: Tab = tabs.some(([id]) => id === tab) ? (tab as Tab) : "general";
+  const [event, setEvent] = useState<EventSettings | null>(null);
+  const [message, setMessage] = useState("Loading settings");
+
+  useEffect(() => {
+    void api<EventSettings>(`/events/${eventId}`)
+      .then((found) => {
+        setEvent(found);
+        setMessage("");
+      })
+      .catch((error: unknown) => setMessage(sessionMessage(error)));
+  }, [eventId]);
+
+  return (
+    <Shell eventId={eventId}>
+      <main className="px-5 py-8 md:pl-[45px]">
+        <h1 className="text-[28px] font-extrabold">Settings</h1>
+        <nav className="mt-6 flex flex-wrap gap-2">
+          {tabs.map(([id, label]) => (
+            <Link
+              key={id}
+              href={`/events/${eventId}/settings?tab=${id}`}
+              className={`rounded-md px-3 py-2 text-sm font-semibold ${active === id ? "bg-[#fff0f6] text-[#fd0890]" : "border border-[#e5e5e5]"}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {message ? <div className="mt-6"><Notice>{message}</Notice></div> : null}
+        {event && active === "general" ? <GeneralForm event={event} onMessage={setMessage} /> : null}
+        {event && active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
+        {event && active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}
+        {event && active === "moderation" ? <ModerationForm event={event} onMessage={setMessage} /> : null}
+        {event && active === "collaborators" ? <Collaborators eventId={eventId} onMessage={setMessage} /> : null}
+      </main>
+    </Shell>
+  );
+}
+
+function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const [name, setName] = useState(event.event_name);
+  const [date, setDate] = useState(event.event_date ?? "");
+  const [type, setType] = useState(event.event_type);
+  const [locale, setLocale] = useState(event.locale);
+  return (
+    <form className="mt-8 max-w-lg" onSubmit={(submit) => void save(submit, event.event_id, { event_name: name, event_date: date || null, event_type: type, locale }, onMessage)}>
+      <Field label="Name">
+        <input required value={name} onChange={(input) => setName(input.target.value)} className={controlClass} />
+      </Field>
+      <Field label="Date">
+        <input type="date" value={date} onChange={(input) => setDate(input.target.value)} className={controlClass} />
+      </Field>
+      <Field label="Type">
+        <select value={type} onChange={(input) => setType(input.target.value)} className={controlClass}>
+          {["Wedding", "Party", "Conference", "Birthday", "Other"].map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Language">
+        <select value={locale} onChange={(input) => setLocale(input.target.value)} className={controlClass}>
+          {languages.map(([code, label]) => (
+            <option key={code} value={code}>{label}</option>
+          ))}
+        </select>
+      </Field>
+      <Save />
+    </form>
+  );
+}
+
+function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const [colour, setColour] = useState(event.theme_colour);
+  const [shade, setShade] = useState(event.theme_shade);
+  const pro = event.event_level === "pro";
+  return (
+    <form className="mt-8 max-w-lg" onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage)}>
+      <Field label="Colour">
+        <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-11 w-16" />
+      </Field>
+      <Check label="Darker shade" checked={shade} onChange={setShade} />
+      <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
+        Remove Loopd branding
+      </Locked>
+      <p className="mt-4 text-sm text-[#666666]">Logo and background images use the plan's image rules. Uploading those files is the next settings step.</p>
+      <Save />
+    </form>
+  );
+}
+
+function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const [imageSeconds, setImageSeconds] = useState(event.image_seconds);
+  const [videoSeconds, setVideoSeconds] = useState(event.video_seconds);
+  const [sound, setSound] = useState(event.video_sound);
+  const [captions, setCaptions] = useState(event.captions);
+  const [sideImages, setSideImages] = useState(event.side_images);
+  const [qr, setQr] = useState(event.qr_code);
+  const [opacity, setOpacity] = useState(event.wall_opacity);
+  const [blur, setBlur] = useState(event.wall_blur);
+  return (
+    <form
+      className="mt-8 max-w-lg"
+      onSubmit={(submit) => void save(submit, event.event_id, {
+        image_seconds: imageSeconds,
+        video_seconds: videoSeconds,
+        video_sound: sound,
+        captions,
+        side_images: sideImages,
+        qr_code: qr,
+        wall_opacity: opacity,
+        wall_blur: blur,
+      }, onMessage)}
+    >
+      <Field label="Image time, 3 to 15 seconds">
+        <input type="number" min={3} max={15} value={imageSeconds} onChange={(input) => setImageSeconds(Number(input.target.value))} className={controlClass} />
+      </Field>
+      <Field label="Video time, 3 to 15 seconds">
+        <input type="number" min={3} max={15} value={videoSeconds} onChange={(input) => setVideoSeconds(Number(input.target.value))} className={controlClass} />
+      </Field>
+      <Field label="Opacity">
+        <input type="number" min={0} max={100} value={opacity} onChange={(input) => setOpacity(Number(input.target.value))} className={controlClass} />
+      </Field>
+      <Field label="Blur">
+        <input type="number" min={0} max={100} value={blur} onChange={(input) => setBlur(Number(input.target.value))} className={controlClass} />
+      </Field>
+      <Check label="Video sound" checked={sound} onChange={setSound} />
+      <Check label="Captions" checked={captions} onChange={setCaptions} />
+      <Check label="Side images" checked={sideImages} onChange={setSideImages} />
+      <Check label="QR code" checked={qr} onChange={setQr} />
+      <Save />
+    </form>
+  );
+}
+
+function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const plus = event.event_level === "plus" || event.event_level === "pro";
+  const pro = event.event_level === "pro";
+  const [photos, setPhotos] = useState(event.photos_allowed);
+  const [videos, setVideos] = useState(event.videos_allowed);
+  const [textPosts, setTextPosts] = useState(event.text_posts_allowed);
+  const [rights, setRights] = useState(String(event.album_rights));
+  const [download, setDownload] = useState(event.guest_download);
+  const [approval, setApproval] = useState(event.approval_needed);
+  const [publicUpload, setPublicUpload] = useState(event.public_upload);
+  return (
+    <form
+      className="mt-8 max-w-lg"
+      onSubmit={(submit) => void save(submit, event.event_id, {
+        ...(plus ? { photos_allowed: photos, videos_allowed: videos, text_posts_allowed: textPosts } : {}),
+        ...(pro ? { album_rights: Number(rights), guest_download: download, approval_needed: approval } : {}),
+        public_upload: publicUpload,
+      }, onMessage)}
+    >
+      <Locked plan="Plus" open={plus} href={`/events/${event.event_id}/upgrade`}>
+        <Check label="Photos" checked={photos} onChange={setPhotos} disabled={!plus} />
+        <Check label="Videos" checked={videos} onChange={setVideos} disabled={!plus} />
+        <Check label="Text posts" checked={textPosts} onChange={setTextPosts} disabled={!plus} />
+      </Locked>
+      <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
+        <Check label="Approve guest uploads" checked={approval} onChange={setApproval} disabled={!pro} />
+        <Field label="Album permissions">
+          <select value={rights} disabled={!pro} onChange={(input) => setRights(input.target.value)} className={controlClass}>
+            <option value="1">View and upload</option>
+            <option value="2">View only</option>
+            <option value="3">Upload only</option>
+          </select>
+        </Field>
+        <Check label="Guest download" checked={download} onChange={setDownload} disabled={!pro} />
+      </Locked>
+      <Check label="Public upload link" checked={publicUpload} onChange={setPublicUpload} />
+      <Save />
+    </form>
+  );
+}
+
+function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (value: string) => void }) {
+  const [editors, setEditors] = useState<Array<{ account_id: string; account_name: string; role: string }>>([]);
+  const [invites, setInvites] = useState<Array<{ id: string; email: string; phone: string; status: string }>>([]);
+  const [audit, setAudit] = useState<Array<{ id: string; action: string; subject: string; after_status: string | null }>>([]);
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+
+  async function load() {
+    const [people, sent, trail] = await Promise.all([
+      api<{ items: Array<{ account_id: string; account_name: string; role: string }> }>(`/events/${eventId}/editors`),
+      api<{ items: Array<{ id: string; email: string; phone: string; status: string }> }>(`/events/${eventId}/invites`),
+      api<{ items: Array<{ id: string; action: string; subject: string; after_status: string | null }> }>(`/events/${eventId}/audit`),
+    ]);
+    setEditors(people.items);
+    setInvites(sent.items);
+    setAudit(trail.items);
+  }
+
+  useEffect(() => {
+    void load().catch((error: unknown) => onMessage(sessionMessage(error)));
+  }, [eventId]);
+
+  return (
+    <div className="mt-8 max-w-lg">
+      <ul className="flex flex-col gap-2">
+        {editors.map((person) => (
+          <li key={person.account_id} className="flex items-center justify-between rounded-md border border-[#e5e5e5] px-3 py-2">
+            <span>{person.account_name} · {person.role}</span>
+            {person.role === "editor" ? (
+              <button type="button" className="text-sm font-semibold text-red-500" onClick={() => setPending(person.account_id)}>
+                Remove
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="mt-6"
+        onSubmit={(submit) => {
+          submit.preventDefault();
+          void api(`/events/${eventId}/invites`, { method: "POST", body: JSON.stringify({ email, phone }) })
+            .then(() => {
+              setEmail("");
+              setPhone("");
+              onMessage("Invite saved. Email and SMS are not configured yet.");
+              return load();
+            })
+            .catch((error: unknown) => onMessage(sessionMessage(error)));
+        }}
+      >
+        <Field label="Email">
+          <input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} className={controlClass} />
+        </Field>
+        <Field label="Phone">
+          <input required value={phone} onChange={(input) => setPhone(input.target.value)} className={controlClass} />
+        </Field>
+        <Save label="Invite editor" />
+      </form>
+      {invites.length > 0 ? (
+        <ul className="mt-6 text-sm text-[#666666]">
+          {invites.map((invite) => (
+            <li key={invite.id}>{invite.email} · {invite.phone} · {invite.status}</li>
+          ))}
+        </ul>
+      ) : null}
+      {audit.length > 0 ? (
+        <ul className="mt-6 text-sm">
+          {audit.map((row) => (
+            <li key={row.id}>{row.action} · {row.subject} · {row.after_status}</li>
+          ))}
+        </ul>
+      ) : null}
+      {pending ? (
+        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6">
+            <h2 className="text-lg font-bold">Remove editor</h2>
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={() => setPending(null)} className="text-sm font-semibold">Cancel</button>
+              <button
+                type="button"
+                className="rounded-md bg-red-500 px-4 py-2 text-sm font-semibold text-white"
+                onClick={() => {
+                  void api(`/events/${eventId}/editors/${pending}`, { method: "DELETE" })
+                    .then(() => {
+                      setPending(null);
+                      onMessage("Editor removed");
+                      return load();
+                    })
+                    .catch((error: unknown) => onMessage(sessionMessage(error)));
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+async function save(submit: React.FormEvent<HTMLFormElement>, eventId: string, body: Record<string, unknown>, onMessage: (value: string) => void) {
+  submit.preventDefault();
+  try {
+    await api(`/events/${eventId}`, { method: "PUT", body: JSON.stringify(body) });
+    onMessage("Saved");
+  } catch (error) {
+    const plan = typeof error === "object" && error && "plan" in error ? String(error.plan) : "";
+    onMessage(plan ? `Requires the ${plan} plan.` : sessionMessage(error));
+  }
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="mt-4 block text-sm font-semibold">
+      {label}
+      <div className="mt-1">{children}</div>
+    </label>
+  );
+}
+
+function Check({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(input) => onChange(input.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
+function Locked({ plan, open, href, children }: { plan: string; open: boolean; href: string; children: React.ReactNode }) {
+  return (
+    <div className="mt-4">
+      {children}
+      {open ? null : (
+        <Link href={href} className="mt-1 inline-block text-sm font-semibold text-[#fd0890]">
+          Requires {plan}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function Save({ label = "Save" }: { label?: string }) {
+  return <button type="submit" className="mt-6 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">{label}</button>;
+}
+
+const controlClass = "h-11 w-full rounded-md border border-[#e5e5e5] px-3";

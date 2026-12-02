@@ -30,8 +30,8 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { error?: string };
-    throw Object.assign(new Error(body.error ?? "request_failed"), { status: response.status });
+    const body = (await response.json().catch(() => ({}))) as { error?: string; plan?: string };
+    throw Object.assign(new Error(body.error ?? "request_failed"), { status: response.status, plan: body.plan });
   }
   if (response.status === 204) {
     return undefined as T;
