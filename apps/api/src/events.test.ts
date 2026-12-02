@@ -470,6 +470,124 @@ async function upload(
   });
 }
 
+test("organiser can moderate media, caption it, and upload branding assets", async () => {
+  const store = createMemoryStore();
+  const app = await createServer({ pool, sessionSecret, objectStore: store, plans: tinyPlans });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Gallery" },
+  });
+  const event = created.json();
+  const photo = await jpeg(80);
+  const uploaded = await app.inject({
+    method: "POST",
+    url: "/file/upload",
+    headers: { cookie: owner, ...formHeaders(event.event_id, photo, "image/jpeg") },
+    payload: formBody(event.event_id, photo, "photo.jpg", "image/jpeg"),
+  });
+  assert.equal(uploaded.statusCode, 201);
+  const assetId = uploaded.json().id as string;
+
+  await pool.query(`update user_asset set approved = 0 where id = $1`, [assetId]);
+  const listed = await app.inject({
+    method: "GET",
+    url: `/file?event_id=${event.event_id}`,
+    headers: { cookie: owner },
+  });
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.json().items[0].group, "needs_approval");
+
+  const approved = await app.inject({
+    method: "PUT",
+    url: "/file/status",
+    headers: { cookie: owner },
+    payload: { event_id: event.event_id, approve_all: true },
+  });
+  assert.equal(approved.statusCode, 200);
+  assert.deepEqual(approved.json().updated, [assetId]);
+
+  const hidden = await app.inject({
+    method: "PUT",
+    url: "/file/status",
+    headers: { cookie: owner },
+    payload: { event_id: event.event_id, ids: [assetId], asset_visible: 0 },
+  });
+  assert.equal(hidden.statusCode, 200);
+  const softDeleted = await app.inject({
+    method: "PUT",
+    url: "/file/status",
+    headers: { cookie: owner },
+    payload: { event_id: event.event_id, ids: [assetId], deleted: 1 },
+  });
+  assert.equal(softDeleted.statusCode, 200);
+  const afterDelete = await app.inject({
+    method: "GET",
+    url: `/file?event_id=${event.event_id}`,
+    headers: { cookie: owner },
+  });
+  assert.equal(afterDelete.json().items[0].group, "deleted");
+  const restored = await app.inject({
+    method: "PUT",
+    url: "/file/status",
+    headers: { cookie: owner },
+    payload: { event_id: event.event_id, ids: [assetId], deleted: 0, asset_visible: 1, approved: 1 },
+  });
+  assert.equal(restored.statusCode, 200);
+  const caption = await app.inject({
+    method: "PUT",
+    url: "/file",
+    headers: { cookie: owner },
+    payload: { id: assetId, note: "Harbour lights" },
+  });
+  assert.equal(caption.statusCode, 200);
+  assert.equal(caption.json().note, "Harbour lights");
+
+  const freeLogo = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/assets`,
+    headers: { cookie: owner, "content-type": "multipart/form-data; boundary=loopd" },
+    payload: brandingBody("logo", photo),
+  });
+  assert.equal(freeLogo.statusCode, 403);
+  assert.equal(freeLogo.json().plan, "pro");
+
+  await pool.query(`update event set event_level = 'plus' where event_uuid = $1`, [event.event_uuid]);
+  const album = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/assets`,
+    headers: { cookie: owner, "content-type": "multipart/form-data; boundary=loopd" },
+    payload: brandingBody("album_background", photo),
+  });
+  assert.equal(album.statusCode, 201);
+  assert.equal(album.json().kind, "album_background");
+
+  await pool.query(`update event set event_level = 'pro' where event_uuid = $1`, [event.event_uuid]);
+  const logo = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/assets`,
+    headers: { cookie: owner, "content-type": "multipart/form-data; boundary=loopd" },
+    payload: brandingBody("logo", photo),
+  });
+  assert.equal(logo.statusCode, 201);
+  const fetched = await app.inject({
+    method: "GET",
+    url: `/events/${event.event_id}/assets/logo`,
+    headers: { cookie: owner },
+  });
+  assert.equal(fetched.statusCode, 200);
+  assert.equal(fetched.headers["content-type"], "image/jpeg");
+  const settings = await app.inject({
+    method: "GET",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+  });
+  assert.equal(settings.json().event_logo, `/events/${event.event_id}/assets/logo`);
+  await app.close();
+});
+
 function formHeaders(eventId: string, body: Buffer, mimeType: string, folderId?: string) {
   const payload = formBody(eventId, body, "photo.jpg", mimeType, folderId);
   return {
@@ -500,6 +618,17 @@ function guestFormBody(guestId: string, body: Buffer): Buffer {
   ];
   return Buffer.concat([
     Buffer.from(parts.join("")),
+    body,
+    Buffer.from("\r\n--loopd--\r\n"),
+  ]);
+}
+
+function brandingBody(kind: string, body: Buffer): Buffer {
+  return Buffer.concat([
+    Buffer.from(
+      `--loopd\r\nContent-Disposition: form-data; name="kind"\r\n\r\n${kind}\r\n` +
+        `--loopd\r\nContent-Disposition: form-data; name="file"; filename="brand.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    ),
     body,
     Buffer.from("\r\n--loopd--\r\n"),
   ]);

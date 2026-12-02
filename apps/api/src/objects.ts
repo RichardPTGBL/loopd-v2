@@ -29,6 +29,14 @@ export function thumbnailKey(accountId: string, eventUuid: string, assetId: stri
   return `loopd/accounts/${accountId}/events/${eventUuid}/${assetId}-thumb.jpg`;
 }
 
+export function brandingKey(
+  accountId: string,
+  eventUuid: string,
+  kind: "logo" | "album_background" | "wall_background" | "welcome_background",
+): string {
+  return `loopd/accounts/${accountId}/events/${eventUuid}/branding/${kind}`;
+}
+
 export function createObjectStoreFromEnv(env: NodeJS.ProcessEnv = process.env): ObjectStore {
   if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
     return createMemoryStore();
