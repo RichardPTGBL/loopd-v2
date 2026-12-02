@@ -40,6 +40,12 @@ type EventSettings = EventItem & {
   album_background: string | null;
   wall_background: string | null;
   welcome_background: string | null;
+  welcome_title: string | null;
+  welcome_description: string;
+  welcome_submit: string;
+  guest_consent_message: string;
+  guest_terms_link: string | null;
+  guest_require_consent: boolean;
   custom_datafields: GuestFieldDraft[];
 };
 
@@ -104,7 +110,12 @@ export function EventSettings({ eventId, tab }: { eventId: string; tab: string }
           ))}
         </nav>
         {message ? <div className="mt-6"><Status message={message} /></div> : null}
-        {event && active === "general" ? <GeneralForm event={event} onMessage={setMessage} /> : null}
+        {event && active === "general" ? (
+          <>
+            <GeneralForm event={event} onMessage={setMessage} />
+            <WelcomeForm event={event} onMessage={setMessage} />
+          </>
+        ) : null}
         {event && active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
         {event && active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}
         {event && active === "moderation" ? <ModerationForm event={event} onMessage={setMessage} /> : null}
@@ -142,6 +153,66 @@ function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (v
         </select>
       </Field>
       <Save />
+    </form>
+  );
+}
+
+function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const [title, setTitle] = useState(event.welcome_title ?? "");
+  const [description, setDescription] = useState(event.welcome_description);
+  const [submitLabel, setSubmitLabel] = useState(event.welcome_submit);
+  const [consent, setConsent] = useState(event.guest_consent_message);
+  const [terms, setTerms] = useState(event.guest_terms_link ?? "");
+  const [requireConsent, setRequireConsent] = useState(event.guest_require_consent);
+  return (
+    <form
+      className="mt-10 max-w-lg border-t border-[#e5e5e5] pt-8"
+      onSubmit={(submit) => {
+        submit.preventDefault();
+        void api(`/events/${event.event_id}/welcome-screen`, {
+          method: "PUT",
+          body: JSON.stringify({
+            welcome_title: title || null,
+            welcome_description: description,
+            welcome_submit: submitLabel,
+            guest_consent_message: consent,
+            guest_terms_link: terms || null,
+            guest_require_consent: requireConsent,
+          }),
+        })
+          .then(() => onMessage("Welcome screen saved"))
+          .catch((error: unknown) => onMessage(sessionMessage(error)));
+      }}
+    >
+      <h2 className="text-base font-bold">Welcome screen</h2>
+      <p className="mt-1 text-sm text-[#666666]">Copy guests see before sign-in.</p>
+      <Field label="Title">
+        <input value={title} onChange={(input) => setTitle(input.target.value)} className={controlClass} />
+      </Field>
+      <Field label="Description">
+        <textarea
+          rows={3}
+          value={description}
+          onChange={(input) => setDescription(input.target.value)}
+          className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
+        />
+      </Field>
+      <Field label="Submit label">
+        <input required value={submitLabel} onChange={(input) => setSubmitLabel(input.target.value)} className={controlClass} />
+      </Field>
+      <Check label="Require consent" checked={requireConsent} onChange={setRequireConsent} />
+      <Field label="Consent message">
+        <textarea
+          rows={3}
+          value={consent}
+          onChange={(input) => setConsent(input.target.value)}
+          className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
+        />
+      </Field>
+      <Field label="Terms link">
+        <input type="url" value={terms} onChange={(input) => setTerms(input.target.value)} className={controlClass} />
+      </Field>
+      <Save label="Save welcome" />
     </form>
   );
 }

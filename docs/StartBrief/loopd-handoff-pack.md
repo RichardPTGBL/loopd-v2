@@ -16,6 +16,7 @@ Copy these Authory docs into the Loopd repo (e.g. `docs/StartBrief/`) for Cursor
 | Doc | Role |
 | --- | --- |
 | [`loopd-integration-briefing.md`](loopd-integration-briefing.md) | Product relationship, OAuth, storage, lifecycle |
+| [`loopd-better-auth-config.md`](loopd-better-auth-config.md) | Authory Better Auth methods and settings for Loopd to copy |
 | [`loopd-authory-api.openapi.yaml`](loopd-authory-api.openapi.yaml) | **Normative** Authory←Loopd HTTP contract |
 | [`loopd-import-candidate-excerpt.md`](loopd-import-candidate-excerpt.md) | Event / media → ImportCandidate field map |
 | `S-367.md` | Authory consumer acceptance. Not in this folder. Use the integration briefing and the OpenAPI |

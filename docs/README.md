@@ -23,7 +23,7 @@ These choices close the conflicts between the two sets.
 
 | Topic | Decision |
 | --- | --- |
-| Member sign-in | Loopd's own Better Auth, in Loopd's database. Methods are copied from Authory's Better Auth configuration and are not invented here |
+| Member sign-in | Loopd's own Better Auth, in Loopd's database. Methods are copied from Authory's Better Auth configuration in [`StartBrief/loopd-better-auth-config.md`](StartBrief/loopd-better-auth-config.md) and are not invented here. Sign-in is blocked until the email is verified (Authory will match). OTP verify uses `{ email, code }`. Session carries `activeAccountId`. Better Auth pin is 1.7.23 |
 | Agency | Bundles are parameters, priced before VAT at 20 percent. 5 seats £40/month and 50 GB, 10 seats £70/month and 100 GB, 20 seats £120/month and 250 GB. Storage is the total across that bundle's sub-accounts. White-label across both products is later |
 | Event identity | The Authory API uses the internal event UUID. Guest links keep the 8-character public id |
 | Event folders | Loopd has event folders so Authory can filter media. Book folders stay on Authory |
@@ -61,6 +61,7 @@ These choices close the conflicts between the two sets.
 | [Project start briefing](StartBrief/loopd-project-start-briefing.md) | How the Loopd build is organised against that pack |
 | [Platform foundation](StartBrief/loopd-authory-platform-foundation.md) | Authory's infrastructure, architecture, and the patterns Loopd uses |
 | [Integration briefing](StartBrief/loopd-integration-briefing.md) | Shared object storage, OAuth, and the product relationship |
+| [Better Auth config](StartBrief/loopd-better-auth-config.md) | Authory Better Auth methods and settings for Loopd to copy |
 | [Authory API contract](StartBrief/loopd-authory-api.openapi.yaml) | The HTTP contract between Authory and Loopd |
 | [Ops checklist](StartBrief/loopd-ops-env-checklist.md) | Hostnames, Compose, Kamal, object storage, and environment names |
 
