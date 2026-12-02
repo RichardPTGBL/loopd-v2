@@ -1,6 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-profile`. The brief is `docs/work/W3-profile.md`. That package covers Profile, sign out, and the agency sub-account dashboard.
+Wave 3 is in progress on `ws/w3-i18n`. The brief is `docs/work/W3-i18n.md`. That package covers the member and guest language switch, English / German / Arabic copy, and Arabic right-to-left layout.
+
+Profile, sign out, and the agency sub-account dashboard are on `main`.
 
 Media library moderation and Appearance branding uploads are on `main`.
 

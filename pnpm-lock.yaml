@@ -208,6 +208,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@loopd/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@loopd/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@loopd/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -290,6 +296,9 @@ importers:
         specifier: workspace:*
         version: link:../domain
     devDependencies:
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       typescript:
         specifier: 5.9.3
         version: 5.9.3
