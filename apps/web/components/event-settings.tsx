@@ -531,9 +531,18 @@ function GuestFieldsEditor({
   );
 }
 
+type InviteRow = {
+  id: string;
+  email: string;
+  phone: string;
+  status: string;
+  email_delivery: string;
+  sms_delivery: string;
+};
+
 function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (value: string) => void }) {
   const [editors, setEditors] = useState<Array<{ account_id: string; account_name: string; role: string }>>([]);
-  const [invites, setInvites] = useState<Array<{ id: string; email: string; phone: string; status: string }>>([]);
+  const [invites, setInvites] = useState<InviteRow[]>([]);
   const [audit, setAudit] = useState<Array<{ id: string; action: string; subject: string; after_status: string | null }>>([]);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -542,7 +551,7 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
   async function load() {
     const [people, sent, trail] = await Promise.all([
       api<{ items: Array<{ account_id: string; account_name: string; role: string }> }>(`/events/${eventId}/editors`),
-      api<{ items: Array<{ id: string; email: string; phone: string; status: string }> }>(`/events/${eventId}/invites`),
+      api<{ items: InviteRow[] }>(`/events/${eventId}/invites`),
       api<{ items: Array<{ id: string; action: string; subject: string; after_status: string | null }> }>(`/events/${eventId}/audit`),
     ]);
     setEditors(people.items);
@@ -572,11 +581,14 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
         className="mt-6"
         onSubmit={(submit) => {
           submit.preventDefault();
-          void api(`/events/${eventId}/invites`, { method: "POST", body: JSON.stringify({ email, phone }) })
-            .then(() => {
+          void api<{ delivery: string; email_delivery: string; sms_delivery: string }>(`/events/${eventId}/invites`, {
+            method: "POST",
+            body: JSON.stringify({ email, phone }),
+          })
+            .then((result) => {
               setEmail("");
               setPhone("");
-              onMessage("Invite saved. Email and SMS are not configured yet.");
+              onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery));
               return load();
             })
             .catch((error: unknown) => onMessage(sessionMessage(error)));
@@ -591,9 +603,51 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
         <Save label="Invite editor" />
       </form>
       {invites.length > 0 ? (
-        <ul className="mt-6 text-sm text-[#666666]">
+        <ul className="mt-6 flex flex-col gap-3 text-sm text-[#666666]">
           {invites.map((invite) => (
-            <li key={invite.id}>{invite.email} · {invite.phone} · {invite.status}</li>
+            <li key={invite.id} className="rounded-md border border-[#e5e5e5] px-3 py-2">
+              <div>
+                {invite.email} · {invite.phone} · {invite.status}
+              </div>
+              <div className="mt-1">
+                Email {invite.email_delivery} · SMS {invite.sms_delivery}
+              </div>
+              {invite.status === "pending" ? (
+                <div className="mt-2 flex gap-3">
+                  <button
+                    type="button"
+                    className="font-semibold text-[#3D38F5]"
+                    onClick={() => {
+                      void api<{ email_delivery: string; sms_delivery: string }>(
+                        `/events/${eventId}/invites/${invite.id}/send`,
+                        { method: "POST" },
+                      )
+                        .then((result) => {
+                          onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery));
+                          return load();
+                        })
+                        .catch((error: unknown) => onMessage(sessionMessage(error)));
+                    }}
+                  >
+                    Send again
+                  </button>
+                  <button
+                    type="button"
+                    className="font-semibold text-red-500"
+                    onClick={() => {
+                      void api(`/events/${eventId}/invites/${invite.id}`, { method: "DELETE" })
+                        .then(() => {
+                          onMessage("Invite revoked");
+                          return load();
+                        })
+                        .catch((error: unknown) => onMessage(sessionMessage(error)));
+                    }}
+                  >
+                    Revoke
+                  </button>
+                </div>
+              ) : null}
+            </li>
           ))}
         </ul>
       ) : null}
@@ -631,6 +685,16 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
       ) : null}
     </div>
   );
+}
+
+function inviteDeliveryMessage(email: string, sms: string): string {
+  if (email === "sent" && sms === "sent") {
+    return "Invite sent by email and SMS.";
+  }
+  if (email === "not_configured" && sms === "not_configured") {
+    return "Invite saved. Email and SMS are not configured.";
+  }
+  return `Invite saved. Email ${email}. SMS ${sms}.`;
 }
 
 async function save(submit: React.FormEvent<HTMLFormElement>, eventId: string, body: Record<string, unknown>, onMessage: (value: string) => void) {

@@ -1,8 +1,8 @@
 # Status
 
-Wave 3 custom guest fields are in progress on `ws/w3-guest-fields`. The brief is `docs/work/W3-guest-fields.md`. Plus and Pro organisers can define guest form fields. Guests answer them on sign-in.
+Wave 3 editor invite delivery is in progress on `ws/w3-invites`. The brief is `docs/work/W3-invites.md`. Creating an invite sends Resend email and Twilio SMS when credentials are set. Accepting an invite waits on Better Auth.
 
-Video upload through ffmpeg, i18n (English / German / Arabic and Arabic RTL), profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
+Custom guest fields, video upload through ffmpeg, i18n (English / German / Arabic and Arabic RTL), profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 

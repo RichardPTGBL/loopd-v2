@@ -12,7 +12,7 @@ On a local computer, a member can open the organiser screens without Better Auth
 - [x] `/events/{event_id}` is the guest welcome. `/events/{event_id}/signin` is guest sign-in. `/events/{event_id}/add-media` is guest upload. `/wall/{event_id}` plays approved, visible media.
 - [x] Guest upload respects `album_rights`, `photos_allowed`, plan caps, and `approval_needed`. When `public_upload` is off, the guest must have signed in for that event.
 - [x] `GET /file/guest-list/{event_id}` lists approved, visible, non-deleted media for the wall and guest album. A guest URL never redirects to member sign-in.
-- [x] The guest screens are usable at 390px width. Invite email/SMS stay later. Custom guest fields are in `W3-guest-fields.md`.
+- [x] The guest screens are usable at 390px width. Custom guest fields are in `W3-guest-fields.md`. Invite email/SMS are in `W3-invites.md`.
 
 ## Tests
 

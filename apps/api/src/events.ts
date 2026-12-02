@@ -3,6 +3,15 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { guestFieldsSchema, limitsFor, type GuestField, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
+import {
+  createInviteMailerFromEnv,
+  createInviteSmsFromEnv,
+  deliverInvite,
+  inviteUrlFor,
+  type DeliveryStatus,
+  type InviteMailer,
+  type InviteSmsSender,
+} from "./invite-delivery";
 import { brandingKey, objectKey, sourceKey, thumbnailKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 import { hasSessionCookie, readSession } from "./session";
@@ -134,6 +143,9 @@ export type ProductOptions = {
   pool: Pool;
   sessionSecret: string;
   objectStore: ObjectStore;
+  publicWebUrl?: string;
+  inviteMailer?: InviteMailer;
+  inviteSms?: InviteSmsSender;
   plans?: Record<string, PlanLimits>;
   enqueueThumbnail?: (assetId: string) => Promise<void>;
   enqueueVideo?: (assetId: string) => Promise<void>;
@@ -439,8 +451,18 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     if (!event) {
       return;
     }
-    const invites = await options.pool.query(
-      `select id, email, phone, status, created_at from event_invite where event_uuid = $1 order by created_at`,
+    const invites = await options.pool.query<{
+      id: string;
+      email: string;
+      phone: string;
+      status: string;
+      email_delivery: DeliveryStatus;
+      sms_delivery: DeliveryStatus;
+      last_sent_at: string | null;
+      created_at: string;
+    }>(
+      `select id, email, phone, status, email_delivery, sms_delivery, last_sent_at, created_at
+       from event_invite where event_uuid = $1 order by created_at`,
       [event.event_uuid],
     );
     return { items: invites.rows };
@@ -468,13 +490,98 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
       [id, event.event_uuid, body.data.email, body.data.phone],
     );
     await writeAudit(options.pool, event.event_uuid, member.id, "create_invite", body.data.email, null, "pending");
+    const delivery = await sendInviteChannels(options, {
+      inviteId: id,
+      email: body.data.email,
+      phone: body.data.phone,
+      eventName: event.event_name,
+      eventId: event.event_id,
+      attemptKey: id,
+    });
     return reply.code(201).send({
       id,
       email: body.data.email,
       phone: body.data.phone,
       status: "pending",
-      delivery: "not_configured",
+      email_delivery: delivery.email.status,
+      sms_delivery: delivery.sms.status,
+      delivery: summarizeDelivery(delivery.email.status, delivery.sms.status),
     });
+  });
+
+  app.post("/events/:event_id/invites/:invite_id/send", async (request, reply) => {
+    const event = await editableEvent(options, request, reply);
+    if (!event) {
+      return;
+    }
+    const params = z.object({ invite_id: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const found = await options.pool.query<{
+      id: string;
+      email: string;
+      phone: string;
+      status: string;
+    }>(
+      `select id, email, phone, status from event_invite where id = $1 and event_uuid = $2`,
+      [params.data.invite_id, event.event_uuid],
+    );
+    const invite = found.rows[0];
+    if (!invite) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (invite.status !== "pending") {
+      return reply.code(400).send({ error: "invite_not_pending" });
+    }
+    const delivery = await sendInviteChannels(options, {
+      inviteId: invite.id,
+      email: invite.email,
+      phone: invite.phone,
+      eventName: event.event_name,
+      eventId: event.event_id,
+      attemptKey: `${invite.id}/resend/${crypto.randomUUID()}`,
+    });
+    return {
+      id: invite.id,
+      email: invite.email,
+      phone: invite.phone,
+      status: invite.status,
+      email_delivery: delivery.email.status,
+      sms_delivery: delivery.sms.status,
+      delivery: summarizeDelivery(delivery.email.status, delivery.sms.status),
+    };
+  });
+
+  app.delete("/events/:event_id/invites/:invite_id", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const event = await loadEvent(options.pool, publicId(request), member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const params = z.object({ invite_id: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const updated = await options.pool.query<{ id: string; email: string; status: string }>(
+      `update event_invite
+       set status = 'revoked'
+       where id = $1 and event_uuid = $2 and status = 'pending'
+       returning id, email, status`,
+      [params.data.invite_id, event.event_uuid],
+    );
+    const invite = updated.rows[0];
+    if (!invite) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    await writeAudit(options.pool, event.event_uuid, member.id, "revoke_invite", invite.email, "pending", "revoked");
+    return reply.code(204).send();
   });
 
   app.get("/events/:event_id/audit", async (request, reply) => {
@@ -1144,6 +1251,57 @@ async function writeAudit(
      values ($1, $2, $3, $4, $5, $6, $7)`,
     [crypto.randomUUID(), eventUuid, actorId, action, subject, beforeStatus, afterStatus],
   );
+}
+
+async function sendInviteChannels(
+  options: ProductOptions,
+  input: {
+    inviteId: string;
+    email: string;
+    phone: string;
+    eventName: string;
+    eventId: string;
+    attemptKey: string;
+  },
+) {
+  const publicWebUrl = options.publicWebUrl ?? process.env.PUBLIC_WEB_URL ?? "http://127.0.0.1:3000";
+  const mailer = options.inviteMailer ?? createInviteMailerFromEnv();
+  const sms = options.inviteSms ?? createInviteSmsFromEnv();
+  const delivery = await deliverInvite(
+    {
+      inviteId: input.inviteId,
+      email: input.email,
+      phone: input.phone,
+      eventName: input.eventName,
+      eventId: input.eventId,
+      inviteUrl: inviteUrlFor(publicWebUrl, input.inviteId),
+      attemptKey: input.attemptKey,
+    },
+    mailer,
+    sms,
+  );
+  await options.pool.query(
+    `update event_invite
+     set email_delivery = $2,
+         sms_delivery = $3,
+         last_sent_at = now()
+     where id = $1`,
+    [input.inviteId, delivery.email.status, delivery.sms.status],
+  );
+  return delivery;
+}
+
+function summarizeDelivery(email: DeliveryStatus, sms: DeliveryStatus): DeliveryStatus | "partial" {
+  if (email === "sent" && sms === "sent") {
+    return "sent";
+  }
+  if (email === "not_configured" && sms === "not_configured") {
+    return "not_configured";
+  }
+  if (email === "failed" || sms === "failed") {
+    return email === "failed" && sms === "failed" ? "failed" : "partial";
+  }
+  return "partial";
 }
 
 function planForChange(event: EventRole, patch: z.infer<typeof updateEventBody>): "plus" | "pro" | null {
