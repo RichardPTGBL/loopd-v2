@@ -7,11 +7,11 @@ waves:
     needs: ["0"]
     outcome: Authory OpenAPI on a local API
   - id: "2"
-    status: in_progress
+    status: done
     needs: ["1"]
     outcome: Event CRUD, upload ingest, and event folders
   - id: "3"
-    status: blocked
+    status: in_progress
     needs: ["1"]
     outcome: v1 screen port
   - id: "4"

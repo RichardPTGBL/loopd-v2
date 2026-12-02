@@ -1,6 +1,8 @@
 # Status
 
-Wave 2 is in progress on `ws/w2-event-upload`. The brief is `docs/work/W2-event-upload.md`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
+Wave 3 is in progress on `ws/w3-screens`. The brief is `docs/work/W3-screens.md`. The event list, event home, photo library, and organiser upload are in `apps/web`. `GET /file` lists a member's event media.
+
+Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 
 The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Loopd's upload route does not send video jobs yet.
 
