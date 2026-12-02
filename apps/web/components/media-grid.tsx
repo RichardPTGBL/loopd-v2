@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, mediaUrl, type MediaItem } from "../lib/api";
-import { Notice, sessionMessage, Shell } from "./shell";
+import { sessionMessage, Shell, Status } from "./shell";
 
 export function MediaGrid({ eventId }: { eventId: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -47,7 +47,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
             ))}
           </select>
         </label>
-        {message ? <div className="mt-6"><Notice>{message}</Notice></div> : null}
+        {message ? <div className="mt-6"><Status message={message} /></div> : null}
         <div className="mt-6 grid grid-cols-3 gap-1 md:grid-cols-6 md:gap-2">
           {visible.map((item) => (
             <figure key={item.id} className="aspect-square overflow-hidden rounded-lg bg-[#f5f5f5]">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "../lib/api";
-import { Notice, sessionMessage, Shell } from "./shell";
+import { sessionMessage, Shell, Status } from "./shell";
 
 export function UploadPanel({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -75,7 +75,7 @@ export function UploadPanel({ eventId }: { eventId: string }) {
             Add Text Post
           </button>
         </form>
-        {message ? <div className="mt-6"><Notice>{message}</Notice></div> : null}
+        {message ? <div className="mt-6"><Status message={message} /></div> : null}
       </main>
     </Shell>
   );

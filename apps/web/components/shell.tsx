@@ -117,6 +117,43 @@ export function Notice({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-[#666666]">{children}</p>;
 }
 
+export function Status({ message }: { message: string }) {
+  if (!message) {
+    return null;
+  }
+  return (
+    <div>
+      <Notice>{message}</Notice>
+      {message.startsWith("Sign-in is not available yet") ? <LocalSessionButton /> : null}
+    </div>
+  );
+}
+
+function LocalSessionButton() {
+  const [error, setError] = useState("");
+  return (
+    <form
+      className="mt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError("");
+        void fetch("/api/dev/session", { method: "POST" }).then((response) => {
+          if (!response.ok) {
+            setError("The local session is not available.");
+            return;
+          }
+          window.location.reload();
+        });
+      }}
+    >
+      <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
+        Continue on this computer
+      </button>
+      {error ? <p className="mt-2 text-sm text-[#666666]">{error}</p> : null}
+    </form>
+  );
+}
+
 export function sessionMessage(error: unknown): string {
   const status = typeof error === "object" && error && "status" in error ? error.status : 0;
   if (status === 401) {
