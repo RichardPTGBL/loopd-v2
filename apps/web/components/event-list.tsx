@@ -31,6 +31,10 @@ function EventListBody() {
       setMessage(body.items.length === 0 ? translate("events.empty") : "");
     } catch (error) {
       const code = sessionMessage(error);
+      if (code === "no_authorization" || code === "token_invalid") {
+        router.replace("/sign-in");
+        return;
+      }
       setMessage(code === "account_suspended" ? translate("account.suspended") : code);
     }
   }

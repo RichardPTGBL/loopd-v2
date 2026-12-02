@@ -18,7 +18,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
+    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name, given_name, family_name) values ($1, 'Owner', 'Ow', 'Ner')`, [
     ownerId,

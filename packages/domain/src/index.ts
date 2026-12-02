@@ -39,6 +39,22 @@ export { agencyBundleFor, agencyBundles } from "./agency-config";
 export type { AgencyBundle, AgencyBundleSize } from "./agency-config";
 
 export {
+  accountSwitchBodySchema,
+  forgotPasswordBodySchema,
+  passwordSchema,
+  phoneE164Schema,
+  resetPasswordBodySchema,
+  signInLinkBodySchema,
+  signInLinkConfirmBodySchema,
+  signInPasswordBodySchema,
+  signUpBodySchema,
+  smsChallengeBodySchema,
+  smsConfirmBodySchema,
+  verifyEmailBodySchema,
+  verifyEmailResendBodySchema,
+} from "./auth";
+
+export {
   guestFieldSchema,
   guestFieldTypes,
   guestFieldsSchema,

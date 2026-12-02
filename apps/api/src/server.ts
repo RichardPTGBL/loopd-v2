@@ -2,12 +2,14 @@ import Fastify from "fastify";
 import multipart from "@fastify/multipart";
 import { z } from "zod";
 import { registerAccount } from "./account";
+import { createAuth } from "./auth/create-auth";
+import { createAuthMessagingFromEnv, type AuthMessaging } from "./auth/messaging";
+import { registerAuthRoutes } from "./auth/routes";
 import { registerAuthoryContract } from "./authory";
 import { createPool, type Pool } from "./db";
 import { registerProduct, type ProductOptions } from "./events";
 import { registerGuest } from "./guest";
 import { createMemoryStore, type ObjectStore } from "./objects";
-import { sessionCookie, signSession } from "./session";
 
 const healthCheck = z.object({
   status: z.literal("ok"),
@@ -27,6 +29,9 @@ export type ServerOptions = {
   webUrl?: string;
   inviteMailer?: ProductOptions["inviteMailer"];
   inviteSms?: ProductOptions["inviteSms"];
+  betterAuthSecret?: string;
+  betterAuthUrl?: string;
+  authMessaging?: AuthMessaging;
 };
 
 export async function createServer(options: ServerOptions = {}) {
@@ -35,11 +40,26 @@ export async function createServer(options: ServerOptions = {}) {
     createPool(options.databaseUrl ?? process.env.DATABASE_URL ?? defaultDatabaseUrl);
   const sessionSecret =
     options.sessionSecret ?? process.env.LOOPD_SESSION_SECRET ?? "local-dev-session-secret";
-  const publicApiUrl = (options.publicApiUrl ?? process.env.PUBLIC_API_URL ?? "http://127.0.0.1:3001").replace(
+  const publicApiUrl = (
+    options.publicApiUrl ??
+    process.env.PUBLIC_API_URL ??
+    "http://127.0.0.1:3001"
+  ).replace(/\/$/, "");
+  const webUrl = (options.webUrl ?? process.env.WEB_URL ?? "http://127.0.0.1:3000").replace(
     /\/$/,
     "",
   );
   const objectStore = options.objectStore ?? createMemoryStore();
+  const authMessaging = options.authMessaging ?? createAuthMessagingFromEnv();
+  const auth = createAuth({
+    pool,
+    messaging: authMessaging,
+    env: {
+      betterAuthSecret: options.betterAuthSecret,
+      betterAuthUrl: options.betterAuthUrl ?? publicApiUrl,
+      webUrl,
+    },
+  });
   const app = Fastify({ logger: process.env.LOG_LEVEL !== "silent" });
   await app.register(multipart, {
     limits: { fileSize: 200_000_000, files: 1 },
@@ -57,11 +77,13 @@ export async function createServer(options: ServerOptions = {}) {
   app.get("/health-check", async () => {
     return healthCheck.parse({ status: "ok" });
   });
+  registerAuthRoutes(app, { pool, auth, webUrl });
   registerAuthoryContract(app, {
     pool,
     sessionSecret,
     publicApiUrl,
     objectStore,
+    auth,
   });
   registerProduct(app, {
     pool,
@@ -73,11 +95,13 @@ export async function createServer(options: ServerOptions = {}) {
     webUrl: options.webUrl,
     inviteMailer: options.inviteMailer,
     inviteSms: options.inviteSms,
+    auth,
   });
   registerAccount(app, {
     pool,
     sessionSecret,
     objectStore,
+    auth,
   });
   registerGuest(app, {
     pool,
@@ -86,23 +110,6 @@ export async function createServer(options: ServerOptions = {}) {
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
   });
-  if (process.env.NODE_ENV !== "production" && sessionSecret === "local-dev-session-secret") {
-    app.post("/dev/session", async (_request, reply) => {
-      const accountId = "00000000-0000-4000-8000-000000000001";
-      await pool.query(
-        `insert into account (id, account_name, given_name, family_name)
-         values ($1, 'Local', 'Local', 'User')
-         on conflict (id) do update set
-           account_name = excluded.account_name,
-           given_name = excluded.given_name,
-           family_name = excluded.family_name`,
-        [accountId],
-      );
-      return reply.header("set-cookie", sessionCookie(signSession(accountId, sessionSecret))).send({
-        account_name: "Local",
-      });
-    });
-  }
   if (!options.pool) {
     app.addHook("onClose", async () => {
       await pool.end();

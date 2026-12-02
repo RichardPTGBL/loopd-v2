@@ -27,7 +27,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
+    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Editor')`, [
     ownerId,
@@ -696,21 +696,13 @@ test("plus events store custom guest fields and guests must answer them", async 
   await app.close();
 });
 
-test("the local session opens the event list and another secret does not", async () => {
-  const local = await createServer({
+test("POST /dev/session is retired", async () => {
+  const app = await createServer({
     pool,
     sessionSecret: "local-dev-session-secret",
     objectStore: createMemoryStore(),
     plans: tinyPlans,
   });
-  const opened = await local.inject({ method: "POST", url: "/dev/session" });
-  assert.equal(opened.statusCode, 200);
-  const cookie = String(opened.headers["set-cookie"]).split(";")[0];
-  const events = await local.inject({ method: "GET", url: "/events", headers: { cookie } });
-  assert.equal(events.statusCode, 200);
-  await local.close();
-
-  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
   const refused = await app.inject({ method: "POST", url: "/dev/session" });
   assert.equal(refused.statusCode, 404);
   await app.close();

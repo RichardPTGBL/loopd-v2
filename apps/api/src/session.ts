@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { LoopdAuth } from "./auth/create-auth";
+import { requestHeaders } from "./auth/cookies";
 
-const cookieName = "loopd_account";
+const legacyCookieName = "loopd_account";
+const betterAuthCookieName = "loopd.session";
 const twelveHoursMs = 12 * 60 * 60 * 1000;
 
 type SessionPayload = {
@@ -9,7 +12,10 @@ type SessionPayload = {
 };
 
 export function hasSessionCookie(cookieHeader: string | undefined): boolean {
-  return readCookie(cookieHeader, cookieName) !== null;
+  return (
+    readCookie(cookieHeader, betterAuthCookieName) !== null ||
+    readCookie(cookieHeader, legacyCookieName) !== null
+  );
 }
 
 export function signSession(
@@ -29,7 +35,7 @@ export function readSession(
   secret: string,
   now = Date.now(),
 ): string | null {
-  const cookie = readCookie(cookieHeader, cookieName);
+  const cookie = readCookie(cookieHeader, legacyCookieName);
   if (!cookie) {
     return null;
   }
@@ -61,12 +67,34 @@ export function readSession(
   }
 }
 
+/** Prefer Better Auth `loopd.session`, then the legacy HMAC `loopd_account` cookie. */
+export async function resolveAccountId(options: {
+  cookieHeader: string | undefined;
+  sessionSecret: string;
+  auth?: LoopdAuth;
+}): Promise<string | null> {
+  if (options.auth && readCookie(options.cookieHeader, betterAuthCookieName)) {
+    const session = await options.auth.api.getSession({
+      headers: requestHeaders(options.cookieHeader),
+    });
+    if (session?.session) {
+      const active = (session.session as { activeAccountId?: string | null }).activeAccountId;
+      return active ?? session.user.id;
+    }
+  }
+  return readSession(options.cookieHeader, options.sessionSecret);
+}
+
 export function sessionCookie(token: string): string {
-  return `${cookieName}=${token}; HttpOnly; Path=/; SameSite=Lax`;
+  return `${legacyCookieName}=${token}; HttpOnly; Path=/; SameSite=Lax`;
 }
 
 export function clearSessionCookie(): string {
-  return `${cookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
+  return `${legacyCookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
+}
+
+export function clearBetterAuthCookie(): string {
+  return `${betterAuthCookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
 }
 
 function readCookie(header: string | undefined, name: string): string | null {

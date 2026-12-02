@@ -14,7 +14,8 @@ import {
 } from "./invite-delivery";
 import { brandingKey, objectKey, sourceKey, thumbnailKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
-import { hasSessionCookie, readSession } from "./session";
+import type { LoopdAuth } from "./auth/create-auth";
+import { hasSessionCookie, resolveAccountId } from "./session";
 
 const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -157,6 +158,7 @@ const brandingColumn: Record<(typeof brandingKinds)[number], "event_logo" | "alb
 export type ProductOptions = {
   pool: Pool;
   sessionSecret: string;
+  auth?: LoopdAuth;
   objectStore: ObjectStore;
   webUrl?: string;
   inviteMailer?: InviteMailer;
@@ -1275,7 +1277,11 @@ async function requireMember(
     await reply.code(401).send({ error: "no_authorization" });
     return null;
   }
-  const accountId = readSession(request.headers.cookie, options.sessionSecret);
+  const accountId = await resolveAccountId({
+    cookieHeader: request.headers.cookie,
+    sessionSecret: options.sessionSecret,
+    auth: options.auth,
+  });
   if (!accountId) {
     await reply.code(403).send({ error: "token_invalid" });
     return null;
