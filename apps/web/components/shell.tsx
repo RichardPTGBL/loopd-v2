@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { api } from "../lib/api";
 
 const links = [
   { label: "Home", href: (eventId: string) => `/events/${eventId}/home` },
@@ -59,9 +60,25 @@ export function Shell({
 }
 
 function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
+  const [isAgency, setIsAgency] = useState(false);
+  useEffect(() => {
+    void api<{ kind: string }>("/account")
+      .then((account) => setIsAgency(account.kind === "agency"))
+      .catch(() => setIsAgency(false));
+  }, []);
+
   return (
     <div className="px-6 pt-8">
       <p className="text-lg font-extrabold tracking-tight">Loopd</p>
+      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Account</p>
+      <Link href="/profile" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
+        Profile
+      </Link>
+      {isAgency ? (
+        <Link href="/agency" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
+          Agency
+        </Link>
+      ) : null}
       <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>
       <Link href="/events" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#fd0890]">
         My Events
@@ -156,11 +173,33 @@ function LocalSessionButton() {
 
 export function sessionMessage(error: unknown): string {
   const status = typeof error === "object" && error && "status" in error ? error.status : 0;
+  const code = error instanceof Error ? error.message : "";
   if (status === 401) {
     return "Sign-in is not available yet. These screens need a Loopd session.";
+  }
+  if (status === 403 && code === "account_suspended") {
+    return "Your account is suspended. Contact your agency, or sign out.";
   }
   if (error instanceof Error) {
     return error.message;
   }
   return "Something went wrong.";
+}
+
+export function SignOutButton({ onError }: { onError?: (message: string) => void }) {
+  return (
+    <button
+      type="button"
+      className="mt-4 rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
+      onClick={() => {
+        void api("/session/sign-out", { method: "POST" })
+          .then(() => {
+            window.location.href = "/events";
+          })
+          .catch((error: unknown) => onError?.(sessionMessage(error)));
+      }}
+    >
+      Sign out
+    </button>
+  );
 }

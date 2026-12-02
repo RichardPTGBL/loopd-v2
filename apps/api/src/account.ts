@@ -1,0 +1,326 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { agencyBundleFor, localeCodes } from "@loopd/domain";
+import { z } from "zod";
+import type { Pool } from "./db";
+import { avatarKey, type ObjectStore } from "./objects";
+import { storePhoto } from "./photos";
+import { clearSessionCookie, hasSessionCookie, readSession } from "./session";
+
+const profileBody = z.object({
+  given_name: z.string().min(1).max(100),
+  family_name: z.string().min(1).max(100),
+  locale: z.enum(localeCodes),
+});
+
+const createSubAccountBody = z.object({
+  account_name: z.string().min(1).max(200),
+});
+
+type AccountRow = {
+  id: string;
+  account_name: string;
+  given_name: string;
+  family_name: string;
+  email: string | null;
+  locale: string;
+  avatar_key: string | null;
+  kind: "owner" | "agency";
+  parent_account_id: string | null;
+  bundle_size: number | null;
+  suspended: boolean;
+  closed_at: Date | null;
+};
+
+export type AccountOptions = {
+  pool: Pool;
+  sessionSecret: string;
+  objectStore: ObjectStore;
+};
+
+export function registerAccount(app: FastifyInstance, options: AccountOptions) {
+  app.get("/account", async (request, reply) => {
+    const account = await requireAccount(options, request, reply, { allowSuspended: true });
+    if (!account) {
+      return;
+    }
+    if (account.suspended) {
+      return reply.code(403).send({ error: "account_suspended", kind: account.kind });
+    }
+    return presentAccount(account);
+  });
+
+  app.put("/users/profile", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    const body = profileBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const name = `${body.data.given_name} ${body.data.family_name}`.trim();
+    const updated = await options.pool.query<AccountRow>(
+      `update account
+       set given_name = $2,
+           family_name = $3,
+           locale = $4,
+           account_name = $5,
+           updated_at = now()
+       where id = $1
+       returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+                 parent_account_id, bundle_size, suspended, closed_at`,
+      [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
+    );
+    return presentAccount(updated.rows[0]);
+  });
+
+  app.post("/account/avatar", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    if (!request.isMultipart()) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const form = request.body as {
+      file?: { filename?: string; mimetype?: string; toBuffer?: () => Promise<Buffer> };
+    };
+    if (!form.file?.toBuffer) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const input = await form.file.toBuffer();
+    const mimeType = form.file.mimetype ?? "application/octet-stream";
+    if (!mimeType.startsWith("image/")) {
+      return reply.code(400).send({ error: "invalid_image" });
+    }
+    let stored: { body: Buffer; mimeType: string };
+    try {
+      stored = await storePhoto(input, "plus", undefined, mimeType);
+    } catch {
+      return reply.code(400).send({ error: "invalid_image" });
+    }
+    const key = avatarKey(account.id);
+    await options.objectStore.put(key, stored.body, stored.mimeType);
+    await options.pool.query(`update account set avatar_key = $2, updated_at = now() where id = $1`, [
+      account.id,
+      key,
+    ]);
+    return reply.code(201).send({ avatar_path: "/account/avatar", bytes: stored.body.length });
+  });
+
+  app.get("/account/avatar", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    if (!account.avatar_key) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    const stored = await options.objectStore.get(account.avatar_key);
+    if (!stored) {
+      return reply.code(404).send({ error: "not_stored" });
+    }
+    return reply.type(stored.contentType).send(stored.body);
+  });
+
+  app.post("/session/sign-out", async (request, reply) => {
+    if (!hasSessionCookie(request.headers.cookie)) {
+      return reply.code(401).send({ error: "no_authorization" });
+    }
+    const accountId = readSession(request.headers.cookie, options.sessionSecret);
+    if (!accountId) {
+      return reply.header("set-cookie", clearSessionCookie()).code(403).send({ error: "token_invalid" });
+    }
+    return reply.header("set-cookie", clearSessionCookie()).code(204).send();
+  });
+
+  app.get("/account/sub-accounts", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const rows = await options.pool.query<{
+      id: string;
+      account_name: string;
+      suspended: boolean;
+      closed_at: Date | null;
+      created_at: Date;
+    }>(
+      `select id, account_name, suspended, closed_at, created_at
+       from account
+       where parent_account_id = $1 and closed_at is null
+       order by created_at`,
+      [account.id],
+    );
+    const bundle = agencyBundleFor(account.bundle_size ?? 0);
+    return {
+      bundle_size: account.bundle_size,
+      seats: bundle?.seats ?? 0,
+      used: rows.rows.length,
+      items: rows.rows.map((row) => ({
+        id: row.id,
+        account_name: row.account_name,
+        suspended: row.suspended,
+        created_at: row.created_at,
+      })),
+    };
+  });
+
+  app.post("/account/sub-accounts", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const body = createSubAccountBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const bundle = agencyBundleFor(account.bundle_size ?? 0);
+    if (!bundle) {
+      return reply.code(400).send({ error: "invalid_bundle" });
+    }
+    const client = await options.pool.connect();
+    try {
+      await client.query("begin");
+      await client.query(`select id from account where id = $1 for update`, [account.id]);
+      const used = await client.query<{ count: number }>(
+        `select count(*)::int as count from account
+         where parent_account_id = $1 and closed_at is null`,
+        [account.id],
+      );
+      if ((used.rows[0]?.count ?? 0) >= bundle.seats) {
+        await client.query("rollback");
+        return reply.code(400).send({ error: "bundle_full" });
+      }
+      const created = await client.query<{ id: string; account_name: string; suspended: boolean }>(
+        `insert into account (id, account_name, kind, parent_account_id, given_name, family_name)
+         values ($1, $2, 'owner', $3, $2, '')
+         returning id, account_name, suspended`,
+        [crypto.randomUUID(), body.data.account_name, account.id],
+      );
+      await client.query("commit");
+      return reply.code(201).send(created.rows[0]);
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/account/sub-accounts/:account_id/suspend", async (request, reply) => {
+    return setSubAccountSuspended(options, request, reply, true);
+  });
+
+  app.post("/account/sub-accounts/:account_id/restore", async (request, reply) => {
+    return setSubAccountSuspended(options, request, reply, false);
+  });
+
+  app.post("/account/sub-accounts/:account_id/close", async (request, reply) => {
+    const account = await requireAccount(options, request, reply);
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const params = z.object({ account_id: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const updated = await options.pool.query<{ id: string }>(
+      `update account
+       set closed_at = now(), suspended = true, updated_at = now()
+       where id = $1 and parent_account_id = $2 and closed_at is null
+       returning id`,
+      [params.data.account_id, account.id],
+    );
+    if (!updated.rows[0]) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    return reply.code(204).send();
+  });
+}
+
+async function setSubAccountSuspended(
+  options: AccountOptions,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  suspended: boolean,
+) {
+  const account = await requireAccount(options, request, reply);
+  if (!account) {
+    return;
+  }
+  if (account.kind !== "agency") {
+    return reply.code(403).send({ error: "forbidden" });
+  }
+  const params = z.object({ account_id: z.uuid() }).safeParse(request.params);
+  if (!params.success) {
+    return reply.code(400).send({ error: "invalid_request" });
+  }
+  const updated = await options.pool.query<{ id: string; suspended: boolean; account_name: string }>(
+    `update account
+     set suspended = $3, updated_at = now()
+     where id = $1 and parent_account_id = $2 and closed_at is null
+     returning id, suspended, account_name`,
+    [params.data.account_id, account.id, suspended],
+  );
+  if (!updated.rows[0]) {
+    return reply.code(404).send({ error: "not_found" });
+  }
+  return updated.rows[0];
+}
+
+async function requireAccount(
+  options: AccountOptions,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  flags: { allowSuspended?: boolean } = {},
+): Promise<AccountRow | null> {
+  if (!hasSessionCookie(request.headers.cookie)) {
+    await reply.code(401).send({ error: "no_authorization" });
+    return null;
+  }
+  const accountId = readSession(request.headers.cookie, options.sessionSecret);
+  if (!accountId) {
+    await reply.code(403).send({ error: "token_invalid" });
+    return null;
+  }
+  const found = await options.pool.query<AccountRow>(
+    `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+            parent_account_id, bundle_size, suspended, closed_at
+     from account where id = $1`,
+    [accountId],
+  );
+  const account = found.rows[0];
+  if (!account) {
+    await reply.code(403).send({ error: "token_invalid" });
+    return null;
+  }
+  if (account.suspended && !flags.allowSuspended) {
+    await reply.code(403).send({ error: "account_suspended" });
+    return null;
+  }
+  return account;
+}
+
+function presentAccount(account: AccountRow) {
+  return {
+    id: account.id,
+    account_name: account.account_name,
+    given_name: account.given_name,
+    family_name: account.family_name,
+    email: account.email,
+    locale: account.locale,
+    kind: account.kind,
+    bundle_size: account.bundle_size,
+    avatar_path: account.avatar_key ? "/account/avatar" : null,
+  };
+}
