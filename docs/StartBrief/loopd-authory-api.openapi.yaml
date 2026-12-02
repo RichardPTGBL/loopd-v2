@@ -1,0 +1,536 @@
+openapi: 3.1.0
+info:
+  title: Loopd API — Authory consumer contract
+  version: 0.1.0
+  description: |
+    **Normative** HTTP surface Authory will call for live Connect Loopd (**S-367**).
+
+    Authory is the OAuth **client**; Loopd is the authorization **server** and resource server.
+    Loopd may expose additional product APIs for its own UI; Authory ignores them.
+
+    Source decisions: `docs/work/loopd-integration-briefing.md`.
+    Field-by-field map: `docs/work/loopd-import-candidate-excerpt.md`.
+    Payload alignment: Authory `LoopdEventCache` / `ImportCandidate`
+    (`packages/domain`, `packages/integrations/imports`).
+    Consumer acceptance: `docs/work/S-367.md`.
+
+    Media list items omit Authory-only fields (`provider`, `source_event_id`); the Authory
+    adapter sets `provider=loopd` and `source_event_id` from the path/query.
+
+    Access token TTL ~**24 hours**. Refresh until revoke or max link lifetime ~**90 days**.
+    Scopes at launch: `events.read`, `media.read` only (no write).
+servers:
+  - url: https://api.loopd.example
+    description: Production (placeholder host — Loopd sets real URL)
+  - url: http://loopd-api:3000
+    description: Docker co-host (Compose / same network as Authory)
+tags:
+  - name: oauth
+    description: Authorization Code + refresh + revoke
+  - name: events
+    description: Event list and media (Bearer access token)
+paths:
+  /oauth/authorize:
+    get:
+      tags: [oauth]
+      summary: Authorization endpoint (browser)
+      operationId: loopdOauthAuthorize
+      description: |
+        User signs in to Loopd if needed and consents. Consent UI must show scopes and which
+        Loopd account will be linked. Redirects to `redirect_uri` with `code` + `state`.
+      parameters:
+        - $ref: '#/components/parameters/responseType'
+        - $ref: '#/components/parameters/clientId'
+        - $ref: '#/components/parameters/redirectUri'
+        - $ref: '#/components/parameters/scope'
+        - $ref: '#/components/parameters/state'
+      responses:
+        '302':
+          description: Redirect to redirect_uri with code and state (or error)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /oauth/token:
+    post:
+      tags: [oauth]
+      summary: Token endpoint
+      operationId: loopdOauthToken
+      description: |
+        Exchange authorization `code` or `refresh_token` for tokens.
+        Access token lifetime ~24h. Refresh tokens valid until revoke or ~90-day max link life.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/TokenRequestAuthorizationCode'
+                - $ref: '#/components/schemas/TokenRequestRefresh'
+            examples:
+              authorization_code:
+                value:
+                  grant_type: authorization_code
+                  code: split_auth_code
+                  redirect_uri: https://app.authory.example/imports/callback
+                  client_id: authory
+                  client_secret: '***'
+              refresh_token:
+                value:
+                  grant_type: refresh_token
+                  refresh_token: split_refresh
+                  client_id: authory
+                  client_secret: '***'
+      responses:
+        '200':
+          description: Token grant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                access_token: eyJhbGciOi...
+                token_type: Bearer
+                expires_in: 86400
+                refresh_token: opaque_refresh
+                scope: events.read media.read
+                loopd_account_id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /oauth/revoke:
+    post:
+      tags: [oauth]
+      summary: Revoke access or refresh token
+      operationId: loopdOauthRevoke
+      description: |
+        RFC 7009-style revoke. After success, subsequent resource calls with that grant fail
+        closed (401). Authory also clears its `integration_connection` on Disconnect.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RevokeRequest'
+      responses:
+        '200':
+          description: Revoked (or already invalid — always 200 if client authenticated)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/events:
+    get:
+      tags: [events]
+      summary: List events for the token’s Loopd account
+      operationId: loopdListEvents
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Events visible to this grant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+              example:
+                items:
+                  - event_id: 550e8400-e29b-41d4-a716-446655440000
+                    name: Sarah & Tom wedding
+                    event_date: '2026-06-14'
+                    media_count: 842
+                    folders:
+                      - name: Ceremony
+                        count: 120
+                      - name: Reception
+                        count: 400
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/events/{event_id}/media:
+    get:
+      tags: [events]
+      summary: Page of media for an event
+      operationId: loopdListEventMedia
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/eventId'
+        - name: folder
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+          description: Filter by folder name
+        - name: added_since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: |
+            ISO-8601 instant. Return only media added after this time (Authory polls while
+            an event is open). Compare on Loopd’s add timestamp, not `taken_at`.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Opaque pagination cursor from a previous response
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        '200':
+          description: Media page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaListResponse'
+              example:
+                items:
+                  - external_id: loopd-media-001
+                    kind: photo
+                    filename: DSC_0123.jpg
+                    mime_type: image/jpeg
+                    bytes: 4200000
+                    width: 6000
+                    height: 4000
+                    taken_at: '2026-06-14T15:22:01.000Z'
+                    contributor_name: Alex
+                    folder: Ceremony
+                    source_url: https://cdn.loopd.example/.../full.jpg
+                    source_url_requires_auth: true
+                    thumbnail_url: https://cdn.loopd.example/.../thumb.webp
+                    thumbnail_url_requires_auth: false
+                next_cursor: '50'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Unknown event_id for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Access token from /oauth/token (~24h). Missing/expired/revoked → 401.
+
+  parameters:
+    responseType:
+      name: response_type
+      in: query
+      required: true
+      schema:
+        type: string
+        enum: [code]
+    clientId:
+      name: client_id
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    redirectUri:
+      name: redirect_uri
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uri
+    scope:
+      name: scope
+      in: query
+      required: true
+      schema:
+        type: string
+        description: Space-delimited. Launch requires both `events.read` and `media.read`.
+      example: events.read media.read
+    state:
+      name: state
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Opaque CSRF value Authory echoes on callback
+    eventId:
+      name: event_id
+      in: path
+      required: true
+      description: Loopd internal event UUID. Not the 8-character public guest id.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Unauthorized:
+      description: |
+        Missing, expired, or revoked access token / client credentials.
+        Authory maps resource 401 to ImportAuthError (refresh or reconnect).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+    Forbidden:
+      description: Token valid but missing required scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorBody'
+
+  schemas:
+    TokenRequestAuthorizationCode:
+      type: object
+      required: [grant_type, code, redirect_uri, client_id, client_secret]
+      properties:
+        grant_type:
+          type: string
+          const: authorization_code
+        code:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          format: uri
+        client_id:
+          type: string
+          minLength: 1
+        client_secret:
+          type: string
+          minLength: 1
+
+    TokenRequestRefresh:
+      type: object
+      required: [grant_type, refresh_token, client_id, client_secret]
+      properties:
+        grant_type:
+          type: string
+          const: refresh_token
+        refresh_token:
+          type: string
+          minLength: 1
+        client_id:
+          type: string
+          minLength: 1
+        client_secret:
+          type: string
+          minLength: 1
+
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+        - scope
+        - loopd_account_id
+      properties:
+        access_token:
+          type: string
+          minLength: 1
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          description: Seconds until access token expiry (~86400 for 24h)
+        refresh_token:
+          type: string
+          minLength: 1
+          description: Present on code exchange; may rotate on refresh
+        scope:
+          type: string
+          description: Space-delimited granted scopes
+        loopd_account_id:
+          type: string
+          format: uuid
+          description: |
+            Loopd account UUID bound to this grant. Authory stores as
+            `integration_connection.external_account_id` and may mirror on
+            `account.loopd_account_id` (foreign id only).
+
+    RevokeRequest:
+      type: object
+      required: [token, client_id, client_secret]
+      properties:
+        token:
+          type: string
+          minLength: 1
+        token_type_hint:
+          type: string
+          enum: [access_token, refresh_token]
+        client_id:
+          type: string
+          minLength: 1
+        client_secret:
+          type: string
+          minLength: 1
+
+    EventListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopdEvent'
+
+    LoopdEvent:
+      type: object
+      required: [event_id, name, event_date, media_count, folders]
+      description: Maps to Authory LoopdEventSnapshot / loopd_event_cache (minus account_id, synced_at).
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          description: Loopd internal event UUID. Guest links use a separate 8-character public id and do not use this value.
+        name:
+          type: string
+          minLength: 1
+        event_date:
+          type:
+            - string
+            - 'null'
+          format: date
+          description: YYYY-MM-DD or null
+        media_count:
+          type: integer
+          minimum: 0
+        folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopdFolder'
+
+    LoopdFolder:
+      type: object
+      required: [name, count]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        count:
+          type: integer
+          minimum: 0
+
+    MediaListResponse:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoopdMediaItem'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+          description: Opaque cursor for the next page; null when exhausted
+
+    LoopdMediaItem:
+      type: object
+      required:
+        - external_id
+        - kind
+        - mime_type
+        - source_url
+        - source_url_requires_auth
+        - thumbnail_url
+        - thumbnail_url_requires_auth
+      description: |
+        Maps to Authory ImportCandidate after adapter fills `provider=loopd` and
+        `source_event_id` from the request path. Authory Event browse uses
+        `thumbnail_url`; import/copy uses `source_url` then Authory `media.process`.
+      properties:
+        external_id:
+          type: string
+          minLength: 1
+          description: Stable id within the Loopd account / event
+        kind:
+          type: string
+          enum: [photo, video, text_post]
+          description: text_post is a Loopd text post and is importable.
+        filename:
+          type:
+            - string
+            - 'null'
+        mime_type:
+          type: string
+          minLength: 1
+        bytes:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        width:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        height:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+        taken_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        contributor_name:
+          type:
+            - string
+            - 'null'
+        folder:
+          type:
+            - string
+            - 'null'
+        source_url:
+          type: string
+          format: uri
+          description: Full media bytes for Authory worker import
+        source_url_requires_auth:
+          type: boolean
+          description: When true, GET source_url with Authorization Bearer access token
+        thumbnail_url:
+          type: string
+          format: uri
+          description: |
+            Required browse/preview URL (small JPEG/WebP; video = poster/frame).
+            Authory must not load source_url for every Event grid tile.
+        thumbnail_url_requires_auth:
+          type: boolean
+          description: When true, GET thumbnail_url with Authorization Bearer access token
+          default: false
+
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          minLength: 1
+        error_description:
+          type: string

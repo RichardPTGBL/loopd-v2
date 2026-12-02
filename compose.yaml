@@ -1,0 +1,37 @@
+name: loopd
+
+services:
+  loopd-postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: loopd
+      POSTGRES_PASSWORD: loopd
+      POSTGRES_DB: loopd
+    ports:
+      - "5432:5432"
+    volumes:
+      - loopd-postgres:/var/lib/postgresql/data
+
+  loopd-valkey:
+    image: valkey/valkey:8
+    ports:
+      - "6379:6379"
+    volumes:
+      - loopd-valkey:/data
+
+  loopd-minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: loopd
+      MINIO_ROOT_PASSWORD: loopdsecret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - loopd-minio:/data
+
+volumes:
+  loopd-postgres:
+  loopd-valkey:
+  loopd-minio:

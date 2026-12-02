@@ -1,0 +1,16 @@
+{
+  "name": "loopd",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24.18.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter @loopd/api dev",
+    "dev:worker": "pnpm --filter @loopd/worker dev",
+    "storybook": "pnpm --filter @loopd/ui storybook",
+    "test": "pnpm --filter @loopd/api test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  }
+}
