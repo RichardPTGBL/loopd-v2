@@ -128,9 +128,24 @@ type EventRole = {
   album_background: string | null;
   wall_background: string | null;
   welcome_background: string | null;
+  welcome_title: string | null;
+  welcome_description: string;
+  welcome_submit: string;
+  guest_consent_message: string;
+  guest_terms_link: string | null;
+  guest_require_consent: boolean;
   custom_datafields: GuestField[];
   role: "owner" | "editor";
 };
+
+const welcomeScreenBody = z.object({
+  welcome_title: z.string().max(200).nullable().optional(),
+  welcome_description: z.string().max(2_000).optional(),
+  welcome_submit: z.string().min(1).max(100).optional(),
+  guest_consent_message: z.string().max(2_000).optional(),
+  guest_terms_link: z.union([z.url(), z.literal(""), z.null()]).optional(),
+  guest_require_consent: z.boolean().optional(),
+});
 
 const brandingColumn: Record<(typeof brandingKinds)[number], "event_logo" | "album_background" | "wall_background" | "welcome_background"> = {
   logo: "event_logo",
@@ -143,7 +158,7 @@ export type ProductOptions = {
   pool: Pool;
   sessionSecret: string;
   objectStore: ObjectStore;
-  publicWebUrl?: string;
+  webUrl?: string;
   inviteMailer?: InviteMailer;
   inviteSms?: InviteSmsSender;
   plans?: Record<string, PlanLimits>;
@@ -298,6 +313,96 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
       return reply.code(404).send({ error: "not_stored" });
     }
     return reply.type(stored.contentType).send(stored.body);
+  });
+
+  app.put("/events/:event_id/welcome-screen", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const body = welcomeScreenBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await loadEvent(options.pool, publicId(request), member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const data = body.data;
+    const terms =
+      data.guest_terms_link === "" || data.guest_terms_link === null ? null : (data.guest_terms_link ?? null);
+    await options.pool.query(
+      `update event
+       set welcome_title = case when $2::boolean then $3 else welcome_title end,
+           welcome_description = coalesce($4, welcome_description),
+           welcome_submit = coalesce($5, welcome_submit),
+           guest_consent_message = coalesce($6, guest_consent_message),
+           guest_terms_link = case when $7::boolean then $8 else guest_terms_link end,
+           guest_require_consent = case when $9::boolean then $10 else guest_require_consent end,
+           updated_at = now()
+       where event_uuid = $1`,
+      [
+        event.event_uuid,
+        data.welcome_title !== undefined,
+        data.welcome_title ?? null,
+        data.welcome_description ?? null,
+        data.welcome_submit ?? null,
+        data.guest_consent_message ?? null,
+        data.guest_terms_link !== undefined,
+        terms,
+        data.guest_require_consent !== undefined,
+        data.guest_require_consent ?? false,
+      ],
+    );
+    const saved = await loadEvent(options.pool, event.event_id, member.id);
+    return saved === "missing" || saved === "forbidden" ? { event_id: event.event_id } : presentEvent(saved);
+  });
+
+  app.get("/guest/:event_id/csv", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const event = await loadEvent(options.pool, publicId(request), member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const guests = await options.pool.query<{
+      id: string;
+      name: string;
+      email: string;
+      marketing_opt_in: boolean;
+      custom_data: unknown;
+      created_at: string;
+    }>(
+      `select id, name, email, marketing_opt_in, custom_data, created_at
+       from event_guest where event_uuid = $1 order by created_at`,
+      [event.event_uuid],
+    );
+    const lines = [
+      csvLine(["Name", "Email", "Marketing Opt-In", "Event ID", "Timestamp", "Guest ID", "Custom Data"]),
+      ...guests.rows.map((guest) =>
+        csvLine([
+          guest.name,
+          guest.email,
+          guest.marketing_opt_in ? "true" : "false",
+          event.event_id,
+          guest.created_at,
+          guest.id,
+          JSON.stringify(guest.custom_data ?? {}),
+        ]),
+      ),
+    ];
+    return reply
+      .header("content-disposition", `attachment; filename="guests-${event.event_id}.csv"`)
+      .type("text/csv; charset=utf-8")
+      .send(`${lines.join("\n")}\n`);
   });
 
   app.put("/events/:event_id", async (request, reply) => {
@@ -1201,7 +1306,9 @@ async function loadEvent(
             theme_colour, theme_shade, image_seconds, video_seconds, side_images, qr_code, video_sound,
             captions, approval_needed, photos_allowed, videos_allowed, text_posts_allowed, album_rights,
             guest_download, public_upload, wall_opacity, wall_blur, remove_branding,
-            event_logo, album_background, wall_background, welcome_background, custom_datafields
+            event_logo, album_background, wall_background, welcome_background,
+            welcome_title, welcome_description, welcome_submit, guest_consent_message, guest_terms_link,
+            guest_require_consent, custom_datafields
      from event where event_id = $1`,
     [eventId],
   );
@@ -1264,7 +1371,7 @@ async function sendInviteChannels(
     attemptKey: string;
   },
 ) {
-  const publicWebUrl = options.publicWebUrl ?? process.env.PUBLIC_WEB_URL ?? "http://127.0.0.1:3000";
+  const webUrl = options.webUrl ?? process.env.WEB_URL ?? "http://127.0.0.1:3000";
   const mailer = options.inviteMailer ?? createInviteMailerFromEnv();
   const sms = options.inviteSms ?? createInviteSmsFromEnv();
   const delivery = await deliverInvite(
@@ -1274,7 +1381,7 @@ async function sendInviteChannels(
       phone: input.phone,
       eventName: input.eventName,
       eventId: input.eventId,
-      inviteUrl: inviteUrlFor(publicWebUrl, input.inviteId),
+      inviteUrl: inviteUrlFor(webUrl, input.inviteId),
       attemptKey: input.attemptKey,
     },
     mailer,
@@ -1302,6 +1409,17 @@ function summarizeDelivery(email: DeliveryStatus, sms: DeliveryStatus): Delivery
     return email === "failed" && sms === "failed" ? "failed" : "partial";
   }
   return "partial";
+}
+
+function csvLine(values: string[]): string {
+  return values
+    .map((value) => {
+      if (/[",\n\r]/.test(value)) {
+        return `"${value.replaceAll('"', '""')}"`;
+      }
+      return value;
+    })
+    .join(",");
 }
 
 function planForChange(event: EventRole, patch: z.infer<typeof updateEventBody>): "plus" | "pro" | null {

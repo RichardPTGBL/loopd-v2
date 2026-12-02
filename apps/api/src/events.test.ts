@@ -435,7 +435,7 @@ test("invite create delivers email and SMS, keeps the row on failure, and can re
     sessionSecret,
     objectStore: createMemoryStore(),
     plans: tinyPlans,
-    publicWebUrl: "http://127.0.0.1:3000",
+    webUrl: "http://127.0.0.1:3000",
     inviteMailer: {
       async sendInviteEmail(message) {
         if (failEmail) {
@@ -541,6 +541,82 @@ test("a guest can sign in, upload a photo, and list it on the wall", async () =>
   assert.equal(listed.statusCode, 200);
   assert.equal(listed.json().items.length, 1);
   assert.equal(listed.json().items[0].guest_name, "Alex");
+  await app.close();
+});
+
+test("welcome screen updates and guest CSV downloads for the organiser", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Harbour" },
+  });
+  const event = created.json();
+  const welcome = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}/welcome-screen`,
+    headers: { cookie: owner },
+    payload: {
+      welcome_title: "Welcome aboard",
+      welcome_description: "Share your night",
+      welcome_submit: "Continue",
+      guest_consent_message: "I agree",
+      guest_terms_link: "https://example.com/terms",
+      guest_require_consent: true,
+    },
+  });
+  assert.equal(welcome.statusCode, 200);
+  assert.equal(welcome.json().welcome_title, "Welcome aboard");
+  assert.equal(welcome.json().guest_terms_link, "https://example.com/terms");
+
+  await pool.query(`update event set event_level = 'plus' where event_uuid = $1`, [event.event_uuid]);
+  const fieldId = "11111111-1111-4111-8111-111111111111";
+  await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: {
+      custom_datafields: [
+        { id: fieldId, position: 0, title: "Table", type: "text", required: true },
+      ],
+    },
+  });
+  const signedIn = await app.inject({
+    method: "POST",
+    url: "/guest/signin",
+    payload: {
+      event_id: event.event_id,
+      name: "Alex",
+      email: "alex@example.com",
+      marketing_opt_in: true,
+      consent: true,
+      custom_data: { [fieldId]: "A12" },
+    },
+  });
+  assert.equal(signedIn.statusCode, 201);
+
+  const csv = await app.inject({
+    method: "GET",
+    url: `/guest/${event.event_id}/csv`,
+    headers: { cookie: owner },
+  });
+  assert.equal(csv.statusCode, 200);
+  assert.equal(String(csv.headers["content-type"]).includes("text/csv"), true);
+  const body = csv.body;
+  assert.equal(body.includes("Name,Email,Marketing Opt-In,Event ID,Timestamp,Guest ID,Custom Data"), true);
+  assert.equal(body.includes("Alex"), true);
+  assert.equal(body.includes("alex@example.com"), true);
+  assert.equal(body.includes("true"), true);
+  assert.equal(body.includes(fieldId), true);
+
+  const missing = await app.inject({
+    method: "GET",
+    url: "/guest/zzzzzzzz/csv",
+    headers: { cookie: owner },
+  });
+  assert.equal(missing.statusCode, 404);
   await app.close();
 });
 

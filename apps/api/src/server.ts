@@ -24,7 +24,7 @@ export type ServerOptions = {
   plans?: ProductOptions["plans"];
   enqueueThumbnail?: ProductOptions["enqueueThumbnail"];
   enqueueVideo?: ProductOptions["enqueueVideo"];
-  publicWebUrl?: string;
+  webUrl?: string;
   inviteMailer?: ProductOptions["inviteMailer"];
   inviteSms?: ProductOptions["inviteSms"];
 };
@@ -70,7 +70,7 @@ export async function createServer(options: ServerOptions = {}) {
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
-    publicWebUrl: options.publicWebUrl,
+    webUrl: options.webUrl,
     inviteMailer: options.inviteMailer,
     inviteSms: options.inviteSms,
   });

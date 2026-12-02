@@ -4,7 +4,7 @@
 
 Loopd and Authory have separate user pools. They share a user scheme, not a directory. The connection is the Connect OAuth contract in `docs/StartBrief/`. Authory is the client. Loopd is the authorization server.
 
-Loopd member sign-in is Loopd's own Better Auth, stored in Loopd's database. The sign-in methods are copied from Authory's Better Auth configuration. This repository does not list those methods, and none are invented here. It does not use Authory's user table and it does not use Cognito. The v1 email-and-password screen, the email-confirmation page, and the unwired OIDC callback are not the design. Guest sign-in does not use Better Auth or the Connect contract.
+Loopd member sign-in is Loopd's own Better Auth, stored in Loopd's database. The sign-in methods are copied from Authory's Better Auth configuration in [`docs/StartBrief/loopd-better-auth-config.md`](StartBrief/loopd-better-auth-config.md). Methods are not invented here. It does not use Authory's user table and it does not use Cognito. The v1 email-and-password screen, the email-confirmation page, and the unwired OIDC callback are not the design. Guest sign-in does not use Better Auth or the Connect contract.
 
 ## Member account
 
@@ -12,9 +12,9 @@ Loopd member sign-in is Loopd's own Better Auth, stored in Loopd's database. The
 
 `I-2` The shared scheme includes roles `user`, `admin`, and `designer`. A new Loopd member is `user`. Loopd events are not gated on designer or admin. Those checks belong to Authory templates.
 
-`I-3` Email is unique inside the Loopd pool. Account creation and confirmation follow Loopd's Better Auth, not `GET /account/confirm-user`.
+`I-3` Email is unique inside the Loopd pool. Account creation and confirmation follow Loopd's Better Auth, not `GET /account/confirm-user`. Sign-in is blocked until the email is verified (`requireEmailVerification: true`). Authory will use the same rule.
 
-`I-4` Member sign-in, sign-up, and sign-out go through Loopd's Better Auth. A successful sign-in produces a session the API accepts as a bearer credential. A missing or damaged credential is rejected as in document 06. The pools stay separate: a Loopd sign-in does not create an Authory session.
+`I-4` Member sign-in, sign-up, and sign-out go through Loopd's Better Auth. A successful sign-in produces a session the API accepts as a bearer credential. A missing, damaged, or unverified credential is rejected as in document 06. The pools stay separate: a Loopd sign-in does not create an Authory session. The session carries `activeAccountId` for the account the member is working in, the same way Authory does, including agency sub-accounts. Email OTP verify uses `{ email, code }`. Better Auth is pinned to 1.7.23 to match Authory.
 
 `I-5` A member can update their profile. The UI language follows their locale, falling back to English. A right-to-left locale flips the layout, as in document 03.
 

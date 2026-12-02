@@ -23,7 +23,7 @@ Read [`docs/StartBrief/loopd-agent-non-goals.md`](docs/StartBrief/loopd-agent-no
 | API | Fastify and zod |
 | Database | Postgres, Loopd's own database |
 | Jobs | BullMQ on Valkey. Prefix `loopd:` when Valkey is shared |
-| Auth | Loopd's own Better Auth. Methods are copied from Authory's configuration and are not invented here |
+| Auth | Loopd's own Better Auth. Methods are copied from [`docs/StartBrief/loopd-better-auth-config.md`](docs/StartBrief/loopd-better-auth-config.md) and are not invented here |
 | Authory link | Loopd is the OAuth authorization server. Authory is the client |
 | Object storage | R2 or MinIO. Prefix `loopd/accounts/{loopd_account_id}/events/…` |
 | Package manager | pnpm |
