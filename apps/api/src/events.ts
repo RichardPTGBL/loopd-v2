@@ -103,7 +103,7 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
       return;
     }
     const events = await options.pool.query(
-      `select e.event_uuid, e.event_id, e.event_name, e.event_date, e.event_level,
+      `select e.event_uuid, e.event_id, e.event_name, e.event_date, e.event_level, e.created_at,
               case when e.owner_uuid = $1 then 'owner' else 'editor' end as role
        from event e
        where e.owner_uuid = $1
@@ -387,6 +387,60 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     return reply.code(201).send(saved);
   });
 
+  app.get("/file", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const query = z.object({ event_id: z.string().length(8) }).safeParse(request.query);
+    if (!query.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await loadEvent(options.pool, query.data.event_id, member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const assets = await options.pool.query<{
+      id: string;
+      content_type: string;
+      filename: string | null;
+      bytes: number | null;
+      folder_id: string | null;
+      folder: string | null;
+      thumbnail_key: string | null;
+    }>(
+      `select a.id, a.content_type, a.filename, a.bytes, a.folder_id, f.name as folder, a.thumbnail_key
+       from user_asset a
+       left join event_folder f on f.id = a.folder_id
+       where a.event_uuid = $1 and a.deleted = 0
+       order by a.created_at desc`,
+      [event.event_uuid],
+    );
+    return {
+      items: assets.rows.map((asset) => ({
+        id: asset.id,
+        content_type: asset.content_type,
+        filename: asset.filename,
+        bytes: asset.bytes,
+        folder_id: asset.folder_id,
+        folder: asset.folder,
+        thumbnail_path: asset.thumbnail_key ? `/file/${asset.id}/thumbnail` : null,
+        content_path: `/file/${asset.id}/bytes`,
+      })),
+    };
+  });
+
+  app.get("/file/:id/bytes", async (request, reply) => {
+    return sendMemberFile(options, request, reply, "object_key");
+  });
+
+  app.get("/file/:id/thumbnail", async (request, reply) => {
+    return sendMemberFile(options, request, reply, "thumbnail_key");
+  });
+
   app.delete("/file", async (request, reply) => {
     const member = await requireMember(options, request, reply);
     if (!member) {
@@ -609,4 +663,48 @@ function newPublicId(): string {
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+}
+
+async function sendMemberFile(
+  options: ProductOptions,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  column: "object_key" | "thumbnail_key",
+) {
+  const member = await requireMember(options, request, reply);
+  if (!member) {
+    return;
+  }
+  const params = z.object({ id: z.uuid() }).safeParse(request.params);
+  if (!params.success) {
+    return reply.code(400).send({ error: "invalid_request" });
+  }
+  const found = await options.pool.query<{
+    object_key: string | null;
+    thumbnail_key: string | null;
+    event_id: string;
+  }>(
+    `select object_key, thumbnail_key, event_id from user_asset where id = $1 and deleted = 0`,
+    [params.data.id],
+  );
+  const asset = found.rows[0];
+  if (!asset) {
+    return reply.code(404).send({ error: "not_found" });
+  }
+  const event = await loadEvent(options.pool, asset.event_id, member.id);
+  if (event === "missing") {
+    return reply.code(404).send({ error: "not_found" });
+  }
+  if (event === "forbidden") {
+    return reply.code(403).send({ error: "forbidden" });
+  }
+  const key = asset[column];
+  if (!key) {
+    return reply.code(404).send({ error: "not_stored" });
+  }
+  const stored = await options.objectStore.get(key);
+  if (!stored) {
+    return reply.code(404).send({ error: "not_stored" });
+  }
+  return reply.type(column === "thumbnail_key" ? "image/jpeg" : stored.contentType).send(stored.body);
 }

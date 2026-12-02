@@ -1,0 +1,129 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const links = [
+  { label: "Home", href: (eventId: string) => `/events/${eventId}/home` },
+  { label: "Photos & Videos", href: (eventId: string) => `/events/${eventId}/photos` },
+  { label: "Upload", href: (eventId: string) => `/events/${eventId}/upload` },
+  { label: "Settings", href: (eventId: string) => `/events/${eventId}/settings` },
+  { label: "Photo wall", href: (eventId: string) => `/events/${eventId}/wall` },
+];
+
+export function Shell({
+  eventId,
+  children,
+}: {
+  eventId?: string;
+  children: React.ReactNode;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <div className="min-h-screen bg-white text-[#000000e0] md:flex">
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#ffdbe3] bg-white px-4 py-3 md:hidden">
+        <button
+          type="button"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#e5e5e5]"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <MenuIcon open={menuOpen} />
+        </button>
+        <p className="text-lg font-extrabold tracking-tight">Loopd</p>
+      </header>
+      {menuOpen ? (
+        <div className="md:hidden">
+          <button
+            type="button"
+            className="fixed inset-0 z-20 bg-black/40"
+            aria-label="Close menu"
+            onClick={closeMenu}
+          />
+          <div id="mobile-nav" className="fixed top-16 left-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-r border-[#ffdbe3] bg-white">
+            <SideNav eventId={eventId} onNavigate={closeMenu} />
+          </div>
+        </div>
+      ) : null}
+      <aside className="hidden w-[280px] shrink-0 border-r border-[#ffdbe3] bg-white md:block">
+        <SideNav eventId={eventId} />
+      </aside>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
+  return (
+    <div className="px-6 pt-8">
+      <p className="text-lg font-extrabold tracking-tight">Loopd</p>
+      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>
+      <Link href="/events" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#fd0890]">
+        My Events
+      </Link>
+      {eventId ? (
+        <Suspense fallback={null}>
+          <EventNav eventId={eventId} onNavigate={onNavigate} />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+}
+
+function EventNav({ eventId, onNavigate }: { eventId: string; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  return (
+    <nav className="mt-8 flex flex-col gap-1">
+      {links.map((link) => {
+        const href = link.href(eventId);
+        const active = pathname === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={() => closeAfterNavigate(onNavigate)}
+            className={`rounded-md px-3 py-2 text-sm font-semibold ${active ? "bg-[#fff0f6] text-[#fd0890]" : "text-[#242424]"}`}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function closeAfterNavigate(onNavigate?: () => void) {
+  window.setTimeout(() => onNavigate?.(), 0);
+}
+
+function MenuIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      {open ? (
+        <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.8" />
+      ) : (
+        <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.8" />
+      )}
+    </svg>
+  );
+}
+
+export function Notice({ children }: { children: React.ReactNode }) {
+  return <p className="text-sm text-[#666666]">{children}</p>;
+}
+
+export function sessionMessage(error: unknown): string {
+  const status = typeof error === "object" && error && "status" in error ? error.status : 0;
+  if (status === 401) {
+    return "Sign-in is not available yet. These screens need a Loopd session.";
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "Something went wrong.";
+}
