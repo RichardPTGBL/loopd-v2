@@ -10,9 +10,11 @@
     "@loopd/domain": "workspace:*"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
   },
   "devDependencies": {
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }
