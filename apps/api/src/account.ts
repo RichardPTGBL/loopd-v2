@@ -4,7 +4,14 @@ import { z } from "zod";
 import type { Pool } from "./db";
 import { avatarKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
-import { clearSessionCookie, hasSessionCookie, readSession } from "./session";
+import type { LoopdAuth } from "./auth/create-auth";
+import { requestHeaders } from "./auth/cookies";
+import {
+  clearBetterAuthCookie,
+  clearSessionCookie,
+  hasSessionCookie,
+  resolveAccountId,
+} from "./session";
 
 const profileBody = z.object({
   given_name: z.string().min(1).max(100),
@@ -35,6 +42,7 @@ export type AccountOptions = {
   pool: Pool;
   sessionSecret: string;
   objectStore: ObjectStore;
+  auth?: LoopdAuth;
 };
 
 export function registerAccount(app: FastifyInstance, options: AccountOptions) {
@@ -127,11 +135,30 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     if (!hasSessionCookie(request.headers.cookie)) {
       return reply.code(401).send({ error: "no_authorization" });
     }
-    const accountId = readSession(request.headers.cookie, options.sessionSecret);
+    const accountId = await resolveAccountId({
+      cookieHeader: request.headers.cookie,
+      sessionSecret: options.sessionSecret,
+      auth: options.auth,
+    });
     if (!accountId) {
-      return reply.header("set-cookie", clearSessionCookie()).code(403).send({ error: "token_invalid" });
+      return reply
+        .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+        .code(403)
+        .send({ error: "token_invalid" });
     }
-    return reply.header("set-cookie", clearSessionCookie()).code(204).send();
+    if (options.auth) {
+      try {
+        await options.auth.api.signOut({
+          headers: requestHeaders(request.headers.cookie),
+        });
+      } catch {
+        /* already signed out of Better Auth */
+      }
+    }
+    return reply
+      .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+      .code(204)
+      .send();
   });
 
   app.get("/account/sub-accounts", async (request, reply) => {
@@ -288,7 +315,11 @@ async function requireAccount(
     await reply.code(401).send({ error: "no_authorization" });
     return null;
   }
-  const accountId = readSession(request.headers.cookie, options.sessionSecret);
+  const accountId = await resolveAccountId({
+    cookieHeader: request.headers.cookie,
+    sessionSecret: options.sessionSecret,
+    auth: options.auth,
+  });
   if (!accountId) {
     await reply.code(403).send({ error: "token_invalid" });
     return null;

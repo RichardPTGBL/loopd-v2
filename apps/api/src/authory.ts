@@ -8,7 +8,8 @@ import {
 import { z } from "zod";
 import { hashSecret, newToken, secretsMatch, type Pool } from "./db";
 import type { ObjectStore } from "./objects";
-import { readSession } from "./session";
+import type { LoopdAuth } from "./auth/create-auth";
+import { resolveAccountId } from "./session";
 
 const accessTtlSeconds = 24 * 60 * 60;
 const refreshTtlMs = 90 * 24 * 60 * 60 * 1000;
@@ -64,6 +65,7 @@ type ContractOptions = {
   sessionSecret: string;
   publicApiUrl: string;
   objectStore?: ObjectStore;
+  auth?: LoopdAuth;
 };
 
 export function registerAuthoryContract(app: FastifyInstance, options: ContractOptions) {
@@ -81,7 +83,11 @@ export function registerAuthoryContract(app: FastifyInstance, options: ContractO
     if (!scope) {
       return redirect(reply, query.redirect_uri, { error: "invalid_scope", state: query.state });
     }
-    const accountId = readSession(request.headers.cookie, options.sessionSecret);
+    const accountId = await resolveAccountId({
+      cookieHeader: request.headers.cookie,
+      sessionSecret: options.sessionSecret,
+      auth: options.auth,
+    });
     if (!accountId) {
       return reply.code(400).send(errorBody("login_required", "A Loopd session is required"));
     }
