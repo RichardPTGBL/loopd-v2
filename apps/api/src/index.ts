@@ -29,14 +29,22 @@ const thumbnails = new Queue("thumbnails", {
   connection: { url: env.VALKEY_URL },
   prefix: "loopd",
 });
+const videos = new Queue("videos", {
+  connection: { url: env.VALKEY_URL },
+  prefix: "loopd",
+});
 const app = await createServer({
   pool,
   objectStore: createObjectStoreFromEnv(),
   enqueueThumbnail: async (assetId) => {
     await thumbnails.add("thumbnail", { assetId }, { jobId: assetId, removeOnComplete: 100 });
   },
+  enqueueVideo: async (assetId) => {
+    await videos.add("video", { assetId }, { jobId: assetId, removeOnComplete: 100 });
+  },
 });
 app.addHook("onClose", async () => {
   await thumbnails.close();
+  await videos.close();
 });
 await app.listen({ port: env.PORT, host: "0.0.0.0" });

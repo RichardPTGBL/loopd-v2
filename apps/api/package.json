@@ -6,7 +6,8 @@
   "exports": {
     "./db": "./src/db.ts",
     "./objects": "./src/objects.ts",
-    "./thumbnail": "./src/thumbnail.ts"
+    "./thumbnail": "./src/thumbnail.ts",
+    "./video": "./src/video.ts"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -15,9 +16,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@loopd/domain": "workspace:*",
     "@aws-sdk/client-s3": "^3.940.0",
+    "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@fastify/multipart": "^9.3.0",
+    "@loopd/domain": "workspace:*",
     "bullmq": "^6.7.10",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
