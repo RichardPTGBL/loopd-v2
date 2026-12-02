@@ -416,6 +416,82 @@ test("a guest can sign in, upload a photo, and list it on the wall", async () =>
   await app.close();
 });
 
+test("plus events store custom guest fields and guests must answer them", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Fields" },
+  });
+  const event = created.json();
+  const field = {
+    id: "11111111-1111-4111-8111-111111111111",
+    position: 0,
+    title: "Table",
+    type: "text",
+    required: true,
+    max_length: 20,
+  };
+  const freeBlocked = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { custom_datafields: [field] },
+  });
+  assert.equal(freeBlocked.statusCode, 403);
+  assert.equal(freeBlocked.json().plan, "plus");
+
+  await pool.query(`update event set event_level = 'plus' where event_uuid = $1`, [event.event_uuid]);
+  const invalid = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { custom_datafields: [{ ...field, type: "file" }] },
+  });
+  assert.equal(invalid.statusCode, 400);
+
+  const saved = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { custom_datafields: [field] },
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.json().custom_datafields[0].title, "Table");
+
+  const guestEvent = await app.inject({ method: "GET", url: `/events/guest/${event.event_id}` });
+  assert.equal(guestEvent.json().custom_datafields.length, 1);
+
+  const missing = await app.inject({
+    method: "POST",
+    url: "/guest/signin",
+    payload: { event_id: event.event_id, name: "Alex", email: "alex@example.com", consent: true },
+  });
+  assert.equal(missing.statusCode, 400);
+  assert.equal(missing.json().error, "field_required");
+
+  const signedIn = await app.inject({
+    method: "POST",
+    url: "/guest/signin",
+    payload: {
+      event_id: event.event_id,
+      name: "Alex",
+      email: "alex@example.com",
+      consent: true,
+      custom_data: { [field.id]: "A12" },
+    },
+  });
+  assert.equal(signedIn.statusCode, 201);
+  const row = await pool.query<{ custom_data: Record<string, string> }>(
+    `select custom_data from event_guest where id = $1`,
+    [signedIn.json().id],
+  );
+  assert.equal(row.rows[0].custom_data[field.id], "A12");
+  await app.close();
+});
+
 test("the local session opens the event list and another secret does not", async () => {
   const local = await createServer({
     pool,

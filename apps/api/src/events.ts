@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { limitsFor, type PlanLimits } from "@loopd/domain";
+import { guestFieldsSchema, limitsFor, type GuestField, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
 import { brandingKey, objectKey, thumbnailKey, type ObjectStore } from "./objects";
@@ -41,6 +41,7 @@ const updateEventBody = z.object({
   wall_opacity: z.number().int().min(0).max(100).optional(),
   wall_blur: z.number().int().min(0).max(100).optional(),
   remove_branding: z.boolean().optional(),
+  custom_datafields: guestFieldsSchema.optional(),
 });
 
 const folderBody = z.object({
@@ -118,6 +119,7 @@ type EventRole = {
   album_background: string | null;
   wall_background: string | null;
   welcome_background: string | null;
+  custom_datafields: GuestField[];
   role: "owner" | "editor";
 };
 
@@ -330,6 +332,7 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
            wall_opacity = coalesce($33, wall_opacity),
            wall_blur = coalesce($34, wall_blur),
            remove_branding = case when $35::boolean then $36 else remove_branding end,
+           custom_datafields = case when $37::boolean then $38::jsonb else custom_datafields end,
            updated_at = now()
        where event_uuid = $1
        returning event_uuid, event_id, event_name, event_date, event_level`,
@@ -370,6 +373,8 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
         data.wall_blur ?? null,
         data.remove_branding !== undefined,
         data.remove_branding ?? false,
+        data.custom_datafields !== undefined,
+        data.custom_datafields !== undefined ? JSON.stringify(data.custom_datafields) : null,
       ],
     );
     const saved = await loadEvent(options.pool, event.event_id, member.id);
@@ -1035,7 +1040,7 @@ async function loadEvent(
             theme_colour, theme_shade, image_seconds, video_seconds, side_images, qr_code, video_sound,
             captions, approval_needed, photos_allowed, videos_allowed, text_posts_allowed, album_rights,
             guest_download, public_upload, wall_opacity, wall_blur, remove_branding,
-            event_logo, album_background, wall_background, welcome_background
+            event_logo, album_background, wall_background, welcome_background, custom_datafields
      from event where event_id = $1`,
     [eventId],
   );
@@ -1043,8 +1048,9 @@ async function loadEvent(
   if (!event) {
     return "missing";
   }
+  const custom_datafields = normalizeFields(event.custom_datafields);
   if (event.owner_uuid === accountId) {
-    return { ...event, role: "owner" };
+    return { ...event, custom_datafields, role: "owner" };
   }
   const editor = await pool.query(
     `select 1 from event_editor where event_uuid = $1 and account_id = $2`,
@@ -1053,7 +1059,12 @@ async function loadEvent(
   if (!editor.rows[0]) {
     return "forbidden";
   }
-  return { ...event, role: "editor" };
+  return { ...event, custom_datafields, role: "editor" };
+}
+
+function normalizeFields(value: unknown): GuestField[] {
+  const parsed = guestFieldsSchema.safeParse(value ?? []);
+  return parsed.success ? parsed.data : [];
 }
 
 function publicId(request: FastifyRequest): string {
@@ -1087,7 +1098,13 @@ function planForChange(event: EventRole, patch: z.infer<typeof updateEventBody>)
   if ((changed("approval_needed") || changed("album_rights") || changed("guest_download") || changed("remove_branding")) && rank < 2) {
     return "pro";
   }
-  if ((changed("photos_allowed") || changed("videos_allowed") || changed("text_posts_allowed")) && rank < 1) {
+  if (
+    (changed("photos_allowed") ||
+      changed("videos_allowed") ||
+      changed("text_posts_allowed") ||
+      patch.custom_datafields !== undefined) &&
+    rank < 1
+  ) {
     return "plus";
   }
   return null;
