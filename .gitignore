@@ -1,0 +1,9 @@
+.env
+node_modules
+.next
+dist
+.turbo
+coverage
+storybook-static
+
+*storybook.log
