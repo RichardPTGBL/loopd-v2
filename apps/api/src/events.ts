@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitsFor, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
-import { objectKey, thumbnailKey, type ObjectStore } from "./objects";
+import { brandingKey, objectKey, thumbnailKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 import { hasSessionCookie, readSession } from "./session";
 
@@ -58,6 +58,30 @@ const deleteFilesBody = z.object({
   ids: z.array(z.uuid()).min(1),
 });
 
+const updateFileBody = z.object({
+  id: z.uuid(),
+  note: z.string().max(2_000),
+});
+
+const fileStatusBody = z
+  .object({
+    event_id: z.string().length(8),
+    ids: z.array(z.uuid()).min(1).optional(),
+    approved: z.union([z.literal(0), z.literal(1)]).optional(),
+    asset_visible: z.union([z.literal(0), z.literal(1)]).optional(),
+    deleted: z.union([z.literal(0), z.literal(1)]).optional(),
+    approve_all: z.boolean().optional(),
+  })
+  .refine(
+    (body) =>
+      body.approve_all === true ||
+      (body.ids !== undefined &&
+        (body.approved !== undefined || body.asset_visible !== undefined || body.deleted !== undefined)),
+    { message: "status_required" },
+  );
+
+const brandingKinds = ["logo", "album_background", "wall_background", "welcome_background"] as const;
+
 type Member = {
   id: string;
   suspended: boolean;
@@ -90,7 +114,18 @@ type EventRole = {
   wall_opacity: number;
   wall_blur: number;
   remove_branding: boolean;
+  event_logo: string | null;
+  album_background: string | null;
+  wall_background: string | null;
+  welcome_background: string | null;
   role: "owner" | "editor";
+};
+
+const brandingColumn: Record<(typeof brandingKinds)[number], "event_logo" | "album_background" | "wall_background" | "welcome_background"> = {
+  logo: "event_logo",
+  album_background: "album_background",
+  wall_background: "wall_background",
+  welcome_background: "welcome_background",
 };
 
 export type ProductOptions = {
@@ -172,7 +207,82 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     if (event === "forbidden") {
       return reply.code(403).send({ error: "forbidden" });
     }
-    return event;
+    return presentEvent(event);
+  });
+
+  app.post("/events/:event_id/assets", async (request, reply) => {
+    const event = await editableEvent(options, request, reply);
+    if (!event) {
+      return;
+    }
+    if (!request.isMultipart()) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const form = request.body as {
+      file?: { filename?: string; mimetype?: string; toBuffer?: () => Promise<Buffer> };
+      kind?: { value?: unknown };
+    };
+    const kindValue = typeof form.kind?.value === "string" ? form.kind.value : null;
+    const kind = z.enum(brandingKinds).safeParse(kindValue);
+    if (!form.file?.toBuffer || !kind.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const plan = planForBranding(event.event_level, kind.data);
+    if (plan) {
+      return reply.code(403).send({ error: "plan_required", plan });
+    }
+    const input = await form.file.toBuffer();
+    const mimeType = form.file.mimetype ?? "application/octet-stream";
+    if (!mimeType.startsWith("image/")) {
+      return reply.code(400).send({ error: "invalid_image" });
+    }
+    let stored: { body: Buffer; mimeType: string };
+    try {
+      stored = await storePhoto(input, event.event_level, options.plans?.[event.event_level], mimeType);
+    } catch {
+      return reply.code(400).send({ error: "invalid_image" });
+    }
+    const key = brandingKey(event.owner_uuid, event.event_uuid, kind.data);
+    const column = brandingColumn[kind.data];
+    await options.objectStore.put(key, stored.body, stored.mimeType);
+    await options.pool.query(
+      `update event set ${column} = $2, updated_at = now() where event_uuid = $1`,
+      [event.event_uuid, key],
+    );
+    return reply.code(201).send({
+      kind: kind.data,
+      bytes: stored.body.length,
+      content_path: `/events/${event.event_id}/assets/${kind.data}`,
+    });
+  });
+
+  app.get("/events/:event_id/assets/:kind", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const params = z
+      .object({ event_id: z.string().length(8), kind: z.enum(brandingKinds) })
+      .safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await loadEvent(options.pool, params.data.event_id, member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const key = event[brandingColumn[params.data.kind]];
+    if (!key) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    const stored = await options.objectStore.get(key);
+    if (!stored) {
+      return reply.code(404).send({ error: "not_stored" });
+    }
+    return reply.type(stored.contentType).send(stored.body);
   });
 
   app.put("/events/:event_id", async (request, reply) => {
@@ -263,7 +373,7 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
       ],
     );
     const saved = await loadEvent(options.pool, event.event_id, member.id);
-    return saved === "missing" || saved === "forbidden" ? updated.rows[0] : saved;
+    return saved === "missing" || saved === "forbidden" ? updated.rows[0] : presentEvent(saved);
   });
 
   app.get("/events/:event_id/editors", async (request, reply) => {
@@ -620,15 +730,21 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
       folder_id: string | null;
       folder: string | null;
       thumbnail_key: string | null;
+      note: string | null;
+      approved: number;
+      asset_visible: number;
+      deleted: number;
     }>(
-      `select a.id, a.content_type, a.filename, a.bytes, a.folder_id, f.name as folder, a.thumbnail_key
+      `select a.id, a.content_type, a.filename, a.bytes, a.folder_id, f.name as folder, a.thumbnail_key,
+              a.note, a.approved, a.asset_visible, a.deleted
        from user_asset a
        left join event_folder f on f.id = a.folder_id
-       where a.event_uuid = $1 and a.deleted = 0
+       where a.event_uuid = $1
        order by a.created_at desc`,
       [event.event_uuid],
     );
     return {
+      captions: event.captions,
       items: assets.rows.map((asset) => ({
         id: asset.id,
         content_type: asset.content_type,
@@ -636,10 +752,93 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
         bytes: asset.bytes,
         folder_id: asset.folder_id,
         folder: asset.folder,
+        note: asset.note,
+        approved: asset.approved,
+        asset_visible: asset.asset_visible,
+        deleted: asset.deleted,
+        group: mediaGroup(asset),
         thumbnail_path: asset.thumbnail_key ? `/file/${asset.id}/thumbnail` : null,
         content_path: `/file/${asset.id}/bytes`,
       })),
     };
+  });
+
+  app.put("/file", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const body = updateFileBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const updated = await options.pool.query<{
+      id: string;
+      note: string | null;
+      event_id: string;
+    }>(
+      `update user_asset asset
+       set note = $2, updated_at = now()
+       from event
+       where asset.id = $1
+         and asset.event_uuid = event.event_uuid
+         and (event.owner_uuid = $3 or exists (
+           select 1 from event_editor editor
+           where editor.event_uuid = event.event_uuid and editor.account_id = $3
+         ))
+       returning asset.id, asset.note, asset.event_id`,
+      [body.data.id, body.data.note, member.id],
+    );
+    const asset = updated.rows[0];
+    if (!asset) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    return { id: asset.id, note: asset.note };
+  });
+
+  app.put("/file/status", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const body = fileStatusBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await loadEvent(options.pool, body.data.event_id, member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (body.data.approve_all) {
+      const waiting = await options.pool.query<{ id: string }>(
+        `update user_asset
+         set approved = 1, updated_at = now()
+         where event_uuid = $1 and approved = 0 and deleted = 0
+         returning id`,
+        [event.event_uuid],
+      );
+      return { updated: waiting.rows.map((row) => row.id) };
+    }
+    const updated = await options.pool.query<{ id: string }>(
+      `update user_asset
+       set approved = coalesce($3, approved),
+           asset_visible = coalesce($4, asset_visible),
+           deleted = coalesce($5, deleted),
+           updated_at = now()
+       where event_uuid = $1 and id = any($2::uuid[])
+       returning id`,
+      [
+        event.event_uuid,
+        body.data.ids ?? [],
+        body.data.approved ?? null,
+        body.data.asset_visible ?? null,
+        body.data.deleted ?? null,
+      ],
+    );
+    return { updated: updated.rows.map((row) => row.id) };
   });
 
   app.get("/file/:id/bytes", async (request, reply) => {
@@ -835,7 +1034,8 @@ async function loadEvent(
     `select event_uuid, owner_uuid, event_id, event_name, event_date, event_type, event_level, locale,
             theme_colour, theme_shade, image_seconds, video_seconds, side_images, qr_code, video_sound,
             captions, approval_needed, photos_allowed, videos_allowed, text_posts_allowed, album_rights,
-            guest_download, public_upload, wall_opacity, wall_blur, remove_branding
+            guest_download, public_upload, wall_opacity, wall_blur, remove_branding,
+            event_logo, album_background, wall_background, welcome_background
      from event where event_id = $1`,
     [eventId],
   );
@@ -893,6 +1093,42 @@ function planForChange(event: EventRole, patch: z.infer<typeof updateEventBody>)
   return null;
 }
 
+function planForBranding(level: string, kind: (typeof brandingKinds)[number]): "plus" | "pro" | null {
+  const rank = level === "pro" ? 2 : level === "plus" ? 1 : 0;
+  if (kind === "logo" && rank < 2) {
+    return "pro";
+  }
+  if (kind !== "logo" && rank < 1) {
+    return "plus";
+  }
+  return null;
+}
+
+function presentEvent(event: EventRole) {
+  return {
+    ...event,
+    event_logo: event.event_logo ? `/events/${event.event_id}/assets/logo` : null,
+    album_background: event.album_background ? `/events/${event.event_id}/assets/album_background` : null,
+    wall_background: event.wall_background ? `/events/${event.event_id}/assets/wall_background` : null,
+    welcome_background: event.welcome_background
+      ? `/events/${event.event_id}/assets/welcome_background`
+      : null,
+  };
+}
+
+function mediaGroup(asset: { approved: number; asset_visible: number; deleted: number }) {
+  if (asset.deleted === 1) {
+    return "deleted";
+  }
+  if (asset.approved === 0) {
+    return "needs_approval";
+  }
+  if (asset.asset_visible === 0) {
+    return "hidden";
+  }
+  return "published";
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
@@ -916,7 +1152,7 @@ async function sendMemberFile(
     thumbnail_key: string | null;
     event_id: string;
   }>(
-    `select object_key, thumbnail_key, event_id from user_asset where id = $1 and deleted = 0`,
+    `select object_key, thumbnail_key, event_id from user_asset where id = $1`,
     [params.data.id],
   );
   const asset = found.rows[0];

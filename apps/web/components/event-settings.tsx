@@ -36,6 +36,10 @@ type EventSettings = EventItem & {
   wall_opacity: number;
   wall_blur: number;
   remove_branding: boolean;
+  event_logo: string | null;
+  album_background: string | null;
+  wall_background: string | null;
+  welcome_background: string | null;
 };
 
 const languages = [
@@ -127,6 +131,13 @@ function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (v
 function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
   const [colour, setColour] = useState(event.theme_colour);
   const [shade, setShade] = useState(event.theme_shade);
+  const [paths, setPaths] = useState({
+    event_logo: event.event_logo,
+    album_background: event.album_background,
+    wall_background: event.wall_background,
+    welcome_background: event.welcome_background,
+  });
+  const plus = event.event_level === "plus" || event.event_level === "pro";
   const pro = event.event_level === "pro";
   return (
     <form className="mt-8 max-w-lg" onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage)}>
@@ -137,9 +148,124 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
       <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
         Remove Loopd branding
       </Locked>
-      <p className="mt-4 text-sm text-[#666666]">Logo and background images use the plan's image rules. Uploading those files is the next settings step.</p>
+      <AssetUpload
+        label="Logo"
+        plan="Pro"
+        open={pro}
+        href={`/events/${event.event_id}/upgrade`}
+        kind="logo"
+        eventId={event.event_id}
+        path={paths.event_logo}
+        onUploaded={(path) => {
+          setPaths((current) => ({ ...current, event_logo: path }));
+          onMessage("Logo uploaded");
+        }}
+        onError={onMessage}
+      />
+      <AssetUpload
+        label="Album background"
+        plan="Plus"
+        open={plus}
+        href={`/events/${event.event_id}/upgrade`}
+        kind="album_background"
+        eventId={event.event_id}
+        path={paths.album_background}
+        onUploaded={(path) => {
+          setPaths((current) => ({ ...current, album_background: path }));
+          onMessage("Album background uploaded");
+        }}
+        onError={onMessage}
+      />
+      <AssetUpload
+        label="Wall background"
+        plan="Plus"
+        open={plus}
+        href={`/events/${event.event_id}/upgrade`}
+        kind="wall_background"
+        eventId={event.event_id}
+        path={paths.wall_background}
+        onUploaded={(path) => {
+          setPaths((current) => ({ ...current, wall_background: path }));
+          onMessage("Wall background uploaded");
+        }}
+        onError={onMessage}
+      />
+      <AssetUpload
+        label="Welcome background"
+        plan="Plus"
+        open={plus}
+        href={`/events/${event.event_id}/upgrade`}
+        kind="welcome_background"
+        eventId={event.event_id}
+        path={paths.welcome_background}
+        onUploaded={(path) => {
+          setPaths((current) => ({ ...current, welcome_background: path }));
+          onMessage("Welcome background uploaded");
+        }}
+        onError={onMessage}
+      />
       <Save />
     </form>
+  );
+}
+
+function AssetUpload({
+  label,
+  plan,
+  open,
+  href,
+  kind,
+  eventId,
+  path,
+  onUploaded,
+  onError,
+}: {
+  label: string;
+  plan: string;
+  open: boolean;
+  href: string;
+  kind: "logo" | "album_background" | "wall_background" | "welcome_background";
+  eventId: string;
+  path: string | null;
+  onUploaded: (path: string) => void;
+  onError: (message: string) => void;
+}) {
+  return (
+    <div className="mt-4">
+      <Field label={label}>
+        {path ? (
+          <img src={`/api${path}`} alt={label} className="mb-2 h-24 w-auto rounded-md border border-[#e5e5e5] object-cover" />
+        ) : (
+          <p className="mb-2 text-sm font-normal text-[#666666]">No image yet</p>
+        )}
+        <input
+          type="file"
+          accept="image/*"
+          disabled={!open}
+          onChange={(input) => {
+            const file = input.target.files?.[0];
+            if (!file) {
+              return;
+            }
+            const body = new FormData();
+            body.set("kind", kind);
+            body.set("file", file);
+            void api<{ content_path: string }>(`/events/${eventId}/assets`, { method: "POST", body })
+              .then((saved) => onUploaded(saved.content_path))
+              .catch((error: unknown) => {
+                const required = typeof error === "object" && error && "plan" in error ? String(error.plan) : "";
+                onError(required ? `Requires the ${required} plan.` : sessionMessage(error));
+              });
+          }}
+          className="block w-full text-sm font-normal"
+        />
+      </Field>
+      {open ? null : (
+        <Link href={href} className="mt-1 inline-block text-sm font-semibold text-[#fd0890]">
+          Requires {plan}
+        </Link>
+      )}
+    </div>
   );
 }
 
