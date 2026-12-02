@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@loopd/domain": "workspace:*",
+    "@loopd/i18n": "workspace:*",
     "@loopd/ui": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.0",

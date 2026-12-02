@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
 
 export function GuestUpload({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [message, setMessage] = useState("Loading upload");
-  const [text, setText] = useState("");
-  const guest = typeof window !== "undefined" ? readGuestSession(eventId) : null;
+  const [ready, setReady] = useState(false);
+  const [viewOnly, setViewOnly] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     void publicApi<PublicEvent>(`/events/guest/${eventId}`)
@@ -21,13 +22,42 @@ export function GuestUpload({ eventId }: { eventId: string }) {
           return;
         }
         if (found.album_rights === 2) {
-          setMessage("This album is view only.");
-          return;
+          setViewOnly(true);
         }
-        setMessage("");
+        setReady(true);
       })
-      .catch(() => setMessage("This event was not found."));
+      .catch(() => {
+        setMissing(true);
+        setReady(true);
+      });
   }, [eventId, router]);
+
+  if (!ready) {
+    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10">Loading</main>;
+  }
+
+  return (
+    <LocaleProvider mode="guest" eventId={eventId} initialLocale={event?.locale ?? "en"}>
+      <GuestUploadBody eventId={eventId} event={event} viewOnly={viewOnly} missing={missing} />
+    </LocaleProvider>
+  );
+}
+
+function GuestUploadBody({
+  eventId,
+  event,
+  viewOnly,
+  missing,
+}: {
+  eventId: string;
+  event: PublicEvent | null;
+  viewOnly: boolean;
+  missing: boolean;
+}) {
+  const { translate } = useLocale();
+  const [message, setMessage] = useState(missing ? translate("guest.notFound") : viewOnly ? "This album is view only." : "");
+  const [text, setText] = useState("");
+  const guest = typeof window !== "undefined" ? readGuestSession(eventId) : null;
 
   async function uploadPhoto(file: File) {
     const body = new FormData();
@@ -61,13 +91,14 @@ export function GuestUpload({ eventId }: { eventId: string }) {
 
   return (
     <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
-      <Link href={`/events/${eventId}`} className="text-sm font-semibold text-[#fd0890]">
+      <LanguageSwitcher />
+      <Link href={`/events/${eventId}`} className="mt-4 inline-block text-sm font-semibold text-[#fd0890]">
         Back to welcome
       </Link>
-      <h1 className="mt-4 text-3xl font-extrabold">Add media</h1>
+      <h1 className="mt-4 text-3xl font-extrabold">{translate("guest.uploadTitle")}</h1>
       <p className="mt-2 text-[#666666]">{guest ? `Signed in as ${guest.name}` : "Public upload"}</p>
       {message ? <p className="mt-4 text-sm text-[#666666]">{message}</p> : null}
-      {event && event.album_rights !== 2 ? (
+      {event && !viewOnly ? (
         <>
           {event.photos_allowed ? (
             <label className="mt-6 inline-flex h-12 cursor-pointer items-center rounded-md bg-[#3D38F5] px-4 font-semibold text-white">
@@ -108,7 +139,7 @@ export function GuestUpload({ eventId }: { eventId: string }) {
             </form>
           ) : null}
           <Link href={`/wall/${eventId}`} className="mt-8 inline-block text-sm font-semibold text-[#fd0890]">
-            Open the photo wall
+            {translate("guest.openWall")}
           </Link>
         </>
       ) : null}

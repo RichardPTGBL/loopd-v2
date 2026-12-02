@@ -4,16 +4,32 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "../lib/api";
+import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
+import type { MessageKey } from "@loopd/i18n";
 
-const links = [
-  { label: "Home", href: (eventId: string) => `/events/${eventId}/home` },
-  { label: "Photos & Videos", href: (eventId: string) => `/events/${eventId}/photos` },
-  { label: "Upload", href: (eventId: string) => `/events/${eventId}/upload` },
-  { label: "Settings", href: (eventId: string) => `/events/${eventId}/settings` },
-  { label: "Photo wall", href: (eventId: string) => `/events/${eventId}/wall` },
+const links: Array<{ key: MessageKey; href: (eventId: string) => string }> = [
+  { key: "nav.home", href: (eventId) => `/events/${eventId}/home` },
+  { key: "nav.photos", href: (eventId) => `/events/${eventId}/photos` },
+  { key: "nav.upload", href: (eventId) => `/events/${eventId}/upload` },
+  { key: "nav.settings", href: (eventId) => `/events/${eventId}/settings` },
+  { key: "nav.wall", href: (eventId) => `/events/${eventId}/wall` },
 ];
 
 export function Shell({
+  eventId,
+  children,
+}: {
+  eventId?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <LocaleProvider mode="member">
+      <ShellFrame eventId={eventId}>{children}</ShellFrame>
+    </LocaleProvider>
+  );
+}
+
+function ShellFrame({
   eventId,
   children,
 }: {
@@ -46,12 +62,15 @@ export function Shell({
             aria-label="Close menu"
             onClick={closeMenu}
           />
-          <div id="mobile-nav" className="fixed top-16 left-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-r border-[#ffdbe3] bg-white">
+          <div
+            id="mobile-nav"
+            className="fixed top-16 start-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-e border-[#ffdbe3] bg-white"
+          >
             <SideNav eventId={eventId} onNavigate={closeMenu} />
           </div>
         </div>
       ) : null}
-      <aside className="hidden w-[280px] shrink-0 border-r border-[#ffdbe3] bg-white md:block">
+      <aside className="hidden w-[280px] shrink-0 border-e border-[#ffdbe3] bg-white md:block">
         <SideNav eventId={eventId} />
       </aside>
       <div className="min-w-0 flex-1">{children}</div>
@@ -60,6 +79,7 @@ export function Shell({
 }
 
 function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
+  const { translate } = useLocale();
   const [isAgency, setIsAgency] = useState(false);
   useEffect(() => {
     void api<{ kind: string }>("/account")
@@ -68,20 +88,21 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
   }, []);
 
   return (
-    <div className="px-6 pt-8">
+    <div className="px-6 pt-8 pb-8">
       <p className="text-lg font-extrabold tracking-tight">Loopd</p>
+      <LanguageSwitcher className="mt-6" />
       <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Account</p>
       <Link href="/profile" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-        Profile
+        {translate("nav.profile")}
       </Link>
       {isAgency ? (
         <Link href="/agency" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-          Agency
+          {translate("nav.agency")}
         </Link>
       ) : null}
       <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>
       <Link href="/events" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#fd0890]">
-        My Events
+        {translate("nav.events")}
       </Link>
       {eventId ? (
         <Suspense fallback={null}>
@@ -94,6 +115,7 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
 
 function EventNav({ eventId, onNavigate }: { eventId: string; onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { translate } = useLocale();
   return (
     <nav className="mt-8 flex flex-col gap-1">
       {links.map((link) => {
@@ -106,7 +128,7 @@ function EventNav({ eventId, onNavigate }: { eventId: string; onNavigate?: () =>
             onClick={() => closeAfterNavigate(onNavigate)}
             className={`rounded-md px-3 py-2 text-sm font-semibold ${active ? "bg-[#fff0f6] text-[#fd0890]" : "text-[#242424]"}`}
           >
-            {link.label}
+            {translate(link.key)}
           </Link>
         );
       })}
@@ -178,7 +200,7 @@ export function sessionMessage(error: unknown): string {
     return "Sign-in is not available yet. These screens need a Loopd session.";
   }
   if (status === 403 && code === "account_suspended") {
-    return "Your account is suspended. Contact your agency, or sign out.";
+    return "account_suspended";
   }
   if (error instanceof Error) {
     return error.message;
@@ -187,6 +209,7 @@ export function sessionMessage(error: unknown): string {
 }
 
 export function SignOutButton({ onError }: { onError?: (message: string) => void }) {
+  const { translate } = useLocale();
   return (
     <button
       type="button"
@@ -199,7 +222,7 @@ export function SignOutButton({ onError }: { onError?: (message: string) => void
           .catch((error: unknown) => onError?.(sessionMessage(error)));
       }}
     >
-      Sign out
+      {translate("common.signOut")}
     </button>
   );
 }

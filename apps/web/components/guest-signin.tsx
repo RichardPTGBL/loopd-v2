@@ -2,16 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { publicApi, readGuestSession, writeGuestSession, type PublicEvent } from "../lib/guest";
 
 export function GuestSignIn({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [event, setEvent] = useState<PublicEvent | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [marketing, setMarketing] = useState(false);
-  const [message, setMessage] = useState("Loading the event");
+  const [ready, setReady] = useState(false);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (readGuestSession(eventId)) {
@@ -21,15 +19,47 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
     void publicApi<PublicEvent>(`/events/guest/${eventId}`)
       .then((found) => {
         setEvent(found);
-        setMessage("");
+        setReady(true);
       })
-      .catch(() => setMessage("This event was not found."));
+      .catch(() => {
+        setMissing(true);
+        setReady(true);
+      });
   }, [eventId, router]);
+
+  if (!ready) {
+    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10">Loading</main>;
+  }
+
+  return (
+    <LocaleProvider mode="guest" eventId={eventId} initialLocale={event?.locale ?? "en"}>
+      <GuestSignInBody eventId={eventId} event={event} missing={missing} />
+    </LocaleProvider>
+  );
+}
+
+function GuestSignInBody({
+  eventId,
+  event,
+  missing,
+}: {
+  eventId: string;
+  event: PublicEvent | null;
+  missing: boolean;
+}) {
+  const router = useRouter();
+  const { translate } = useLocale();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [message, setMessage] = useState(missing ? translate("guest.notFound") : "");
 
   return (
     <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
-      <h1 className="text-3xl font-extrabold">{event?.welcome_title ?? "Sign in"}</h1>
-      <p className="mt-2 text-[#666666]">Share your name so the organiser knows who uploaded.</p>
+      <LanguageSwitcher />
+      <h1 className="mt-6 text-3xl font-extrabold">{event?.welcome_title ?? translate("guest.signInTitle")}</h1>
+      <p className="mt-2 text-[#666666]">{translate("guest.signinHint")}</p>
       {message ? <p className="mt-4 text-sm text-[#666666]">{message}</p> : null}
       {event ? (
         <form
@@ -56,11 +86,11 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
           }}
         >
           <label className="mt-4 block text-sm font-semibold">
-            Name
+            {translate("guest.name")}
             <input required value={name} onChange={(input) => setName(input.target.value)} className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3" />
           </label>
           <label className="mt-4 block text-sm font-semibold">
-            Email
+            {translate("guest.email")}
             <input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3" />
           </label>
           {event.guest_require_consent ? (
@@ -72,7 +102,7 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
                   <>
                     {" "}
                     <a href={event.guest_terms_link} className="font-semibold text-[#fd0890]">
-                      Terms
+                      {translate("guest.terms")}
                     </a>
                   </>
                 ) : null}
@@ -81,7 +111,7 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
           ) : null}
           <label className="mt-4 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={marketing} onChange={(input) => setMarketing(input.target.checked)} />
-            Keep me updated about this event
+            {translate("guest.marketing")}
           </label>
           <button type="submit" className="mt-6 h-12 w-full rounded-md bg-[#3D38F5] font-semibold text-white">
             {event.welcome_submit}

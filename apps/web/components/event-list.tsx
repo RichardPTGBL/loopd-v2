@@ -3,12 +3,22 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type EventItem } from "../lib/api";
+import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, SignOutButton, Status } from "./shell";
 
 export function EventList() {
+  return (
+    <Shell>
+      <EventListBody />
+    </Shell>
+  );
+}
+
+function EventListBody() {
   const router = useRouter();
+  const { translate } = useLocale();
   const [events, setEvents] = useState<EventItem[]>([]);
-  const [message, setMessage] = useState("Loading events");
+  const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -18,15 +28,16 @@ export function EventList() {
     try {
       const body = await api<{ items: EventItem[] }>("/events");
       setEvents(body.items);
-      setMessage(body.items.length === 0 ? "No events found" : "");
+      setMessage(body.items.length === 0 ? translate("events.empty") : "");
     } catch (error) {
-      setMessage(sessionMessage(error));
+      const code = sessionMessage(error);
+      setMessage(code === "account_suspended" ? translate("account.suspended") : code);
     }
   }
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [translate]);
 
   async function createEvent() {
     try {
@@ -56,21 +67,21 @@ export function EventList() {
   }
 
   return (
-    <Shell>
-      <main className="px-5 py-8 pl-6 md:pl-[45px]">
+    <>
+      <main className="px-5 py-8 ps-6 md:ps-[45px]">
         <header className="mb-6 max-w-[1200px]">
-          <h1 className="text-[28px] leading-[39px] font-extrabold">My Events</h1>
-          <p className="mt-2 text-base text-[#666666]">Here you can find all your events or create new ones</p>
+          <h1 className="text-[28px] leading-[39px] font-extrabold">{translate("events.title")}</h1>
+          <p className="mt-2 text-base text-[#666666]">{translate("events.subtitle")}</p>
           <button
             type="button"
             onClick={() => setOpen(true)}
             className="mt-6 h-12 rounded-md border border-[#e5e5e5] px-4 text-[15px] font-semibold"
           >
-            Create new event
+            {translate("events.create")}
           </button>
         </header>
         {message ? <Status message={message} /> : null}
-        {message.includes("suspended") ? <SignOutButton onError={setMessage} /> : null}
+        {message === translate("account.suspended") ? <SignOutButton onError={setMessage} /> : null}
         <div className="grid max-w-[1200px] grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => (
             <article key={event.event_id} className="rounded-lg border border-[#e5e5e5] p-6 shadow-sm">
@@ -78,7 +89,11 @@ export function EventList() {
                 <div>
                   <h2 className="text-lg font-bold">{event.event_name}</h2>
                   <span className="mt-1 inline-block rounded bg-[#f5f5f5] px-2 py-1 text-xs text-[#666666]">
-                    {event.event_level === "pro" ? "Pro plan" : event.event_level === "plus" ? "Plus plan" : "Free plan"}
+                    {event.event_level === "pro"
+                      ? translate("events.proPlan")
+                      : event.event_level === "plus"
+                        ? translate("events.plusPlan")
+                        : translate("events.freePlan")}
                   </span>
                 </div>
                 {event.role === "owner" ? (
@@ -109,7 +124,7 @@ export function EventList() {
           }}
         >
           <div className="w-full max-w-md rounded-lg bg-white p-6">
-            <h2 className="text-lg font-bold">Create new event</h2>
+            <h2 className="text-lg font-bold">{translate("events.create")}</h2>
             <label className="mt-4 block text-sm font-semibold">
               Name
               <input
@@ -130,10 +145,10 @@ export function EventList() {
             </label>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold">
-                Cancel
+                {translate("common.cancel")}
               </button>
               <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
-                Create
+                {translate("events.create")}
               </button>
             </div>
           </div>
@@ -146,7 +161,7 @@ export function EventList() {
             <p className="mt-2 text-sm text-[#666666]">Delete {pendingDelete.event_name}? This cannot be undone.</p>
             <div className="mt-6 flex justify-end gap-3">
               <button type="button" onClick={() => setPendingDelete(null)} className="text-sm font-semibold">
-                Cancel
+                {translate("common.cancel")}
               </button>
               <button
                 type="button"
@@ -159,6 +174,6 @@ export function EventList() {
           </div>
         </div>
       ) : null}
-    </Shell>
+    </>
   );
 }
