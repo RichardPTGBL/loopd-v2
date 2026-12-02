@@ -24,6 +24,9 @@ export type ServerOptions = {
   plans?: ProductOptions["plans"];
   enqueueThumbnail?: ProductOptions["enqueueThumbnail"];
   enqueueVideo?: ProductOptions["enqueueVideo"];
+  publicWebUrl?: string;
+  inviteMailer?: ProductOptions["inviteMailer"];
+  inviteSms?: ProductOptions["inviteSms"];
 };
 
 export async function createServer(options: ServerOptions = {}) {
@@ -67,6 +70,9 @@ export async function createServer(options: ServerOptions = {}) {
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
+    publicWebUrl: options.publicWebUrl,
+    inviteMailer: options.inviteMailer,
+    inviteSms: options.inviteSms,
   });
   registerAccount(app, {
     pool,

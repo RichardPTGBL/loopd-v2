@@ -415,12 +415,92 @@ test("settings save general fields, reject a free plan change, and store an invi
   });
   assert.equal(invite.statusCode, 201);
   assert.equal(invite.json().delivery, "not_configured");
+  assert.equal(invite.json().email_delivery, "not_configured");
+  assert.equal(invite.json().sms_delivery, "not_configured");
   const audit = await app.inject({
     method: "GET",
     url: `/events/${event.event_id}/audit`,
     headers: { cookie: owner },
   });
   assert.equal(audit.json().items.length, 1);
+  await app.close();
+});
+
+test("invite create delivers email and SMS, keeps the row on failure, and can resend or revoke", async () => {
+  const emails: string[] = [];
+  const texts: string[] = [];
+  let failEmail = false;
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    plans: tinyPlans,
+    publicWebUrl: "http://127.0.0.1:3000",
+    inviteMailer: {
+      async sendInviteEmail(message) {
+        if (failEmail) {
+          return { status: "failed", error: "resend_down" };
+        }
+        emails.push(message.email);
+        return { status: "sent" };
+      },
+    },
+    inviteSms: {
+      async sendInviteSms(message) {
+        texts.push(message.phone);
+        return { status: "sent" };
+      },
+    },
+  });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Harbour" },
+  });
+  const event = created.json();
+  failEmail = true;
+  const failed = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/invites`,
+    headers: { cookie: owner },
+    payload: { email: "editor@example.com", phone: "+447700900000" },
+  });
+  assert.equal(failed.statusCode, 201);
+  assert.equal(failed.json().email_delivery, "failed");
+  assert.equal(failed.json().sms_delivery, "sent");
+  assert.equal(failed.json().delivery, "partial");
+  const stored = await pool.query(`select count(*)::int as count from event_invite where id = $1`, [
+    failed.json().id,
+  ]);
+  assert.equal(stored.rows[0].count, 1);
+
+  failEmail = false;
+  const resent = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/invites/${failed.json().id}/send`,
+    headers: { cookie: owner },
+  });
+  assert.equal(resent.statusCode, 200);
+  assert.equal(resent.json().email_delivery, "sent");
+  assert.equal(resent.json().sms_delivery, "sent");
+  assert.equal(emails.includes("editor@example.com"), true);
+  assert.equal(texts.includes("+447700900000"), true);
+
+  const revoked = await app.inject({
+    method: "DELETE",
+    url: `/events/${event.event_id}/invites/${failed.json().id}`,
+    headers: { cookie: owner },
+  });
+  assert.equal(revoked.statusCode, 204);
+  const again = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/invites/${failed.json().id}/send`,
+    headers: { cookie: owner },
+  });
+  assert.equal(again.statusCode, 400);
+  assert.equal(again.json().error, "invite_not_pending");
   await app.close();
 });
 
