@@ -37,6 +37,10 @@ export function brandingKey(
   return `loopd/accounts/${accountId}/events/${eventUuid}/branding/${kind}`;
 }
 
+export function avatarKey(accountId: string): string {
+  return `loopd/accounts/${accountId}/profile/avatar`;
+}
+
 export function createObjectStoreFromEnv(env: NodeJS.ProcessEnv = process.env): ObjectStore {
   if (!env.S3_ENDPOINT || !env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) {
     return createMemoryStore();

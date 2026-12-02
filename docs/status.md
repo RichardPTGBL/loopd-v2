@@ -1,6 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-library`. The brief is `docs/work/W3-library.md`. That package covers photo library moderation and Appearance logo and background uploads.
+Wave 3 is in progress on `ws/w3-profile`. The brief is `docs/work/W3-profile.md`. That package covers Profile, sign out, and the agency sub-account dashboard.
+
+Media library moderation and Appearance branding uploads are on `main`.
 
 The local session and guest welcome, sign-in, upload, and photo wall are on `main`.
 

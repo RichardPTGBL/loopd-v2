@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type EventItem } from "../lib/api";
-import { sessionMessage, Shell, Status } from "./shell";
+import { sessionMessage, Shell, SignOutButton, Status } from "./shell";
 
 export function EventList() {
   const router = useRouter();
@@ -70,6 +70,7 @@ export function EventList() {
           </button>
         </header>
         {message ? <Status message={message} /> : null}
+        {message.includes("suspended") ? <SignOutButton onError={setMessage} /> : null}
         <div className="grid max-w-[1200px] grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event) => (
             <article key={event.event_id} className="rounded-lg border border-[#e5e5e5] p-6 shadow-sm">
