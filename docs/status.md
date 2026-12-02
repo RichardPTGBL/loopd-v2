@@ -1,6 +1,6 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-screens`. The brief is `docs/work/W3-screens.md`. The event list, event home, photo library, and organiser upload are in `apps/web`. `GET /file` lists a member's event media.
+Wave 3 is in progress on `ws/w3-settings`. The brief is `docs/work/W3-screens.md`. Event settings now save the general, appearance, photo-wall, and moderation fields the event record stores. Collaborator invites are stored, and email and SMS are not sent yet.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 

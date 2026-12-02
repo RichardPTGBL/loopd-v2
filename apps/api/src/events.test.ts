@@ -26,7 +26,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
+    `truncate table event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Editor')`, [
     ownerId,
@@ -328,6 +328,51 @@ test("deleting a folder leaves the photo on the event and the thumbnail route se
   assert.equal(source.headers["content-type"], "image/jpeg");
   const thumb = await app.inject({ method: "GET", url: `/v1/media/${assetId}/thumbnail` });
   assert.equal(thumb.statusCode, 200);
+  await app.close();
+});
+
+test("settings save general fields, reject a free plan change, and store an invite", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Party", event_type: "Wedding" },
+  });
+  const event = created.json();
+  const saved = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { event_name: "Evening", locale: "de", image_seconds: 8 },
+  });
+  assert.equal(saved.statusCode, 200);
+  assert.equal(saved.json().event_name, "Evening");
+  assert.equal(saved.json().locale, "de");
+  assert.equal(saved.json().image_seconds, 8);
+  const blocked = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { approval_needed: true },
+  });
+  assert.equal(blocked.statusCode, 403);
+  assert.equal(blocked.json().plan, "pro");
+  const invite = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/invites`,
+    headers: { cookie: owner },
+    payload: { email: "editor@example.com", phone: "+447700900000" },
+  });
+  assert.equal(invite.statusCode, 201);
+  assert.equal(invite.json().delivery, "not_configured");
+  const audit = await app.inject({
+    method: "GET",
+    url: `/events/${event.event_id}/audit`,
+    headers: { cookie: owner },
+  });
+  assert.equal(audit.json().items.length, 1);
   await app.close();
 });
 

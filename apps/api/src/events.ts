@@ -9,14 +9,38 @@ import { hasSessionCookie, readSession } from "./session";
 
 const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
+const eventTypes = ["Wedding", "Party", "Conference", "Birthday", "Other"] as const;
+const locales = ["en", "fr", "es", "de", "ru", "vi", "it", "hi", "ar", "pl", "tr"] as const;
+
 const createEventBody = z.object({
   event_name: z.string().min(1),
   event_date: z.iso.date().nullable().optional(),
+  event_type: z.enum(eventTypes).optional(),
 });
 
 const updateEventBody = z.object({
   event_name: z.string().min(1).optional(),
   event_date: z.iso.date().nullable().optional(),
+  event_type: z.enum(eventTypes).optional(),
+  locale: z.enum(locales).optional(),
+  theme_colour: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+  theme_shade: z.boolean().optional(),
+  image_seconds: z.number().int().min(3).max(15).optional(),
+  video_seconds: z.number().int().min(3).max(15).optional(),
+  side_images: z.boolean().optional(),
+  qr_code: z.boolean().optional(),
+  video_sound: z.boolean().optional(),
+  captions: z.boolean().optional(),
+  approval_needed: z.boolean().optional(),
+  photos_allowed: z.boolean().optional(),
+  videos_allowed: z.boolean().optional(),
+  text_posts_allowed: z.boolean().optional(),
+  album_rights: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  guest_download: z.boolean().optional(),
+  public_upload: z.boolean().optional(),
+  wall_opacity: z.number().int().min(0).max(100).optional(),
+  wall_blur: z.number().int().min(0).max(100).optional(),
+  remove_branding: z.boolean().optional(),
 });
 
 const folderBody = z.object({
@@ -45,8 +69,27 @@ type EventRole = {
   event_id: string;
   event_name: string;
   event_date: string | null;
+  event_type: string;
   event_level: string;
+  locale: string;
+  theme_colour: string;
+  theme_shade: boolean;
+  image_seconds: number;
+  video_seconds: number;
+  side_images: boolean;
+  qr_code: boolean;
+  video_sound: boolean;
+  captions: boolean;
+  approval_needed: boolean;
+  photos_allowed: boolean;
   videos_allowed: boolean;
+  text_posts_allowed: boolean;
+  album_rights: number;
+  guest_download: boolean;
+  public_upload: boolean;
+  wall_opacity: number;
+  wall_blur: number;
+  remove_branding: boolean;
   role: "owner" | "editor";
 };
 
@@ -148,21 +191,187 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     if (event === "forbidden") {
       return reply.code(403).send({ error: "forbidden" });
     }
+    const blocked = planForChange(event, body.data);
+    if (blocked) {
+      return reply.code(403).send({ error: "plan_required", plan: blocked });
+    }
+    const data = body.data;
     const updated = await options.pool.query(
       `update event
        set event_name = coalesce($2, event_name),
            event_date = case when $3::boolean then $4::date else event_date end,
+           event_type = coalesce($5, event_type),
+           locale = coalesce($6, locale),
+           theme_colour = coalesce($7, theme_colour),
+           theme_shade = case when $8::boolean then $9 else theme_shade end,
+           image_seconds = coalesce($10, image_seconds),
+           video_seconds = coalesce($11, video_seconds),
+           side_images = case when $12::boolean then $13 else side_images end,
+           qr_code = case when $14::boolean then $15 else qr_code end,
+           video_sound = case when $16::boolean then $17 else video_sound end,
+           captions = case when $18::boolean then $19 else captions end,
+           approval_needed = case when $20::boolean then $21 else approval_needed end,
+           photos_allowed = case when $22::boolean then $23 else photos_allowed end,
+           videos_allowed = case when $24::boolean then $25 else videos_allowed end,
+           text_posts_allowed = case when $26::boolean then $27 else text_posts_allowed end,
+           album_rights = coalesce($28, album_rights),
+           guest_download = case when $29::boolean then $30 else guest_download end,
+           public_upload = case when $31::boolean then $32 else public_upload end,
+           wall_opacity = coalesce($33, wall_opacity),
+           wall_blur = coalesce($34, wall_blur),
+           remove_branding = case when $35::boolean then $36 else remove_branding end,
            updated_at = now()
        where event_uuid = $1
        returning event_uuid, event_id, event_name, event_date, event_level`,
       [
         event.event_uuid,
-        body.data.event_name ?? null,
-        body.data.event_date !== undefined,
-        body.data.event_date ?? null,
+        data.event_name ?? null,
+        data.event_date !== undefined,
+        data.event_date ?? null,
+        data.event_type ?? null,
+        data.locale ?? null,
+        data.theme_colour ?? null,
+        data.theme_shade !== undefined,
+        data.theme_shade ?? false,
+        data.image_seconds ?? null,
+        data.video_seconds ?? null,
+        data.side_images !== undefined,
+        data.side_images ?? false,
+        data.qr_code !== undefined,
+        data.qr_code ?? false,
+        data.video_sound !== undefined,
+        data.video_sound ?? false,
+        data.captions !== undefined,
+        data.captions ?? false,
+        data.approval_needed !== undefined,
+        data.approval_needed ?? false,
+        data.photos_allowed !== undefined,
+        data.photos_allowed ?? false,
+        data.videos_allowed !== undefined,
+        data.videos_allowed ?? false,
+        data.text_posts_allowed !== undefined,
+        data.text_posts_allowed ?? false,
+        data.album_rights ?? null,
+        data.guest_download !== undefined,
+        data.guest_download ?? false,
+        data.public_upload !== undefined,
+        data.public_upload ?? false,
+        data.wall_opacity ?? null,
+        data.wall_blur ?? null,
+        data.remove_branding !== undefined,
+        data.remove_branding ?? false,
       ],
     );
-    return updated.rows[0];
+    const saved = await loadEvent(options.pool, event.event_id, member.id);
+    return saved === "missing" || saved === "forbidden" ? updated.rows[0] : saved;
+  });
+
+  app.get("/events/:event_id/editors", async (request, reply) => {
+    const event = await editableEvent(options, request, reply);
+    if (!event) {
+      return;
+    }
+    const editors = await options.pool.query<{ account_id: string; account_name: string; role: string }>(
+      `select account.id as account_id, account.account_name, 'editor' as role
+       from event_editor editor
+       join account on account.id = editor.account_id
+       where editor.event_uuid = $1
+       order by account.account_name`,
+      [event.event_uuid],
+    );
+    const owner = await options.pool.query<{ account_id: string; account_name: string }>(
+      `select id as account_id, account_name from account where id = $1`,
+      [event.owner_uuid],
+    );
+    return {
+      items: [
+        { ...owner.rows[0], role: "owner" },
+        ...editors.rows,
+      ],
+    };
+  });
+
+  app.delete("/events/:event_id/editors/:editor_id", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const event = await loadEvent(options.pool, publicId(request), member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const params = z.object({ editor_id: z.uuid() }).safeParse(request.params);
+    if (!params.success || params.data.editor_id === event.owner_uuid) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const removed = await options.pool.query(
+      `delete from event_editor where event_uuid = $1 and account_id = $2 returning account_id`,
+      [event.event_uuid, params.data.editor_id],
+    );
+    if (!removed.rows[0]) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    await writeAudit(options.pool, event.event_uuid, member.id, "remove_editor", params.data.editor_id, "editor", "removed");
+    return reply.code(204).send();
+  });
+
+  app.get("/events/:event_id/invites", async (request, reply) => {
+    const event = await editableEvent(options, request, reply);
+    if (!event) {
+      return;
+    }
+    const invites = await options.pool.query(
+      `select id, email, phone, status, created_at from event_invite where event_uuid = $1 order by created_at`,
+      [event.event_uuid],
+    );
+    return { items: invites.rows };
+  });
+
+  app.post("/events/:event_id/invites", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const event = await loadEvent(options.pool, publicId(request), member.id);
+    if (event === "missing") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (event === "forbidden") {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const body = z.object({ email: z.email(), phone: z.string().min(1) }).safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const id = crypto.randomUUID();
+    await options.pool.query(
+      `insert into event_invite (id, event_uuid, email, phone) values ($1, $2, $3, $4)`,
+      [id, event.event_uuid, body.data.email, body.data.phone],
+    );
+    await writeAudit(options.pool, event.event_uuid, member.id, "create_invite", body.data.email, null, "pending");
+    return reply.code(201).send({
+      id,
+      email: body.data.email,
+      phone: body.data.phone,
+      status: "pending",
+      delivery: "not_configured",
+    });
+  });
+
+  app.get("/events/:event_id/audit", async (request, reply) => {
+    const event = await editableEvent(options, request, reply);
+    if (!event) {
+      return;
+    }
+    const rows = await options.pool.query(
+      `select id, actor_id, action, subject, before_status, after_status, created_at
+       from event_audit where event_uuid = $1 order by created_at`,
+      [event.event_uuid],
+    );
+    return { items: rows.rows };
   });
 
   app.delete("/events/:event_id", async (request, reply) => {
@@ -622,16 +831,11 @@ async function loadEvent(
   eventId: string,
   accountId: string,
 ): Promise<EventRole | "missing" | "forbidden"> {
-  const found = await pool.query<{
-    event_uuid: string;
-    owner_uuid: string;
-    event_id: string;
-    event_name: string;
-    event_date: string | null;
-    event_level: string;
-    videos_allowed: boolean;
-  }>(
-    `select event_uuid, owner_uuid, event_id, event_name, event_date, event_level, videos_allowed
+  const found = await pool.query<Omit<EventRole, "role">>(
+    `select event_uuid, owner_uuid, event_id, event_name, event_date, event_type, event_level, locale,
+            theme_colour, theme_shade, image_seconds, video_seconds, side_images, qr_code, video_sound,
+            captions, approval_needed, photos_allowed, videos_allowed, text_posts_allowed, album_rights,
+            guest_download, public_upload, wall_opacity, wall_blur, remove_branding
      from event where event_id = $1`,
     [eventId],
   );
@@ -659,6 +863,34 @@ function publicId(request: FastifyRequest): string {
 
 function newPublicId(): string {
   return Array.from(randomBytes(8), (byte) => alphabet[byte % alphabet.length]).join("");
+}
+
+async function writeAudit(
+  pool: Pool,
+  eventUuid: string,
+  actorId: string,
+  action: string,
+  subject: string,
+  beforeStatus: string | null,
+  afterStatus: string | null,
+) {
+  await pool.query(
+    `insert into event_audit (id, event_uuid, actor_id, action, subject, before_status, after_status)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [crypto.randomUUID(), eventUuid, actorId, action, subject, beforeStatus, afterStatus],
+  );
+}
+
+function planForChange(event: EventRole, patch: z.infer<typeof updateEventBody>): "plus" | "pro" | null {
+  const rank = event.event_level === "pro" ? 2 : event.event_level === "plus" ? 1 : 0;
+  const changed = (key: keyof typeof patch) => patch[key] !== undefined && patch[key] !== event[key];
+  if ((changed("approval_needed") || changed("album_rights") || changed("guest_download") || changed("remove_branding")) && rank < 2) {
+    return "pro";
+  }
+  if ((changed("photos_allowed") || changed("videos_allowed") || changed("text_posts_allowed")) && rank < 1) {
+    return "plus";
+  }
+  return null;
 }
 
 function isUniqueViolation(error: unknown): boolean {
