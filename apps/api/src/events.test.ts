@@ -125,6 +125,14 @@ test("upload stores a photo under the account prefix and rejects the cap", async
   assert.ok(stored);
   const metadata = await sharp(stored.body).metadata();
   assert.equal(metadata.density, 96);
+  const listed = await app.inject({
+    method: "GET",
+    url: `/file?event_id=${event.event_id}`,
+    headers: { cookie: owner },
+  });
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.json().items[0].id, saved.id);
+  assert.equal(listed.json().items[0].content_path, `/file/${saved.id}/bytes`);
 
   const second = await upload(app, owner, event.event_id, photo);
   assert.equal(second.statusCode, 400);

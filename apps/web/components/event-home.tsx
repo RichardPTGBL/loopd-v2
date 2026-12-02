@@ -1,0 +1,62 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { api, type EventItem, type MediaItem } from "../lib/api";
+import { Notice, sessionMessage, Shell } from "./shell";
+
+export function EventHome({ eventId }: { eventId: string }) {
+  const [event, setEvent] = useState<EventItem | null>(null);
+  const [count, setCount] = useState(0);
+  const [message, setMessage] = useState("Loading event");
+
+  useEffect(() => {
+    void (async () => {
+        try {
+          const [found, media] = await Promise.all([
+            api<EventItem>(`/events/${eventId}`),
+            api<{ items: MediaItem[] }>(`/file?event_id=${eventId}`),
+          ]);
+          setEvent(found);
+          setCount(media.items.length);
+          setMessage("");
+        } catch (error) {
+          setMessage(sessionMessage(error));
+        }
+      })();
+  }, [eventId]);
+
+  return (
+    <Shell eventId={eventId}>
+      <div className="relative flex h-[60vh] items-end justify-center bg-[#1b2430] px-4 pb-8 text-white">
+        <Link href="/events" className="absolute top-4 left-4 text-sm font-semibold">
+          Back
+        </Link>
+        <div className="text-center">
+          <p className="mb-3 text-sm">Made with Loopd</p>
+          <h1 className="text-3xl font-bold">{event?.event_name ?? "Event"}</h1>
+          {event ? <p className="mt-2 text-sm uppercase tracking-wide">{event.event_level} plan</p> : null}
+          <Link
+            href={`/events/${eventId}/upload`}
+            className="mt-6 inline-flex rounded-lg bg-[#3D38F5] px-6 py-3 font-semibold"
+          >
+            Add To Album
+          </Link>
+          <p className="mt-4 text-sm">{count} photos & videos</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3 px-6 py-6">
+        <Link href={`/events/${eventId}/photos`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
+          Photos & Videos
+        </Link>
+        <Link href={`/events/${eventId}/settings`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
+          Settings
+        </Link>
+        <Link href={`/events/${eventId}/wall`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
+          Photo wall
+        </Link>
+      </div>
+      {message ? <div className="px-6"><Notice>{message}</Notice></div> : null}
+    </Shell>
+  );
+}
