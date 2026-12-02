@@ -15,6 +15,11 @@ export type MediaItem = {
   bytes: number | null;
   folder_id: string | null;
   folder: string | null;
+  note: string | null;
+  approved: number;
+  asset_visible: number;
+  deleted: number;
+  group: "published" | "needs_approval" | "hidden" | "deleted";
   thumbnail_path: string | null;
   content_path: string;
 };

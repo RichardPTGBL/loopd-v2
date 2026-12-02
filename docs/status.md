@@ -1,6 +1,8 @@
 # Status
 
-Wave 3 is in progress on `ws/w3-guest`. The brief is `docs/work/W3-guest.md`. That package covers the local session for this computer and the guest welcome, sign-in, upload, and photo wall.
+Wave 3 is in progress on `ws/w3-library`. The brief is `docs/work/W3-library.md`. That package covers photo library moderation and Appearance logo and background uploads.
+
+The local session and guest welcome, sign-in, upload, and photo wall are on `main`.
 
 Event settings are on `main`. Collaborator invites are stored, and email and SMS are not sent yet.
 
