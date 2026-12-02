@@ -696,6 +696,89 @@ test("plus events store custom guest fields and guests must answer them", async 
   await app.close();
 });
 
+test("an invitee accepts and becomes an event editor", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore(), plans: tinyPlans });
+  const owner = cookie(ownerId);
+  await pool.query(`update account set email = 'owner@example.com' where id = $1`, [ownerId]);
+  await pool.query(`update account set email = 'editor@example.com' where id = $1`, [editorId]);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Harbour" },
+  });
+  const event = created.json();
+  const invite = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/invites`,
+    headers: { cookie: owner },
+    payload: { email: "editor@example.com", phone: "+447700900000" },
+  });
+  assert.equal(invite.statusCode, 201);
+  const inviteId = invite.json().id as string;
+
+  const preview = await app.inject({ method: "GET", url: `/invites/${inviteId}` });
+  assert.equal(preview.statusCode, 200);
+  assert.equal(preview.json().can_accept, false);
+  assert.equal(preview.json().event_name, "Harbour");
+
+  const wrongEmail = await app.inject({
+    method: "POST",
+    url: `/invites/${inviteId}/accept`,
+    headers: { cookie: owner },
+  });
+  assert.equal(wrongEmail.statusCode, 400);
+  assert.equal(wrongEmail.json().error, "cannot_accept_own_event");
+
+  const stranger = cookie("22222222-2222-4222-8222-222222222222");
+  await pool.query(
+    `insert into account (id, account_name, email) values ($1, 'Stranger', 'other@example.com')
+     on conflict (id) do update set email = excluded.email`,
+    ["22222222-2222-4222-8222-222222222222"],
+  );
+  const mismatch = await app.inject({
+    method: "POST",
+    url: `/invites/${inviteId}/accept`,
+    headers: { cookie: stranger },
+  });
+  assert.equal(mismatch.statusCode, 403);
+  assert.equal(mismatch.json().error, "email_mismatch");
+
+  const editor = cookie(editorId);
+  const ready = await app.inject({
+    method: "GET",
+    url: `/invites/${inviteId}`,
+    headers: { cookie: editor },
+  });
+  assert.equal(ready.json().can_accept, true);
+
+  const accepted = await app.inject({
+    method: "POST",
+    url: `/invites/${inviteId}/accept`,
+    headers: { cookie: editor },
+  });
+  assert.equal(accepted.statusCode, 200, accepted.body);
+  assert.equal(accepted.json().status, "accepted");
+  assert.equal(accepted.json().role, "editor");
+  assert.equal(accepted.json().event_id, event.event_id);
+
+  const events = await app.inject({ method: "GET", url: "/events", headers: { cookie: editor } });
+  assert.equal(events.statusCode, 200);
+  assert.equal(
+    events.json().items.some((item: { event_id: string; role: string }) => item.event_id === event.event_id && item.role === "editor"),
+    true,
+  );
+
+  const again = await app.inject({
+    method: "POST",
+    url: `/invites/${inviteId}/accept`,
+    headers: { cookie: editor },
+  });
+  assert.equal(again.statusCode, 200);
+  assert.equal(again.json().status, "accepted");
+  await app.close();
+});
+
 test("POST /dev/session is retired", async () => {
   const app = await createServer({
     pool,

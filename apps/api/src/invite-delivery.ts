@@ -52,9 +52,9 @@ export function createInviteMailerFromEnv(env: NodeJS.ProcessEnv = process.env):
           html: [
             `<p>You've been invited to edit <strong>${escapeHtml(message.eventName)}</strong> on Loopd.</p>`,
             `<p><a href="${escapeHtml(message.inviteUrl)}">Open the invite</a></p>`,
-            `<p>Sign in or create a Loopd account, then open the invite to continue.</p>`,
+            `<p>Sign in with <strong>${escapeHtml(message.email)}</strong> (or create that account), then open the invite and accept.</p>`,
           ].join(""),
-          text: `You've been invited to edit ${message.eventName} on Loopd.\nOpen the invite: ${message.inviteUrl}\nSign in at Loopd if you already have an account.`,
+          text: `You've been invited to edit ${message.eventName} on Loopd.\nOpen the invite: ${message.inviteUrl}\nSign in as ${message.email}, then accept.`,
         },
         { idempotencyKey: `invite-email/${message.attemptKey}` },
       );

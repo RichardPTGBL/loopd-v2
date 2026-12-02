@@ -10,11 +10,14 @@ type Mode = "sign-in" | "sign-up" | "verify";
 export function MemberAuth({
   mode,
   initialEmail = "",
+  nextPath = "/events",
 }: {
   mode: Mode;
   initialEmail?: string;
+  nextPath?: string;
 }) {
   const router = useRouter();
+  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/events";
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [givenName, setGivenName] = useState("");
@@ -56,7 +59,9 @@ export function MemberAuth({
                   }),
                 });
                 setMessage("Check your email for a verification code.");
-                router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+                router.push(
+                  `/verify-email?email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext)}`,
+                );
                 return;
               }
               if (mode === "verify") {
@@ -65,14 +70,14 @@ export function MemberAuth({
                   body: JSON.stringify({ email, code }),
                 });
                 setMessage("Email verified. You can sign in.");
-                router.push("/sign-in");
+                router.push(`/sign-in?next=${encodeURIComponent(safeNext)}`);
                 return;
               }
               await api("/auth/sign-in/password", {
                 method: "POST",
                 body: JSON.stringify({ email, password }),
               });
-              router.push("/events");
+              router.push(safeNext);
             } catch (error) {
               const status = (error as { status?: number }).status;
               const text = error instanceof Error ? error.message : "request_failed";

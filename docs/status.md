@@ -1,8 +1,8 @@
 # Status
 
-Wave 3 Better Auth is in progress on `ws/w3-better-auth`. The brief is `docs/work/W3-better-auth.md`. Member sign-in uses Better Auth 1.7.23 (`/auth/*`, `auth_*` tables, cookie `loopd.session`). That replaces `POST /dev/session` and unblocks invite accept next.
+Wave 3 invite accept is in progress on `ws/w3-invite-accept`. The brief is `docs/work/W3-invite-accept.md`. A matching signed-in member can accept an editor invite and become an `event_editor`.
 
-Welcome screen, guest CSV, editor invite delivery, custom guest fields, video upload through ffmpeg, i18n, profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
+Member Better Auth, welcome screen, guest CSV, editor invite delivery, custom guest fields, video upload through ffmpeg, i18n, profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
 
 Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
 
