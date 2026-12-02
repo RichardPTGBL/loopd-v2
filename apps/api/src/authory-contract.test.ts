@@ -24,7 +24,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table oauth_access_token, oauth_grant, oauth_code, oauth_client, user_asset, event_folder, event, account`,
+    `truncate table oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account`,
   );
   await pool.query(
     `insert into oauth_client (client_id, secret_hash, redirect_uris) values ($1, $2, $3)`,

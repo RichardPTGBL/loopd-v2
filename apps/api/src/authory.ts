@@ -7,6 +7,7 @@ import {
 } from "@loopd/domain";
 import { z } from "zod";
 import { hashSecret, newToken, secretsMatch, type Pool } from "./db";
+import type { ObjectStore } from "./objects";
 import { readSession } from "./session";
 
 const accessTtlSeconds = 24 * 60 * 60;
@@ -62,6 +63,7 @@ type ContractOptions = {
   pool: Pool;
   sessionSecret: string;
   publicApiUrl: string;
+  objectStore?: ObjectStore;
 };
 
 export function registerAuthoryContract(app: FastifyInstance, options: ContractOptions) {
@@ -358,15 +360,16 @@ export function registerAuthoryContract(app: FastifyInstance, options: ContractO
     if (!params.success) {
       return reply.code(400).send(errorBody("invalid_request"));
     }
-    const asset = await options.pool.query(
-      `select id from user_asset
+    const asset = await options.pool.query<{ object_key: string | null; mime_type: string }>(
+      `select object_key, mime_type from user_asset
        where id = $1 and account_id = $2 and deleted = 0 and asset_visible = 1`,
       [params.data.id, access.accountId],
     );
-    if (!asset.rows[0]) {
+    const row = asset.rows[0];
+    if (!row) {
       return reply.code(404).send(errorBody("not_found"));
     }
-    return reply.code(404).send(errorBody("not_stored"));
+    return sendStored(reply, options.objectStore, row.object_key, row.mime_type);
   });
 
   app.get("/v1/media/:id/thumbnail", async (request, reply) => {
@@ -374,15 +377,32 @@ export function registerAuthoryContract(app: FastifyInstance, options: ContractO
     if (!params.success) {
       return reply.code(400).send(errorBody("invalid_request"));
     }
-    const asset = await options.pool.query(
-      `select id from user_asset where id = $1 and deleted = 0 and asset_visible = 1`,
+    const asset = await options.pool.query<{ thumbnail_key: string | null }>(
+      `select thumbnail_key from user_asset where id = $1 and deleted = 0 and asset_visible = 1`,
       [params.data.id],
     );
-    if (!asset.rows[0]) {
+    const row = asset.rows[0];
+    if (!row) {
       return reply.code(404).send(errorBody("not_found"));
     }
-    return reply.code(404).send(errorBody("not_stored"));
+    return sendStored(reply, options.objectStore, row.thumbnail_key, "image/jpeg");
   });
+}
+
+async function sendStored(
+  reply: FastifyReply,
+  objectStore: ObjectStore | undefined,
+  key: string | null,
+  contentType: string,
+) {
+  if (!objectStore || !key) {
+    return reply.code(404).send(errorBody("not_stored"));
+  }
+  const stored = await objectStore.get(key);
+  if (!stored) {
+    return reply.code(404).send(errorBody("not_stored"));
+  }
+  return reply.type(stored.contentType || contentType).send(stored.body);
 }
 
 async function issueGrant(

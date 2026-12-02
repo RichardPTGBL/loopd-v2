@@ -8,6 +8,10 @@ type SessionPayload = {
   exp: number;
 };
 
+export function hasSessionCookie(cookieHeader: string | undefined): boolean {
+  return readCookie(cookieHeader, cookieName) !== null;
+}
+
 export function signSession(
   accountId: string,
   secret: string,
