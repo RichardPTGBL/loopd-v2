@@ -1,0 +1,6 @@
+openapi: 3.1.0
+info:
+  title: Loopd product API
+  version: 0.0.0
+  description: Loopd-owned HTTP surface. Paths are added with the product waves. The Authory contract stays in loopd-authory-api.openapi.yaml.
+paths: {}
