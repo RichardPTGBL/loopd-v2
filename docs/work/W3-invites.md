@@ -11,7 +11,7 @@ Creating an editor invite sends email through Resend and SMS through Twilio. A f
 - [x] A send failure marks that channel `failed` and keeps the invite row.
 - [x] `POST /events/{event_id}/invites/{invite_id}/send` retries both channels for a pending invite.
 - [x] `DELETE /events/{event_id}/invites/{invite_id}` sets status to `revoked` and does not call Resend or Twilio to recall.
-- [x] Collaborators shows delivery status and a Send again action. Accepting the invite stays for Better Auth.
+- [x] Collaborators shows delivery status and a Send again action. Accepting the invite is in `W3-invite-accept.md`.
 
 ## Tests
 

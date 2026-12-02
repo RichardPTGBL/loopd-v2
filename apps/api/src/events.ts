@@ -691,6 +691,149 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     return reply.code(204).send();
   });
 
+  app.get("/invites/:invite_id", async (request, reply) => {
+    const params = z.object({ invite_id: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const found = await loadInvite(options.pool, params.data.invite_id);
+    if (!found) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    const memberId = await resolveAccountId({
+      cookieHeader: request.headers.cookie,
+      sessionSecret: options.sessionSecret,
+      auth: options.auth,
+    });
+    let signedIn = false;
+    let emailMatch = false;
+    let alreadyEditor = false;
+    let isOwner = false;
+    if (memberId) {
+      signedIn = true;
+      const account = await options.pool.query<{ email: string | null }>(
+        `select email from account where id = $1`,
+        [memberId],
+      );
+      emailMatch = emailsMatch(account.rows[0]?.email, found.email);
+      isOwner = memberId === found.owner_uuid;
+      const editor = await options.pool.query(
+        `select 1 from event_editor where event_uuid = $1 and account_id = $2`,
+        [found.event_uuid, memberId],
+      );
+      alreadyEditor = Boolean(editor.rows[0]);
+    }
+    return {
+      id: found.id,
+      status: found.status,
+      email: found.email,
+      event_id: found.event_id,
+      event_name: found.event_name,
+      signed_in: signedIn,
+      email_match: emailMatch,
+      already_editor: alreadyEditor,
+      is_owner: isOwner,
+      can_accept: signedIn && found.status === "pending" && emailMatch && !isOwner,
+    };
+  });
+
+  app.post("/invites/:invite_id/accept", async (request, reply) => {
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const params = z.object({ invite_id: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const client = await options.pool.connect();
+    try {
+      await client.query("begin");
+      const found = await client.query<{
+        id: string;
+        email: string;
+        status: string;
+        event_uuid: string;
+        event_id: string;
+        event_name: string;
+        owner_uuid: string;
+      }>(
+        `select invite.id, invite.email, invite.status, event.event_uuid, event.event_id, event.event_name, event.owner_uuid
+         from event_invite invite
+         join event on event.event_uuid = invite.event_uuid
+         where invite.id = $1
+         for update of invite`,
+        [params.data.invite_id],
+      );
+      const invite = found.rows[0];
+      if (!invite) {
+        await client.query("rollback");
+        return reply.code(404).send({ error: "not_found" });
+      }
+      if (invite.status === "revoked") {
+        await client.query("rollback");
+        return reply.code(400).send({ error: "invite_revoked" });
+      }
+      if (invite.owner_uuid === member.id) {
+        await client.query("rollback");
+        return reply.code(400).send({ error: "cannot_accept_own_event" });
+      }
+      const account = await client.query<{ email: string | null }>(
+        `select email from account where id = $1`,
+        [member.id],
+      );
+      if (!emailsMatch(account.rows[0]?.email, invite.email)) {
+        await client.query("rollback");
+        return reply.code(403).send({ error: "email_mismatch" });
+      }
+      const alreadyEditor = await client.query(
+        `select 1 from event_editor where event_uuid = $1 and account_id = $2`,
+        [invite.event_uuid, member.id],
+      );
+      if (invite.status === "accepted") {
+        await client.query("rollback");
+        if (alreadyEditor.rows[0]) {
+          return {
+            id: invite.id,
+            status: "accepted",
+            event_id: invite.event_id,
+            event_name: invite.event_name,
+            role: "editor" as const,
+          };
+        }
+        return reply.code(400).send({ error: "invite_not_pending" });
+      }
+      if (invite.status !== "pending") {
+        await client.query("rollback");
+        return reply.code(400).send({ error: "invite_not_pending" });
+      }
+      await client.query(
+        `insert into event_editor (event_uuid, account_id) values ($1, $2)
+         on conflict (event_uuid, account_id) do nothing`,
+        [invite.event_uuid, member.id],
+      );
+      await client.query(`update event_invite set status = 'accepted' where id = $1`, [invite.id]);
+      await client.query(
+        `insert into event_audit (id, event_uuid, actor_id, action, subject, before_status, after_status)
+         values ($1, $2, $3, $4, $5, $6, $7)`,
+        [crypto.randomUUID(), invite.event_uuid, member.id, "accept_invite", invite.email, "pending", "accepted"],
+      );
+      await client.query("commit");
+      return {
+        id: invite.id,
+        status: "accepted",
+        event_id: invite.event_id,
+        event_name: invite.event_name,
+        role: "editor" as const,
+      };
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
   app.get("/events/:event_id/audit", async (request, reply) => {
     const event = await editableEvent(options, request, reply);
     if (!event) {
@@ -1344,6 +1487,29 @@ function normalizeFields(value: unknown): GuestField[] {
 function publicId(request: FastifyRequest): string {
   const params = request.params as { event_id?: string };
   return params.event_id ?? "";
+}
+
+function emailsMatch(left: string | null | undefined, right: string): boolean {
+  return Boolean(left && left.trim().toLowerCase() === right.trim().toLowerCase());
+}
+
+async function loadInvite(pool: Pool, inviteId: string) {
+  const found = await pool.query<{
+    id: string;
+    email: string;
+    status: string;
+    event_uuid: string;
+    event_id: string;
+    event_name: string;
+    owner_uuid: string;
+  }>(
+    `select invite.id, invite.email, invite.status, event.event_uuid, event.event_id, event.event_name, event.owner_uuid
+     from event_invite invite
+     join event on event.event_uuid = invite.event_uuid
+     where invite.id = $1`,
+    [inviteId],
+  );
+  return found.rows[0] ?? null;
 }
 
 function newPublicId(): string {
