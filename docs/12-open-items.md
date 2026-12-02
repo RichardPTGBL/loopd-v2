@@ -13,7 +13,7 @@ No product values are still unset. The decisions below are already made and are 
 | Authory–Loopd HTTP contract | `docs/StartBrief/loopd-authory-api.openapi.yaml` |
 | Loopd product behavior | Documents 01–11 |
 | UI | Recreate the v1 Loopd screens and flows, including event folders, with shadcn, Tailwind, and Storybook. Component visibility is configured by `{ role }` and `{ subscription }` |
-| Member sign-in | Loopd's own Better Auth, with Authory's sign-in methods, in Loopd's database |
+| Member sign-in | Loopd's own Better Auth, with Authory's sign-in methods from `docs/StartBrief/loopd-better-auth-config.md`, in Loopd's database |
 | Stack | Next.js, Fastify, Postgres, BullMQ on Valkey, shadcn, Storybook |
 | Data schema | Document 05 |
 

@@ -105,7 +105,7 @@ LOOPD_OAUTH_ISSUER=https://…
 
 # App
 PORT=
-PUBLIC_WEB_URL=
+WEB_URL=
 PUBLIC_API_URL=
 
 # Queue (if used)

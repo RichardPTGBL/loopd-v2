@@ -55,6 +55,12 @@ export function EventHome({ eventId }: { eventId: string }) {
         <Link href={`/events/${eventId}/wall`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
           Photo wall
         </Link>
+        <a
+          href={`/api/guest/${eventId}/csv`}
+          className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
+        >
+          Download guest CSV
+        </a>
       </div>
       {message ? <div className="px-6"><Status message={message} /></div> : null}
     </Shell>

@@ -106,8 +106,8 @@ export async function deliverInvite(
   return { email, sms: smsResult };
 }
 
-export function inviteUrlFor(publicWebUrl: string, inviteId: string): string {
-  return `${publicWebUrl.replace(/\/$/, "")}/invites/${inviteId}`;
+export function inviteUrlFor(webUrl: string, inviteId: string): string {
+  return `${webUrl.replace(/\/$/, "")}/invites/${inviteId}`;
 }
 
 function escapeHtml(value: string): string {
