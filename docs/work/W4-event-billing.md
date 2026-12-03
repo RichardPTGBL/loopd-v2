@@ -15,6 +15,10 @@ Owner can pay for Plus or Pro on one event via Stripe Checkout. Success sets `ev
 - [x] Abandoned video sources (`source_key` set, no `object_key`) older than the temp TTL are removed
 - [x] Storage add-on and agency Stripe stay out of this wave (Wave 6)
 
+## Nits
+
+- Plus → Pro still charges full Pro (incl. VAT). Should charge only the increase vs Plus already paid — see `docs/12-open-items.md`.
+
 ## Tests
 
 `pnpm --filter @loopd/api test` covers checkout create (injected Stripe), webhook apply / idempotency / ignore unpaid, and retention cleanup helpers.
