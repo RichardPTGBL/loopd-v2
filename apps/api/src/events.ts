@@ -1234,11 +1234,8 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     if (!body.success) {
       return reply.code(400).send({ error: "invalid_request" });
     }
-    const assets = await options.pool.query<{
-      id: string;
-      object_key: string | null;
-      thumbnail_key: string | null;
-    }>(
+    // Soft-delete only. Retention worker hard-purges objects after TTL (O-4 / W-1).
+    const assets = await options.pool.query<{ id: string }>(
       `update user_asset asset
        set deleted = 1, updated_at = now()
        from event
@@ -1248,17 +1245,9 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
            select 1 from event_editor editor
            where editor.event_uuid = event.event_uuid and editor.account_id = $2
          ))
-       returning asset.id, asset.object_key, asset.thumbnail_key`,
+       returning asset.id`,
       [body.data.ids, member.id],
     );
-    for (const asset of assets.rows) {
-      if (asset.object_key) {
-        await options.objectStore.delete(asset.object_key);
-      }
-      if (asset.thumbnail_key) {
-        await options.objectStore.delete(asset.thumbnail_key);
-      }
-    }
     return { deleted: assets.rows.map((asset) => asset.id) };
   });
 }
