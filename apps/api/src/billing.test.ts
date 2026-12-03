@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
 import {
+  agencyBundleUpgradeAmountPenceInclusive,
   agencyBundles,
   agencyBundleUnitAmountPenceInclusive,
   planConfig,
@@ -310,7 +311,8 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
   });
   assert.equal(checkout.statusCode, 200);
   assert.equal(checkout.json().bundle_size, 5);
-  assert.equal(checkout.json().amount_pence, agencyBundleUnitAmountPenceInclusive(5));
+  assert.equal(checkout.json().billing_interval, "monthly");
+  assert.equal(checkout.json().amount_pence, agencyBundleUnitAmountPenceInclusive(5, "monthly"));
 
   const session = sessions[0];
   assert.equal(session.metadata.product_kind, "agency_bundle");
@@ -332,12 +334,13 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
   });
   assert.equal(webhook.statusCode, 200);
 
-  const account = await pool.query<{ kind: string; bundle_size: number }>(
-    `select kind, bundle_size from account where id = $1`,
+  const account = await pool.query<{ kind: string; bundle_size: number; bundle_interval: string }>(
+    `select kind, bundle_size, bundle_interval from account where id = $1`,
     [agencyId],
   );
   assert.equal(account.rows[0]?.kind, "agency");
   assert.equal(account.rows[0]?.bundle_size, 5);
+  assert.equal(account.rows[0]?.bundle_interval, "monthly");
 
   const eventUuid = "b3333333-3333-4333-8333-333333333333";
   await pool.query(
@@ -356,6 +359,115 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
   const overBundle = await upload(app, sub, "subevt01", await jpeg(40));
   assert.equal(overBundle.statusCode, 400);
   assert.equal(overBundle.json().error, "agency_storage_cap");
+
+  await app.close();
+});
+
+test("agency annual purchase and mid-term upgrade charge pro-rata with partial month full", async () => {
+  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const stripe = mockStripe(sessions);
+  await pool.query(
+    `insert into account (id, account_name, kind)
+     values ($1, 'Annual Agency', 'owner')`,
+    [agencyId],
+  );
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+  });
+  const agency = cookie(agencyId);
+
+  const purchase = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: agency },
+    payload: { bundle_size: 5, billing_interval: "annual" },
+  });
+  assert.equal(purchase.statusCode, 200);
+  assert.equal(purchase.json().billing_interval, "annual");
+  assert.equal(purchase.json().checkout_kind, "purchase");
+  assert.equal(purchase.json().amount_pence, agencyBundleUnitAmountPenceInclusive(5, "annual"));
+
+  const paid = await app.inject({
+    method: "POST",
+    url: "/webhooks/stripe",
+    headers: { "content-type": "application/json", "stripe-signature": "sig_test" },
+    payload: JSON.stringify({
+      id: "evt_agency_annual",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: sessions[0].id,
+          payment_status: "paid",
+          metadata: sessions[0].metadata,
+        },
+      },
+    }),
+  });
+  assert.equal(paid.statusCode, 200);
+
+  // Start ~2 months ago so upgrade is mid-term (partial current month counts as full).
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 15));
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 12, start.getUTCDate()));
+  await pool.query(
+    `update account set bundle_period_start = $2, bundle_period_end = $3 where id = $1`,
+    [agencyId, start, end],
+  );
+
+  const expectedUpgrade = agencyBundleUpgradeAmountPenceInclusive({
+    fromSize: 5,
+    toSize: 10,
+    periodStart: start,
+    periodEnd: end,
+    now,
+  });
+  assert.ok(expectedUpgrade && expectedUpgrade > 0);
+
+  const upgrade = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: agency },
+    payload: { bundle_size: 10, billing_interval: "annual" },
+  });
+  assert.equal(upgrade.statusCode, 200);
+  assert.equal(upgrade.json().checkout_kind, "upgrade");
+  assert.equal(upgrade.json().amount_pence, expectedUpgrade);
+
+  const upgradePaid = await app.inject({
+    method: "POST",
+    url: "/webhooks/stripe",
+    headers: { "content-type": "application/json", "stripe-signature": "sig_test" },
+    payload: JSON.stringify({
+      id: "evt_agency_upgrade",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: sessions[1].id,
+          payment_status: "paid",
+          metadata: sessions[1].metadata,
+        },
+      },
+    }),
+  });
+  assert.equal(upgradePaid.statusCode, 200);
+  const upgraded = await pool.query<{ bundle_size: number }>(
+    `select bundle_size from account where id = $1`,
+    [agencyId],
+  );
+  assert.equal(upgraded.rows[0]?.bundle_size, 10);
+
+  const downgrade = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: agency },
+    payload: { bundle_size: 5, billing_interval: "annual" },
+  });
+  assert.equal(downgrade.statusCode, 400);
+  assert.equal(downgrade.json().error, "downgrade_not_supported");
 
   await app.close();
 });

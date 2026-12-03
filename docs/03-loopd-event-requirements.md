@@ -115,13 +115,15 @@ Requirements in this document use the id prefix `E`. They are mandatory unless d
 
 `E-15e` Bundle price and bundle storage are parameters in the same configuration as `E-13a`. Changing a parameter changes the monthly price and the cap without a code change. The starting values are:
 
-| Bundle | Monthly price | Storage across all sub-accounts |
-| --- | --- | --- |
-| 5 | 40.00 GBP, plus VAT at 20 percent | 50 GB |
-| 10 | 70.00 GBP, plus VAT at 20 percent | 100 GB |
-| 20 | 120.00 GBP, plus VAT at 20 percent | 250 GB |
+| Bundle | Monthly price | Annual price (12 months for 10) | Storage across all sub-accounts |
+| --- | --- | --- | --- |
+| 5 | 40.00 GBP, plus VAT at 20 percent | 400.00 GBP, plus VAT at 20 percent | 50 GB |
+| 10 | 70.00 GBP, plus VAT at 20 percent | 700.00 GBP, plus VAT at 20 percent | 100 GB |
+| 20 | 120.00 GBP, plus VAT at 20 percent | 1,200.00 GBP, plus VAT at 20 percent | 250 GB |
 
-The cap is the sum of stored bytes in every sub-account, including a suspended one. Each event still has its own item cap and storage cap from `E-13a`. An upload is rejected when it would pass the event cap or the bundle cap. A Pro event has no event storage cap, and the bundle cap still applies. The agency is billed the monthly price for its bundle size.
+The cap is the sum of stored bytes in every sub-account, including a suspended one. Each event still has its own item cap and storage cap from `E-13a`. An upload is rejected when it would pass the event cap or the bundle cap. A Pro event has no event storage cap, and the bundle cap still applies. The agency chooses monthly or annual billing for its bundle size. Annual is twelve months for the price of ten (two months free).
+
+`E-15f` An agency upgrade to a larger seat bundle takes effect immediately. The current partial month counts as a full month already used. The charge is the inclusive price difference for the remaining months of the annual term (pro rata). Downgrades, agency-account suspension, and agency-account closure (including sub-accounts) are follow-on work.
 
 ## Welcome screen and guest form
 

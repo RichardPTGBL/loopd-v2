@@ -9,7 +9,7 @@ Close the remaining `docs/11-acceptance.md` gaps that sit after event-plan Strip
 | Slice | Acceptance bar |
 | --- | --- |
 | Storage add-on | Buy £10 + VAT for 10 GB for 3 months on Plus. When the window ends, the 10 GB leaves the limit; stored items stay. Does not change plan or item cap. |
-| Agency bundle Stripe | Agency pays for 5 / 10 / 20 seat bundles at the document 03 prices + VAT. Seat and storage caps already exist; this wave takes payment. |
+| Agency bundle Stripe | Agency pays for 5 / 10 / 20 seat bundles at the document 03 prices + VAT (monthly or annual = 12 for 10). Upgrades are immediate with partial month full and pro-rata remainder of year. Seat and storage caps already exist. Support-gated `/agency/signup?code=` for invite-only signup + Checkout. Downgrades and agency-account suspend/close are follow-ons (`docs/12-open-items.md`). |
 | Sentry | Unhandled API and worker exceptions report with environment and release. No session tokens, Stripe secrets, OAuth secrets, or guest CSV bodies. |
 | Remaining locales | Complete copy for `fr`, `es`, `ru`, `vi`, `it`, `hi`, `pl`, `tr` (early complete locales `en`, `de`, `ar` stay). English remains the fallback. |
 | Live wall vs settings | Wall obeys image seconds, video seconds, sound, captions, side images, and opacity from event settings. |

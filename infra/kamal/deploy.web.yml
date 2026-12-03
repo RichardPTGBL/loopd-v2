@@ -35,3 +35,4 @@ env:
     - PUBLIC_API_URL
     - BETTER_AUTH_URL
     - WEB_URL
+    - AGENCY_SIGNUP_CODE
