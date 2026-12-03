@@ -12,6 +12,7 @@ const links: Array<{ key: MessageKey; href: (eventId: string) => string }> = [
   { key: "nav.photos", href: (eventId) => `/events/${eventId}/photos` },
   { key: "nav.upload", href: (eventId) => `/events/${eventId}/upload` },
   { key: "nav.settings", href: (eventId) => `/events/${eventId}/settings` },
+  { key: "nav.plans", href: (eventId) => `/events/${eventId}/upgrade` },
   { key: "nav.wall", href: (eventId) => `/events/${eventId}/wall` },
 ];
 
