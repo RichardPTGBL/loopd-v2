@@ -26,7 +26,6 @@ No product values are still unset. The decisions below are already made and are 
 
 ## Nits / follow-ups
 
-- **NIT (billing):** Plus → Pro Checkout currently charges the full Pro price (incl. VAT). It should charge only the **pro-rata increase** (Pro minus Plus already paid on that event), not the whole Pro amount again. Wave 4 ships full Pro; fix before treating upgrades as production-correct.
 - **NIT (agency renewals):** Agency bundle Checkout (monthly or annual) is still a **one-time** payment that sets `bundle_size` / period. Add Stripe Subscription renewals before production agency billing.
 - **FOLLOW-ON (agency downgrade):** Seat-bundle downgrades (larger → smaller) are rejected today (`downgrade_not_supported`). Schedule end-of-term or immediate downgrade with seat/storage checks.
 - **FOLLOW-ON (agency suspend / close):** Suspending or closing the **agency** account itself, including cascade rules for sub-accounts (suspend, transfer, or close), is not built. Sub-account suspend/restore/close from the agency dashboard already exists.
