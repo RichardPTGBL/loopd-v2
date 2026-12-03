@@ -79,7 +79,7 @@ Critical:
 2. **Contracts** — Authory-facing routes match `loopd-authory-api.openapi.yaml`. Breaking changes need Authory agreement (CR against that file).
 3. **Tenancy** — every row and object key scoped by Loopd `account_id` (uuid). Never use Authory account ids as Loopd primary keys.
 4. **Thumbnails** — Loopd generates browse `thumbnail_url` for Event grids; Authory generates its own derivatives after copy (`media.process`).
-5. **Secrets** — never commit client secrets or tokens; Authory gets `LOOPD_CLIENT_*` via secure handoff only.
+5. **Secrets** — never commit client secrets or tokens; Authory gets `LOOPD_OAUTH_CLIENT_*` via secure handoff only.
 6. **Parity** — v1 prototype defines product behaviour; Authory docs define the **integration** surface only.
 7. **Co-host** — sibling containers on a shared Docker network; separate DB; optional shared bucket with prefix isolation ([ops checklist](loopd-ops-env-checklist.md)).
 
@@ -89,7 +89,7 @@ Critical:
 
 - [ ] OAuth AS + Authory client registered
 - [ ] `/v1/events` + `/v1/events/{id}/media` (+ thumbs) match OpenAPI
-- [ ] Staging base URL + client id/secret delivered for Authory `LOOPD_*` env
+- [ ] Staging base URL + `LOOPD_OAUTH_CLIENT_ID` / `LOOPD_OAUTH_CLIENT_SECRET` delivered for Authory `LOOPD_*` env
 - [ ] Token TTL: access ~24h; refresh until revoke / ~90d max link life
 - [ ] Revoke invalidates subsequent Authory calls (401)
 

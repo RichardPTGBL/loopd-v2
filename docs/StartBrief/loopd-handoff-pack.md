@@ -27,6 +27,7 @@ Copy these Authory docs into the Loopd repo (e.g. `docs/StartBrief/`) for Cursor
 | --- | --- |
 | [`loopd-authory-platform-foundation.md`](loopd-authory-platform-foundation.md) | Authory stack, patterns, same-Docker co-hosting |
 | [`loopd-ops-env-checklist.md`](loopd-ops-env-checklist.md) | Hostnames, Compose/Kamal, R2, `LOOPD_*`, TTLs |
+| [`loopd-core-outputs-contract.md`](loopd-core-outputs-contract.md) | Authory shared core TF outputs Loopd consumes (S-392). Replace placeholder with Authory’s published copy |
 | [`loopd-ffmpeg-handover.md`](loopd-ffmpeg-handover.md) | Shared ffmpeg service. Authory enqueues `authory` / `ffmpeg` and receives an MP4 plus a poster |
 | [`loopd-AGENTS.template.md`](loopd-AGENTS.template.md) | Starter `AGENTS.md` for the Loopd repo |
 | [`loopd-agent-non-goals.md`](loopd-agent-non-goals.md) | Stop-list — keep at top of Loopd agent rules |

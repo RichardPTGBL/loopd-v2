@@ -32,11 +32,16 @@ Illustrative service names: see foundation §7.4.
 
 ---
 
-## 3. Kamal / lean VM co-host
+## 3. Kamal / lean VM (Loopd-owned first)
 
-- [ ] Same host pair may run `loopd-*` next to `authory-*` containers
-- [ ] Proxy / labels route by **hostname**
-- [ ] Health checks per product
+Shared core first (Authory **S-392**), then Loopd stack (Wave 4.5 — `docs/work/W4.5-standalone-infra.md`):
+
+- [ ] Authory applies shared core TF and publishes outputs + state address (`loopd-core-outputs-contract.md`)
+- [ ] Loopd Terraform consumes core only — Postgres DB, Kamal join, Loopd hostnames, prefix/IAM — no mega-core in `loopdv2`
+- [ ] Kamal deploys `loopd-web`, `loopd-api`, `loopd-worker` from this repo’s images
+- [ ] Proxy / labels route by **Loopd** hostname; health checks per Loopd service
+- [ ] Secrets live in Loopd’s Kamal/secret store only
+- [ ] Independent deploy pipeline (Loopd CI ≠ Authory CI)
 - [ ] Scale Loopd workers independently of Authory sync nodes
 
 ---
@@ -62,8 +67,8 @@ Loopd registers Authory as a confidential client:
 
 | Field | Value |
 | --- | --- |
-| `client_id` | Issued by Loopd → Authory env `LOOPD_CLIENT_ID` |
-| `client_secret` | Issued by Loopd → Authory env `LOOPD_CLIENT_SECRET` (secret store / Kamal secrets; never git) |
+| `client_id` | Issued by Loopd → Authory env `LOOPD_OAUTH_CLIENT_ID` |
+| `client_secret` | Issued by Loopd → Authory env `LOOPD_OAUTH_CLIENT_SECRET` (secret store / Kamal secrets; never git) |
 | Grant types | `authorization_code`, `refresh_token` |
 | Redirect URIs | Authory callback only (per env) |
 | Scopes | `events.read` `media.read` |
@@ -75,8 +80,8 @@ Authory env (already in Authory `.env.example`):
 
 ```bash
 LOOPD_API_URL=https://api.loopd.example   # or http://loopd-api:PORT in Compose
-LOOPD_CLIENT_ID=
-LOOPD_CLIENT_SECRET=
+LOOPD_OAUTH_CLIENT_ID=
+LOOPD_OAUTH_CLIENT_SECRET=
 ```
 
 - [ ] Staging credentials handed to Authory for **S-367**
@@ -128,13 +133,18 @@ Exact names are Loopd’s choice; keep Authory’s `LOOPD_*` names stable for th
 
 ## 8. Handoff to Authory S-367
 
-Deliver to Authory:
+Pre-staging (Wave 3.5): local dry-run and template live in-repo.
+
+- Local dry-run: [`docs/work/S367-local-dry-run.md`](../work/S367-local-dry-run.md) + `pnpm seed:s367`
+- Handoff template (local filled / staging TBD): [`docs/work/S367-handoff-template.md`](../work/S367-handoff-template.md)
+
+Deliver to Authory (staging = Wave 5 after 4.5):
 
 1. `LOOPD_API_URL` (staging)
-2. `LOOPD_CLIENT_ID` / `LOOPD_CLIENT_SECRET`
+2. `LOOPD_OAUTH_CLIENT_ID` / `LOOPD_OAUTH_CLIENT_SECRET`
 3. Registered redirect URI confirmation
 4. Confirmation OpenAPI surface is live (events + media + thumbs + OAuth)
-5. Optional: smoke user + sample event with media for RT-style checks
+5. Smoke user + sample event with media (`pnpm seed:s367` shape)
 
 ---
 

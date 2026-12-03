@@ -145,7 +145,7 @@ Avoid re-running full matrices on every tiny WP.
 
 ### 4.8 Handoff to Authory
 
-When Authory OpenAPI is live on staging, deliver `LOOPD_API_URL` + client id/secret → Authory **S-367**.
+When Authory OpenAPI is live on staging, deliver `LOOPD_API_URL` + `LOOPD_OAUTH_CLIENT_ID` / `LOOPD_OAUTH_CLIENT_SECRET` → Authory **S-367**.
 
 ---
 
