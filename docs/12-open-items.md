@@ -27,3 +27,4 @@ No product values are still unset. The decisions below are already made and are 
 ## Nits / follow-ups
 
 - **NIT (billing):** Plus → Pro Checkout currently charges the full Pro price (incl. VAT). It should charge only the **pro-rata increase** (Pro minus Plus already paid on that event), not the whole Pro amount again. Wave 4 ships full Pro; fix before treating upgrades as production-correct.
+- **NIT (agency):** Agency bundle Checkout is a **one-time** payment that sets `bundle_size`. Document 03 prices are monthly — add Stripe Subscription renewals before production agency billing.

@@ -16,6 +16,11 @@ import { brandingKey, objectKey, sourceKey, thumbnailKey, type ObjectStore } fro
 import { storePhoto } from "./photos";
 import type { LoopdAuth } from "./auth/create-auth";
 import { hasSessionCookie, resolveAccountId } from "./session";
+import {
+  agencyBundleStorageAllows,
+  effectiveEventStorageCap,
+  type AgencyBundleMap,
+} from "./storage-limits";
 
 const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -164,6 +169,8 @@ export type ProductOptions = {
   inviteMailer?: InviteMailer;
   inviteSms?: InviteSmsSender;
   plans?: Record<string, PlanLimits>;
+  /** Test override for E-15e bundle storage caps. */
+  agencyBundles?: AgencyBundleMap;
   enqueueThumbnail?: (assetId: string) => Promise<void>;
   enqueueVideo?: (assetId: string) => Promise<void>;
 };
@@ -1290,9 +1297,21 @@ async function saveAsset(
       await client.query("rollback");
       return { error: "item_cap" };
     }
-    if (limits.storageBytes !== null && storageBytes + asset.body.length > limits.storageBytes) {
+    const storageCap = await effectiveEventStorageCap(client, event.event_uuid, limits.storageBytes);
+    if (storageCap !== null && storageBytes + asset.body.length > storageCap) {
       await client.query("rollback");
       return { error: "storage_cap" };
+    }
+    if (
+      !(await agencyBundleStorageAllows(
+        client,
+        event.owner_uuid,
+        asset.body.length,
+        options.agencyBundles,
+      ))
+    ) {
+      await client.query("rollback");
+      return { error: "agency_storage_cap" };
     }
     if (asset.folderId) {
       const folder = await client.query(

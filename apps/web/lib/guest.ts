@@ -38,10 +38,18 @@ export type PublicEvent = {
   locale: string;
   theme_colour: string;
   image_seconds: number;
+  video_seconds: number;
+  side_images: boolean;
+  qr_code: boolean;
+  video_sound: boolean;
+  captions: boolean;
   album_rights: number;
   public_upload: boolean;
   photos_allowed: boolean;
+  videos_allowed: boolean;
   text_posts_allowed: boolean;
+  wall_opacity: number;
+  wall_blur: number;
   welcome_title: string;
   welcome_description: string;
   welcome_submit: string;

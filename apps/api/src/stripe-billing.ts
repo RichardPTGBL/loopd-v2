@@ -17,13 +17,8 @@ export function createStripeBillingFromEnv(
           mode: "payment",
           success_url: input.successUrl,
           cancel_url: input.cancelUrl,
-          client_reference_id: input.eventUuid,
-          metadata: {
-            event_uuid: input.eventUuid,
-            event_id: input.eventId,
-            account_id: input.accountId,
-            target_level: input.targetLevel,
-          },
+          client_reference_id: input.clientReferenceId,
+          metadata: input.metadata,
           line_items: [
             {
               quantity: 1,
@@ -33,7 +28,7 @@ export function createStripeBillingFromEnv(
                 tax_behavior: "inclusive",
                 product_data: {
                   name: input.productLabel,
-                  description: "Event plan upgrade (includes 20% VAT)",
+                  description: input.productDescription ?? "Includes 20% VAT",
                 },
               },
             },

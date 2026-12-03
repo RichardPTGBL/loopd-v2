@@ -98,6 +98,84 @@ test("a suspended owner can sign out and cannot list events", async () => {
   await app.close();
 });
 
+test("a member deletes their account and owned event objects are removed", async () => {
+  const store = createMemoryStore();
+  const eventUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const assetId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const objectKey = `loopd/accounts/${ownerId}/events/${eventUuid}/${assetId}`;
+  const thumbKey = `${objectKey}-thumb.jpg`;
+  const avatar = `loopd/accounts/${ownerId}/profile/avatar`;
+  await store.put(objectKey, Buffer.from("photo"), "image/jpeg");
+  await store.put(thumbKey, Buffer.from("thumb"), "image/jpeg");
+  await store.put(avatar, Buffer.from("avatar"), "image/jpeg");
+  await pool.query(
+    `insert into event (event_uuid, owner_uuid, event_id, event_name)
+     values ($1, $2, 'delacct1', 'Delete me')`,
+    [eventUuid, ownerId],
+  );
+  await pool.query(
+    `insert into user_asset (
+       id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes,
+       object_key, thumbnail_key
+     ) values ($1, $2, $3, 'delacct1', 'a.jpg', 'photo', 'image/jpeg', 5, $4, $5)`,
+    [assetId, ownerId, eventUuid, objectKey, thumbKey],
+  );
+  await pool.query(`update account set avatar_key = $2 where id = $1`, [ownerId, avatar]);
+  await pool.query(
+    `insert into auth_user (id, name, email, "emailVerified", "createdAt", "updatedAt")
+     values ($1, 'Owner', 'owner-delete@example.com', true, now(), now())`,
+    [ownerId],
+  );
+  await pool.query(
+    `insert into auth_session (
+       id, "expiresAt", token, "createdAt", "updatedAt", "userId", "activeAccountId"
+     ) values ('sess-del', now() + interval '1 day', 'tok-del', now(), now(), $1, $1)`,
+    [ownerId],
+  );
+
+  const app = await createServer({ pool, sessionSecret, objectStore: store });
+  const owner = cookie(ownerId);
+  const deleted = await app.inject({
+    method: "DELETE",
+    url: "/users",
+    headers: { cookie: owner },
+  });
+  assert.equal(deleted.statusCode, 204);
+  assert.match(String(deleted.headers["set-cookie"] ?? ""), /Max-Age=0/);
+
+  const account = await pool.query<{ closed_at: Date | null; email: string | null }>(
+    `select closed_at, email from account where id = $1`,
+    [ownerId],
+  );
+  assert.ok(account.rows[0]?.closed_at);
+  assert.equal(account.rows[0]?.email, null);
+  const events = await pool.query(`select count(*)::int as count from event where owner_uuid = $1`, [
+    ownerId,
+  ]);
+  assert.equal(events.rows[0].count, 0);
+  const assets = await pool.query(`select count(*)::int as count from user_asset where account_id = $1`, [
+    ownerId,
+  ]);
+  assert.equal(assets.rows[0].count, 0);
+  assert.equal(await store.get(objectKey), null);
+  assert.equal(await store.get(thumbKey), null);
+  assert.equal(await store.get(avatar), null);
+  const authUser = await pool.query(`select count(*)::int as count from auth_user where id = $1`, [
+    ownerId,
+  ]);
+  assert.equal(authUser.rows[0].count, 0);
+  const after = await app.inject({ method: "GET", url: "/account", headers: { cookie: owner } });
+  assert.equal(after.statusCode, 403);
+  await app.close();
+});
+
+test("DELETE /users requires a member session", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore() });
+  const missing = await app.inject({ method: "DELETE", url: "/users" });
+  assert.equal(missing.statusCode, 401);
+  await app.close();
+});
+
 test("an agency creates sub-accounts up to the bundle and can suspend, restore, and close", async () => {
   const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore() });
   const agency = cookie(agencyId);

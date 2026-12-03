@@ -3,10 +3,23 @@ import { z } from "zod";
 import { createPool } from "@loopd/api/db";
 import { createObjectPresignerFromEnv, createObjectStoreFromEnv } from "@loopd/api/objects";
 import { runRetention } from "@loopd/api/retention";
+import { captureException, initSentry } from "@loopd/api/sentry";
 import { processThumbnail } from "@loopd/api/thumbnail";
 import { processVideo } from "@loopd/api/video";
 
 export const queuePrefix = "loopd";
+
+initSentry();
+
+process.on("uncaughtException", (error) => {
+  captureException(error);
+  console.error(error);
+  process.exit(1);
+});
+process.on("unhandledRejection", (reason) => {
+  captureException(reason);
+  console.error(reason);
+});
 
 const env = z
   .object({

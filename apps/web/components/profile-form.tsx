@@ -141,19 +141,37 @@ function ProfileBody() {
           </button>
         </form>
       ) : null}
-      <button
-        type="button"
-        className="mt-8 rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
-        onClick={() => {
-          void api("/session/sign-out", { method: "POST" })
-            .then(() => {
-              window.location.href = "/events";
-            })
-            .catch((error: unknown) => setMessage(sessionMessage(error)));
-        }}
-      >
-        {translate("common.signOut")}
-      </button>
+      <div className="mt-8 flex flex-wrap gap-3">
+        <button
+          type="button"
+          className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
+          onClick={() => {
+            void api("/session/sign-out", { method: "POST" })
+              .then(() => {
+                window.location.href = "/events";
+              })
+              .catch((error: unknown) => setMessage(sessionMessage(error)));
+          }}
+        >
+          {translate("common.signOut")}
+        </button>
+        <button
+          type="button"
+          className="rounded-md border border-[#c0392b] px-4 py-2 text-sm font-semibold text-[#c0392b]"
+          onClick={() => {
+            if (!window.confirm(translate("profile.deleteConfirm"))) {
+              return;
+            }
+            void api("/users", { method: "DELETE" })
+              .then(() => {
+                window.location.href = "/events";
+              })
+              .catch((error: unknown) => setMessage(sessionMessage(error)));
+          }}
+        >
+          {translate("profile.deleteAccount")}
+        </button>
+      </div>
     </main>
   );
 }

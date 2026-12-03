@@ -19,7 +19,7 @@ waves:
     needs: ["3"]
     outcome: S-367 preflight — dry-run pack, seed, handoff template, media-byte contract tests, image CI
   - id: "4"
-    status: in_progress
+    status: done
     needs: ["2"]
     outcome: Event plan billing (Plus/Pro Stripe) and retention jobs
   - id: "4.5"
@@ -31,6 +31,6 @@ waves:
     needs: ["1", "3.5", "4.5"]
     outcome: Hand staging credentials to Authory (S-367)
   - id: "6"
-    status: blocked
+    status: in_progress
     needs: ["3", "4"]
     outcome: Acceptance polish — add-ons, agency billing, Sentry, locales, wall, account delete

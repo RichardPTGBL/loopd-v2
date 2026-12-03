@@ -23,12 +23,21 @@ Close the remaining `docs/11-acceptance.md` gaps that sit after event-plan Strip
 
 ## Acceptance
 
-- [ ] Storage add-on purchase and expiry match document 11
-- [ ] Agency bundle payment matches document 11 seat and storage rules
-- [ ] Sentry is wired for API and worker without leaking secrets
-- [ ] The eight remaining locales have complete catalogs; missing strings still fall back to English
-- [ ] Live wall follows the Photo Wall settings
-- [ ] Account delete and remaining profile edges pass document 11
+- [x] Storage add-on purchase and expiry match document 11
+- [x] Agency bundle payment matches document 11 seat and storage rules (one-time Checkout sets bundle; recurring renewals are a follow-up)
+- [x] Sentry is wired for API and worker without leaking secrets
+- [x] The eight remaining locales have complete catalogs; missing strings still fall back to English
+- [x] Live wall follows the Photo Wall settings
+- [x] Account delete and remaining profile edges pass document 11
+
+## Implement order
+
+1. Storage add-on (Checkout + `event_addon` + upload limit math)
+2. Agency bundle Stripe + bundle storage enforcement
+3. Live wall obeys settings
+4. Remaining locale catalogs
+5. Sentry on API + worker
+6. Account delete + cleanup job
 
 ## Depends on
 

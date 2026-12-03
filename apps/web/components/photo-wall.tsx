@@ -1,13 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { publicApi, type GuestMedia, type PublicEvent } from "../lib/guest";
+
+const WALL_TYPES = new Set(["photo", "video", "text_post"]);
+
+function mediaUrl(path: string) {
+  return `/api${path}`;
+}
+
+function clampPercent(value: number | undefined, fallback: number) {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return fallback;
+  }
+  return Math.min(100, Math.max(0, value));
+}
+
+function dwellSeconds(event: PublicEvent, item: GuestMedia) {
+  if (item.content_type === "video") {
+    return Math.max(3, event.video_seconds || 6);
+  }
+  return Math.max(3, event.image_seconds || 6);
+}
 
 export function PhotoWall({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   const [items, setItems] = useState<GuestMedia[]>([]);
   const [index, setIndex] = useState(0);
+  const [cycle, setCycle] = useState(0);
   const [message, setMessage] = useState("Loading the wall");
+  const [textBody, setTextBody] = useState("");
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  const advanceRef = useRef(() => {});
+  advanceRef.current = () => {
+    setIndex((value) => {
+      const length = itemsRef.current.length;
+      return length === 0 ? 0 : (value + 1) % length;
+    });
+    setCycle((value) => value + 1);
+  };
+  const advance = () => advanceRef.current();
 
   useEffect(() => {
     void (async () => {
@@ -16,45 +50,195 @@ export function PhotoWall({ eventId }: { eventId: string }) {
           publicApi<PublicEvent>(`/events/guest/${eventId}`),
           publicApi<{ items: GuestMedia[] }>(`/file/guest-list/${eventId}`),
         ]);
+        const playlist = media.items.filter((item) => WALL_TYPES.has(item.content_type));
         setEvent(found);
-        setItems(media.items.filter((item) => item.content_type === "photo" || item.content_type === "text_post"));
-        setMessage(media.items.length === 0 ? "No media yet" : "");
+        setItems(playlist);
+        setMessage(playlist.length === 0 ? "No media yet" : "");
       } catch {
         setMessage("This wall was not found.");
       }
     })();
   }, [eventId]);
 
+  const current = items[index];
+  const previous = items.length > 1 ? items[(index - 1 + items.length) % items.length] : null;
+  const next = items.length > 1 ? items[(index + 1) % items.length] : null;
+
   useEffect(() => {
-    if (!event || items.length === 0) {
+    if (!current || current.content_type !== "text_post") {
+      setTextBody("");
       return;
     }
-    const seconds = event.image_seconds || 6;
-    const timer = window.setInterval(() => {
-      setIndex((current) => (current + 1) % items.length);
-    }, seconds * 1000);
-    return () => window.clearInterval(timer);
-  }, [event, items]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(mediaUrl(current.content_path));
+        const text = response.ok ? await response.text() : "";
+        if (!cancelled) {
+          setTextBody(text.trim() || "Text post");
+        }
+      } catch {
+        if (!cancelled) {
+          setTextBody("Text post");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [current]);
 
-  const current = items[index];
+  useEffect(() => {
+    if (!event || !current || items.length === 0 || current.content_type === "video") {
+      return;
+    }
+    const timer = window.setTimeout(() => advanceRef.current(), dwellSeconds(event, current) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [event, current, items.length, index, cycle]);
+
+  const opacity = clampPercent(event?.wall_opacity, 100) / 100;
+  const blurPx = Math.round((clampPercent(event?.wall_blur, 0) / 100) * 24);
+  const showSides = Boolean(event?.side_images && previous && next);
+  const showCaption = Boolean(event?.captions && current?.guest_name);
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center bg-[#111827] text-white">
-      {current?.content_type === "photo" ? (
-        <img
-          src={`/api${current.thumbnail_path ?? current.content_path}`}
-          alt={current.filename ?? "Photo"}
-          className="max-h-screen max-w-full object-contain"
-          onError={(image) => {
-            image.currentTarget.src = `/api${current.content_path}`;
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#111827] text-white">
+      {current && (current.content_type === "photo" || current.content_type === "video") ? (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 scale-110 bg-cover bg-center"
+          style={{
+            backgroundImage: `url(${mediaUrl(current.thumbnail_path ?? current.content_path)})`,
+            filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+            opacity: Math.min(opacity, 0.45),
           }}
         />
       ) : null}
-      {current?.content_type === "text_post" ? (
-        <p className="max-w-xl px-6 text-center text-3xl font-bold">Text post</p>
+      <div aria-hidden className="absolute inset-0 bg-black" style={{ opacity: 1 - opacity * 0.85 }} />
+
+      <div className="relative z-10 flex w-full max-w-7xl items-center justify-center gap-4 px-4">
+        {showSides && previous ? <SideThumb item={previous} /> : null}
+
+        <div className="relative flex max-h-screen min-h-[40vh] w-full max-w-5xl flex-col items-center justify-center">
+          {current?.content_type === "photo" ? (
+            <img
+              src={mediaUrl(current.thumbnail_path ?? current.content_path)}
+              alt={current.filename ?? "Photo"}
+              className="max-h-[85vh] max-w-full object-contain"
+              style={{ opacity }}
+              onError={(image) => {
+                image.currentTarget.src = mediaUrl(current.content_path);
+              }}
+            />
+          ) : null}
+
+          {current?.content_type === "video" && event ? (
+            <WallVideo
+              key={`${current.id}-${cycle}`}
+              src={mediaUrl(current.content_path)}
+              sound={event.video_sound}
+              seconds={Math.max(3, event.video_seconds || 6)}
+              opacity={opacity}
+              onDone={advance}
+            />
+          ) : null}
+
+          {current?.content_type === "text_post" ? (
+            <p className="max-w-xl px-6 text-center text-3xl font-bold" style={{ opacity }}>
+              {textBody || "Text post"}
+            </p>
+          ) : null}
+
+          {showCaption ? (
+            <p className="mt-4 text-sm tracking-wide text-white/85">{current?.guest_name}</p>
+          ) : null}
+        </div>
+
+        {showSides && next ? <SideThumb item={next} /> : null}
+      </div>
+
+      {message ? <p className="absolute bottom-8 z-10 text-sm text-white/80">{message}</p> : null}
+      {event && !event.remove_branding ? (
+        <p className="absolute top-6 z-10 text-sm text-white/70">Made with Loopd</p>
       ) : null}
-      {message ? <p className="absolute bottom-8 text-sm text-white/80">{message}</p> : null}
-      {event && !event.remove_branding ? <p className="absolute top-6 text-sm text-white/70">Made with Loopd</p> : null}
     </main>
+  );
+}
+
+/** Advance after `seconds`. Short clips hold on the last frame until then. */
+function WallVideo({
+  src,
+  sound,
+  seconds,
+  opacity,
+  onDone,
+}: {
+  src: string;
+  sound: boolean;
+  seconds: number;
+  opacity: number;
+  onDone: () => void;
+}) {
+  const onDoneRef = useRef(onDone);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const timer = window.setTimeout(() => {
+      video?.pause();
+      onDoneRef.current();
+    }, seconds * 1000);
+
+    if (video) {
+      video.muted = !sound;
+      video.currentTime = 0;
+      void video.play().catch(() => {
+        // Autoplay with sound can fail; the dwell timer still advances the wall.
+      });
+    }
+
+    return () => window.clearTimeout(timer);
+  }, [src, sound, seconds]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      className="max-h-[85vh] max-w-full object-contain"
+      style={{ opacity }}
+      playsInline
+      muted={!sound}
+      controls={false}
+    />
+  );
+}
+
+function SideThumb({ item }: { item: GuestMedia }) {
+  const src =
+    item.content_type === "text_post" ? null : mediaUrl(item.thumbnail_path ?? item.content_path);
+
+  return (
+    <div className="hidden h-40 w-28 shrink-0 overflow-hidden rounded-md bg-white/10 md:block lg:h-52 lg:w-36">
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className="h-full w-full object-cover opacity-70"
+          onError={(image) => {
+            if (item.content_path) {
+              image.currentTarget.src = mediaUrl(item.content_path);
+            }
+          }}
+        />
+      ) : (
+        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-white/70">
+          Text
+        </div>
+      )}
+    </div>
   );
 }
