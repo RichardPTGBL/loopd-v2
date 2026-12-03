@@ -27,7 +27,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
+    `truncate table agency_bundle_checkout, event_addon_checkout, event_addon, event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Editor')`, [
     ownerId,

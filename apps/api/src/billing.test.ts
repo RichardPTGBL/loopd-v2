@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planUnitAmountPenceInclusive } from "@loopd/domain";
+import sharp from "sharp";
+import {
+  agencyBundles,
+  agencyBundleUnitAmountPenceInclusive,
+  planConfig,
+  planUnitAmountPenceInclusive,
+  storageAddon,
+  storageAddonUnitAmountPenceInclusive,
+} from "@loopd/domain";
 import { createServer } from "./server";
 import { applyCheckoutCompleted, type StripeBilling } from "./billing";
 import { createPool, migrate } from "./db";
@@ -13,6 +21,8 @@ const pool = createPool(databaseUrl);
 const sessionSecret = "test-session-billing";
 const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const otherId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const agencyId = "a1111111-1111-4111-8111-111111111111";
+const subOwnerId = "a2222222-2222-4222-8222-222222222222";
 
 test.before(async () => {
   await migrate(pool);
@@ -20,7 +30,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
+    `truncate table agency_bundle_checkout, event_addon_checkout, event_addon, event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Other')`, [
     ownerId,
@@ -32,32 +42,23 @@ test.after(async () => {
   await pool.end();
 });
 
-test("owner checkout creates a Stripe session and webhook upgrades the event", async () => {
-  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
-  const stripe: StripeBilling = {
+function mockStripe(sessions: Array<{ id: string; metadata: Record<string, string> }>): StripeBilling {
+  return {
     async createCheckoutSession(input) {
       const id = `cs_test_${sessions.length + 1}`;
-      sessions.push({
-        id,
-        metadata: {
-          event_uuid: input.eventUuid,
-          event_id: input.eventId,
-          account_id: input.accountId,
-          target_level: input.targetLevel,
-        },
-      });
+      sessions.push({ id, metadata: { ...input.metadata } });
       return { id, url: `https://checkout.stripe.test/${id}` };
     },
     constructWebhookEvent(rawBody, signature) {
       assert.equal(signature, "sig_test");
-      const parsed = JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8")) as {
-        id: string;
-        type: string;
-        data: { object: Record<string, unknown> };
-      };
-      return parsed;
+      return JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));
     },
   };
+}
+
+test("owner checkout creates a Stripe session and webhook upgrades the event", async () => {
+  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const stripe = mockStripe(sessions);
 
   const app = await createServer({
     pool,
@@ -193,6 +194,172 @@ test("expired checkout does not change event_level", async () => {
   await app.close();
 });
 
+test("storage addon checkout webhook inserts event_addon and raises the storage cap", async () => {
+  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const stripe = mockStripe(sessions);
+  const store = createMemoryStore();
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: store,
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+    plans: { free: { ...planConfig.free, storageBytes: 1 } },
+  });
+  const owner = cookie(ownerId);
+  const created = await app.inject({
+    method: "POST",
+    url: "/events",
+    headers: { cookie: owner },
+    payload: { event_name: "Addon party" },
+  });
+  const event = created.json() as { event_id: string; event_uuid: string };
+
+  const addonCheckout = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/addon/checkout`,
+    headers: { cookie: owner },
+  });
+  assert.equal(addonCheckout.statusCode, 200);
+  assert.equal(addonCheckout.json().amount_pence, storageAddonUnitAmountPenceInclusive());
+  assert.equal(addonCheckout.json().bytes, storageAddon.bytes);
+
+  const overCap = await upload(app, owner, event.event_id, await jpeg(40));
+  assert.equal(overCap.statusCode, 400);
+  assert.equal(overCap.json().error, "storage_cap");
+
+  const session = sessions[0];
+  const webhook = await app.inject({
+    method: "POST",
+    url: "/webhooks/stripe",
+    headers: { "content-type": "application/json", "stripe-signature": "sig_test" },
+    payload: JSON.stringify({
+      id: "evt_addon",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: session.id,
+          payment_status: "paid",
+          metadata: session.metadata,
+        },
+      },
+    }),
+  });
+  assert.equal(webhook.statusCode, 200);
+  assert.equal(session.metadata.product_kind, "storage_addon");
+
+  const addon = await pool.query<{ bytes: string; payment_id: string }>(
+    `select bytes::text as bytes, payment_id from event_addon where event_uuid = $1`,
+    [event.event_uuid],
+  );
+  assert.equal(addon.rows.length, 1);
+  assert.equal(Number(addon.rows[0]?.bytes), storageAddon.bytes);
+  assert.equal(addon.rows[0]?.payment_id, session.id);
+
+  const after = await upload(app, owner, event.event_id, await jpeg(40));
+  assert.equal(after.statusCode, 201);
+
+  await pool.query(`update event set event_level = 'pro' where event_uuid = $1`, [event.event_uuid]);
+  const proBlocked = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/addon/checkout`,
+    headers: { cookie: owner },
+  });
+  assert.equal(proBlocked.statusCode, 400);
+  assert.equal(proBlocked.json().error, "addon_not_available");
+
+  await app.close();
+});
+
+test("agency checkout webhook sets bundle_size and upload rejects over bundle storage", async () => {
+  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const stripe = mockStripe(sessions);
+  await pool.query(
+    `insert into account (id, account_name, kind, bundle_size)
+     values ($1, 'Agency', 'agency', null)`,
+    [agencyId],
+  );
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id)
+     values ($1, 'Sub', 'owner', $2)`,
+    [subOwnerId, agencyId],
+  );
+
+  // Tiny bundle cap so integer user_asset.bytes can fill it in tests.
+  const tinyAgencyBundles = {
+    5: { ...agencyBundles[5], storageBytes: 1_000 },
+    10: agencyBundles[10],
+    20: agencyBundles[20],
+  };
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+    plans: { free: { ...planConfig.free, storageBytes: 100_000_000 } },
+    agencyBundles: tinyAgencyBundles,
+  });
+
+  const agency = cookie(agencyId);
+  const checkout = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: agency },
+    payload: { bundle_size: 5 },
+  });
+  assert.equal(checkout.statusCode, 200);
+  assert.equal(checkout.json().bundle_size, 5);
+  assert.equal(checkout.json().amount_pence, agencyBundleUnitAmountPenceInclusive(5));
+
+  const session = sessions[0];
+  assert.equal(session.metadata.product_kind, "agency_bundle");
+  const webhook = await app.inject({
+    method: "POST",
+    url: "/webhooks/stripe",
+    headers: { "content-type": "application/json", "stripe-signature": "sig_test" },
+    payload: JSON.stringify({
+      id: "evt_agency",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: session.id,
+          payment_status: "paid",
+          metadata: session.metadata,
+        },
+      },
+    }),
+  });
+  assert.equal(webhook.statusCode, 200);
+
+  const account = await pool.query<{ kind: string; bundle_size: number }>(
+    `select kind, bundle_size from account where id = $1`,
+    [agencyId],
+  );
+  assert.equal(account.rows[0]?.kind, "agency");
+  assert.equal(account.rows[0]?.bundle_size, 5);
+
+  const eventUuid = "b3333333-3333-4333-8333-333333333333";
+  await pool.query(
+    `insert into event (event_uuid, owner_uuid, event_id, event_name)
+     values ($1, $2, 'subevt01', 'Sub event')`,
+    [eventUuid, subOwnerId],
+  );
+  await pool.query(
+    `insert into user_asset (
+       id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes, object_key
+     ) values ($1, $2, $3, 'subevt01', 'fill.bin', 'photo', 'image/jpeg', $4, 'fill-key')`,
+    ["b4444444-4444-4444-8444-444444444444", subOwnerId, eventUuid, 900],
+  );
+
+  const sub = cookie(subOwnerId);
+  const overBundle = await upload(app, sub, "subevt01", await jpeg(40));
+  assert.equal(overBundle.statusCode, 400);
+  assert.equal(overBundle.json().error, "agency_storage_cap");
+
+  await app.close();
+});
+
 test("retention purges soft-deleted assets and abandoned video sources", async () => {
   const store = createMemoryStore();
   const eventUuid = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -236,4 +403,38 @@ test("retention purges soft-deleted assets and abandoned video sources", async (
 
 function cookie(accountId: string): string {
   return `loopd_account=${signSession(accountId, sessionSecret)}`;
+}
+
+async function jpeg(size: number): Promise<Buffer> {
+  return sharp({
+    create: { width: size, height: size, channels: 3, background: { r: 200, g: 40, b: 120 } },
+  })
+    .jpeg()
+    .toBuffer();
+}
+
+async function upload(
+  app: Awaited<ReturnType<typeof createServer>>,
+  cookieHeader: string,
+  eventId: string,
+  body: Buffer,
+) {
+  const payload = Buffer.concat([
+    Buffer.from(
+      `--loopd\r\nContent-Disposition: form-data; name="event_id"\r\n\r\n${eventId}\r\n` +
+        `--loopd\r\nContent-Disposition: form-data; name="file"; filename="shot.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    ),
+    body,
+    Buffer.from("\r\n--loopd--\r\n"),
+  ]);
+  return app.inject({
+    method: "POST",
+    url: "/file/upload",
+    headers: {
+      cookie: cookieHeader,
+      "content-type": "multipart/form-data; boundary=loopd",
+      "content-length": String(payload.length),
+    },
+    payload,
+  });
 }

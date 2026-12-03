@@ -1,9 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
+  agencyBundleUnitAmountPenceInclusive,
+  isAgencyBundleSize,
   isPaidPlan,
   planPrices,
   planRank,
   planUnitAmountPenceInclusive,
+  storageAddon,
+  storageAddonUnitAmountPenceInclusive,
+  type AgencyBundleSize,
   type PaidPlanName,
 } from "@loopd/domain";
 import { z } from "zod";
@@ -18,15 +23,14 @@ export type CheckoutSessionResult = {
 
 export type StripeBilling = {
   createCheckoutSession(input: {
-    eventUuid: string;
-    eventId: string;
-    accountId: string;
-    targetLevel: PaidPlanName;
     amountPence: number;
     productLabel: string;
+    productDescription?: string;
     successUrl: string;
     cancelUrl: string;
     idempotencyKey: string;
+    metadata: Record<string, string>;
+    clientReferenceId?: string;
   }): Promise<CheckoutSessionResult>;
   constructWebhookEvent(rawBody: Buffer | string, signature: string): {
     id: string;
@@ -47,7 +51,11 @@ const checkoutBody = z.object({
   plan: z.enum(["plus", "pro"]),
 });
 
-type Member = { id: string; suspended: boolean };
+const agencyCheckoutBody = z.object({
+  bundle_size: z.union([z.literal(5), z.literal(10), z.literal(20)]),
+});
+
+type Member = { id: string; suspended: boolean; kind: string; parent_account_id: string | null };
 
 export function registerBilling(app: FastifyInstance, options: BillingOptions) {
   app.post("/events/:event_id/checkout", async (request, reply) => {
@@ -95,15 +103,20 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     const cancelUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=cancel`;
 
     const session = await stripe.createCheckoutSession({
-      eventUuid: row.event_uuid,
-      eventId: row.event_id,
-      accountId: member.id,
-      targetLevel: target,
       amountPence,
       productLabel: planPrices[target].label,
+      productDescription: "Event plan upgrade (includes 20% VAT)",
       successUrl,
       cancelUrl,
       idempotencyKey: `event-plan/${row.event_uuid}/${target}/${checkoutId}`,
+      clientReferenceId: row.event_uuid,
+      metadata: {
+        product_kind: "event_plan",
+        event_uuid: row.event_uuid,
+        event_id: row.event_id,
+        account_id: member.id,
+        target_level: target,
+      },
     });
     if (!session.url) {
       return reply.code(502).send({ error: "checkout_url_missing" });
@@ -117,6 +130,136 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     );
 
     return { checkout_url: session.url, session_id: session.id, plan: target, amount_pence: amountPence };
+  });
+
+  app.post("/events/:event_id/addon/checkout", async (request, reply) => {
+    const stripe = options.stripe;
+    if (!stripe) {
+      return reply.code(503).send({ error: "billing_unavailable" });
+    }
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const eventId = z.string().length(8).safeParse((request.params as { event_id?: string }).event_id);
+    if (!eventId.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await options.pool.query<{
+      event_uuid: string;
+      event_id: string;
+      event_level: string;
+      owner_uuid: string;
+    }>(
+      `select event_uuid, event_id, event_level, owner_uuid
+       from event where event_id = $1`,
+      [eventId.data],
+    );
+    const row = event.rows[0];
+    if (!row) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (row.owner_uuid !== member.id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (row.event_level !== "free" && row.event_level !== "plus") {
+      return reply.code(400).send({ error: "addon_not_available", current: row.event_level });
+    }
+
+    const amountPence = storageAddonUnitAmountPenceInclusive();
+    const checkoutId = crypto.randomUUID();
+    const successUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=success&addon=1&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=cancel`;
+
+    const session = await stripe.createCheckoutSession({
+      amountPence,
+      productLabel: storageAddon.label,
+      productDescription: "10 GB storage for 3 months (includes 20% VAT)",
+      successUrl,
+      cancelUrl,
+      idempotencyKey: `event-addon/${row.event_uuid}/${checkoutId}`,
+      clientReferenceId: row.event_uuid,
+      metadata: {
+        product_kind: "storage_addon",
+        event_uuid: row.event_uuid,
+        event_id: row.event_id,
+        account_id: member.id,
+        bytes: String(storageAddon.bytes),
+      },
+    });
+    if (!session.url) {
+      return reply.code(502).send({ error: "checkout_url_missing" });
+    }
+
+    await options.pool.query(
+      `insert into event_addon_checkout (
+         id, event_uuid, account_id, stripe_session_id, amount_pence, status, bytes
+       ) values ($1, $2, $3, $4, $5, 'open', $6)`,
+      [checkoutId, row.event_uuid, member.id, session.id, amountPence, storageAddon.bytes],
+    );
+
+    return {
+      checkout_url: session.url,
+      session_id: session.id,
+      amount_pence: amountPence,
+      bytes: storageAddon.bytes,
+    };
+  });
+
+  app.post("/agency/checkout", async (request, reply) => {
+    const stripe = options.stripe;
+    if (!stripe) {
+      return reply.code(503).send({ error: "billing_unavailable" });
+    }
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    if (member.parent_account_id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const body = agencyCheckoutBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const bundleSize = body.data.bundle_size;
+    const amountPence = agencyBundleUnitAmountPenceInclusive(bundleSize);
+    const checkoutId = crypto.randomUUID();
+    const successUrl = `${options.webUrl}/agency?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${options.webUrl}/agency?checkout=cancel`;
+
+    // One-time payment sets/updates bundle_size for MVP; recurring renewals are follow-up.
+    const session = await stripe.createCheckoutSession({
+      amountPence,
+      productLabel: `Loopd Agency Bundle (${bundleSize})`,
+      productDescription: "First month agency bundle (includes 20% VAT); recurring renewals follow-up",
+      successUrl,
+      cancelUrl,
+      idempotencyKey: `agency-bundle/${member.id}/${bundleSize}/${checkoutId}`,
+      clientReferenceId: member.id,
+      metadata: {
+        product_kind: "agency_bundle",
+        account_id: member.id,
+        bundle_size: String(bundleSize),
+      },
+    });
+    if (!session.url) {
+      return reply.code(502).send({ error: "checkout_url_missing" });
+    }
+
+    await options.pool.query(
+      `insert into agency_bundle_checkout (
+         id, account_id, bundle_size, stripe_session_id, amount_pence, status
+       ) values ($1, $2, $3, $4, $5, 'open')`,
+      [checkoutId, member.id, bundleSize, session.id, amountPence],
+    );
+
+    return {
+      checkout_url: session.url,
+      session_id: session.id,
+      bundle_size: bundleSize,
+      amount_pence: amountPence,
+    };
   });
 
   app.post("/webhooks/stripe", async (request, reply) => {
@@ -163,12 +306,28 @@ export async function applyCheckoutCompleted(
   }
 
   const metadata = (session.metadata ?? {}) as Record<string, unknown>;
+  const productKind = typeof metadata.product_kind === "string" ? metadata.product_kind : "";
+
+  if (productKind === "storage_addon") {
+    return applyStorageAddonCheckout(pool, sessionId);
+  }
+  if (productKind === "agency_bundle") {
+    return applyAgencyBundleCheckout(pool, sessionId, metadata);
+  }
+
+  // Event plan upgrade when target_level is present (product_kind event_plan or legacy).
   const targetRaw = typeof metadata.target_level === "string" ? metadata.target_level : "";
   if (!isPaidPlan(targetRaw)) {
     return "ignored";
   }
-  const target: PaidPlanName = targetRaw;
+  return applyEventPlanCheckout(pool, sessionId, targetRaw);
+}
 
+async function applyEventPlanCheckout(
+  pool: Pool,
+  sessionId: string,
+  target: PaidPlanName,
+): Promise<"applied" | "ignored" | "missing"> {
   const client = await pool.connect();
   try {
     await client.query("begin");
@@ -225,6 +384,132 @@ export async function applyCheckoutCompleted(
   }
 }
 
+async function applyStorageAddonCheckout(
+  pool: Pool,
+  sessionId: string,
+): Promise<"applied" | "ignored" | "missing"> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const checkout = await client.query<{
+      id: string;
+      event_uuid: string;
+      status: string;
+      bytes: string;
+    }>(
+      `select id, event_uuid, status, bytes::text as bytes
+       from event_addon_checkout
+       where stripe_session_id = $1
+       for update`,
+      [sessionId],
+    );
+    const row = checkout.rows[0];
+    if (!row) {
+      await client.query("rollback");
+      return "missing";
+    }
+    if (row.status === "completed") {
+      await client.query("commit");
+      return "ignored";
+    }
+
+    const startsAt = new Date();
+    const endsAt = new Date(startsAt);
+    endsAt.setUTCMonth(endsAt.getUTCMonth() + storageAddon.durationMonths);
+
+    await client.query(
+      `insert into event_addon (
+         id, event_uuid, bytes, price_gbp, starts_at, ends_at, payment_id
+       ) values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        crypto.randomUUID(),
+        row.event_uuid,
+        Number(row.bytes),
+        storageAddon.amountGbpExVat,
+        startsAt.toISOString(),
+        endsAt.toISOString(),
+        sessionId,
+      ],
+    );
+    await client.query(
+      `update event_addon_checkout
+       set status = 'completed', completed_at = now()
+       where id = $1`,
+      [row.id],
+    );
+    await client.query("commit");
+    return "applied";
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function applyAgencyBundleCheckout(
+  pool: Pool,
+  sessionId: string,
+  metadata: Record<string, unknown>,
+): Promise<"applied" | "ignored" | "missing"> {
+  const metaSize = Number(metadata.bundle_size);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const checkout = await client.query<{
+      id: string;
+      account_id: string;
+      bundle_size: number;
+      status: string;
+    }>(
+      `select id, account_id, bundle_size, status
+       from agency_bundle_checkout
+       where stripe_session_id = $1
+       for update`,
+      [sessionId],
+    );
+    const row = checkout.rows[0];
+    if (!row) {
+      await client.query("rollback");
+      return "missing";
+    }
+    if (row.status === "completed") {
+      await client.query("commit");
+      return "ignored";
+    }
+
+    if (!isAgencyBundleSize(row.bundle_size)) {
+      await client.query("rollback");
+      return "ignored";
+    }
+    if (isAgencyBundleSize(metaSize) && metaSize !== row.bundle_size) {
+      await client.query("rollback");
+      return "ignored";
+    }
+    const bundleSize: AgencyBundleSize = row.bundle_size;
+
+    await client.query(
+      `update account
+       set kind = 'agency', bundle_size = $2
+       where id = $1 and parent_account_id is null`,
+      [row.account_id, bundleSize],
+    );
+    await client.query(
+      `update agency_bundle_checkout
+       set status = 'completed', completed_at = now()
+       where id = $1`,
+      [row.id],
+    );
+    await client.query("commit");
+    return "applied";
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function markCheckoutExpired(pool: Pool, session: Record<string, unknown>): Promise<void> {
   const sessionId = typeof session.id === "string" ? session.id : null;
   if (!sessionId) {
@@ -232,6 +517,18 @@ async function markCheckoutExpired(pool: Pool, session: Record<string, unknown>)
   }
   await pool.query(
     `update event_plan_checkout
+     set status = 'expired'
+     where stripe_session_id = $1 and status = 'open'`,
+    [sessionId],
+  );
+  await pool.query(
+    `update event_addon_checkout
+     set status = 'expired'
+     where stripe_session_id = $1 and status = 'open'`,
+    [sessionId],
+  );
+  await pool.query(
+    `update agency_bundle_checkout
      set status = 'expired'
      where stripe_session_id = $1 and status = 'open'`,
     [sessionId],
@@ -256,10 +553,12 @@ async function requireMember(
     await reply.code(403).send({ error: "token_invalid" });
     return null;
   }
-  const found = await options.pool.query<{ id: string; suspended: boolean }>(
-    `select id, suspended from account where id = $1`,
-    [accountId],
-  );
+  const found = await options.pool.query<{
+    id: string;
+    suspended: boolean;
+    kind: string;
+    parent_account_id: string | null;
+  }>(`select id, suspended, kind, parent_account_id from account where id = $1`, [accountId]);
   const member = found.rows[0];
   if (!member) {
     await reply.code(403).send({ error: "token_invalid" });

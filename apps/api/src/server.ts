@@ -12,6 +12,7 @@ import { createPool, type Pool } from "./db";
 import { registerProduct, type ProductOptions } from "./events";
 import { registerGuest } from "./guest";
 import { createMemoryStore, type ObjectStore } from "./objects";
+import { captureException } from "./sentry";
 import { createStripeBillingFromEnv } from "./stripe-billing";
 
 const healthCheck = z.object({
@@ -27,6 +28,7 @@ export type ServerOptions = {
   publicApiUrl?: string;
   objectStore?: ObjectStore;
   plans?: ProductOptions["plans"];
+  agencyBundles?: ProductOptions["agencyBundles"];
   enqueueThumbnail?: ProductOptions["enqueueThumbnail"];
   enqueueVideo?: ProductOptions["enqueueVideo"];
   webUrl?: string;
@@ -65,6 +67,30 @@ export async function createServer(options: ServerOptions = {}) {
     },
   });
   const app = Fastify({ logger: process.env.LOG_LEVEL !== "silent" });
+  app.setErrorHandler((error, request, reply) => {
+    captureException(error);
+    request.log.error(error);
+    if (reply.sent) {
+      return;
+    }
+    const statusCode =
+      typeof error === "object" &&
+      error &&
+      "statusCode" in error &&
+      typeof (error as { statusCode?: unknown }).statusCode === "number"
+        ? (error as { statusCode: number }).statusCode
+        : 500;
+    const message =
+      statusCode >= 500
+        ? "internal_error"
+        : typeof error === "object" &&
+            error &&
+            "message" in error &&
+            typeof (error as { message?: unknown }).message === "string"
+          ? (error as { message: string }).message
+          : "request_failed";
+    return reply.code(statusCode).send({ error: message });
+  });
   await app.register(multipart, {
     limits: { fileSize: 200_000_000, files: 1 },
     attachFieldsToBody: true,
@@ -106,6 +132,7 @@ export async function createServer(options: ServerOptions = {}) {
     sessionSecret,
     objectStore,
     plans: options.plans,
+    agencyBundles: options.agencyBundles,
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
     webUrl: options.webUrl,
@@ -123,6 +150,7 @@ export async function createServer(options: ServerOptions = {}) {
     pool,
     objectStore,
     plans: options.plans,
+    agencyBundles: options.agencyBundles,
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
   });
