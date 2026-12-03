@@ -1,15 +1,11 @@
 # Status
 
-Wave 3 invite accept is in progress on `ws/w3-invite-accept`. The brief is `docs/work/W3-invite-accept.md`. A matching signed-in member can accept an editor invite and become an `event_editor`.
+**Wave 3.5 (S-367 preflight)** is ready to merge: dry-run pack, `pnpm seed:s367`, handoff template, media-byte contract tests, Dockerfiles + GitLab image CI. Brief: `docs/work/W3.5-s367-preflight.md`. Dry-run: `docs/work/S367-local-dry-run.md`. Handoff template: `docs/work/S367-handoff-template.md`.
 
-Member Better Auth, welcome screen, guest CSV, editor invite delivery, custom guest fields, video upload through ffmpeg, i18n, profile, agency, library moderation, Appearance branding, guest screens, and event settings are on `main`.
+Wave 3 is on `main` (screens, Better Auth, invite delivery and accept).
 
-Wave 2 is on `main`. An owner can create and delete an event. An owner or an editor can update it, manage folders, and upload a photo or a text post. The plan caps live in `packages/domain/src/plan-config.ts`.
+**Infra / Connect:** Authory owns shared core Terraform (**S-392**) first; contract placeholder `docs/StartBrief/loopd-core-outputs-contract.md`. Loopd Wave **4.5** is the Loopd stack only (`docs/work/W4.5-standalone-infra.md`). Wave **5** hands staging credentials for S-367.
 
-The shared ffmpeg service is in `services/ffmpeg` and Compose service `ffmpeg`. Authory's handover is `docs/StartBrief/loopd-ffmpeg-handover.md`. Loopd video upload now enqueues through the worker onto that service when S3 signing is configured.
+**Product next after 3.5:** Wave **4** Plus/Pro Stripe → 4.5 (after S-392) → Wave **5** → Wave **6** polish (`docs/work/W6-acceptance-polish.md`).
 
-Wave 1 is on `main`. The local API serves the Authory contract. Member identity is Loopd Better Auth (see `docs/StartBrief/loopd-better-auth-config.md`).
-
-Wave 0 is on `main`. The monorepo has `apps/web`, `apps/api`, and `apps/worker`, plus `packages/ui`, `packages/domain`, `packages/i18n`, and `packages/api-client`. Compose runs Postgres, Valkey, and MinIO. The app processes run on the host against that Compose file.
-
-`loopd-agents/` and `S-367.md` are not in this repository. Role files in `.claude/agents/` were written from `docs/StartBrief/loopd-agents-setup.md`.
+Waves 0–2 are on `main`. `loopd-agents/` and `S-367.md` are not in this repository.

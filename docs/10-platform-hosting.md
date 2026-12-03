@@ -74,8 +74,11 @@ docs/       this set
 apps/web/   member and guest UI
 apps/api/   HTTP and realtime API
 apps/worker background jobs
+infra/      Terraform (cloud layout) and Kamal (app deploy)
 ```
 
 A different layout is acceptable if the stack document prefers it. Splitting back into two product repositories is not, unless a later decision changes document 01.
+
+`P-16` Staging and production sit on Authory’s **shared core** Terraform (Authory **S-392**). Loopd’s Terraform in this repository is the **Loopd stack only** (DB, Kamal roles, hostnames, object prefix/IAM, secrets wiring), consuming `docs/StartBrief/loopd-core-outputs-contract.md`. Loopd does not implement a mega-core. Kamal deploys Loopd images from this repository. Ownership of database, auth, storage prefixes, secrets, and CI stays with Loopd. Local Waves 0–3 use Compose. Brief: `docs/work/W4.5-standalone-infra.md`.
 
 `P-15` v1 source is not copied into this repository as the implementation. It remains the behavior reference in the v1 GitLab projects.

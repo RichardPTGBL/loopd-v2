@@ -11,6 +11,7 @@
     "dev:worker": "pnpm --filter @loopd/worker dev",
     "storybook": "pnpm --filter @loopd/ui storybook",
     "test": "pnpm --filter @loopd/api test",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "seed:s367": "pnpm --filter @loopd/api seed:s367"
   }
 }

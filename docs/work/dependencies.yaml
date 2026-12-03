@@ -11,14 +11,26 @@ waves:
     needs: ["1"]
     outcome: Event CRUD, upload ingest, and event folders
   - id: "3"
-    status: in_progress
+    status: done
     needs: ["1"]
     outcome: v1 screen port
+  - id: "3.5"
+    status: done
+    needs: ["3"]
+    outcome: S-367 preflight — dry-run pack, seed, handoff template, media-byte contract tests, image CI
   - id: "4"
     status: blocked
     needs: ["2"]
-    outcome: Billing and retention
+    outcome: Event plan billing (Plus/Pro Stripe) and retention jobs
+  - id: "4.5"
+    status: blocked
+    needs: ["2", "3.5"]
+    outcome: Loopd stack on Authory shared core (S-392) — DB, Kamal, hostnames, prefix/IAM, CI deploy
   - id: "5"
     status: blocked
-    needs: ["1"]
-    outcome: Hand staging credentials to Authory
+    needs: ["1", "3.5", "4.5"]
+    outcome: Hand staging credentials to Authory (S-367)
+  - id: "6"
+    status: blocked
+    needs: ["3", "4"]
+    outcome: Acceptance polish — add-ons, agency billing, Sentry, locales, wall, account delete
