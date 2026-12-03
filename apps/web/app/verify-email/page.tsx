@@ -1,6 +1,19 @@
+import { Suspense } from "react";
 import { MemberAuth } from "../../components/member-auth";
 
-export default async function VerifyEmailPage({
+export default function VerifyEmailPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string; next?: string }>;
+}) {
+  return (
+    <Suspense fallback={<p>Loading…</p>}>
+      <VerifyEmailScreen searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function VerifyEmailScreen({
   searchParams,
 }: {
   searchParams: Promise<{ email?: string; next?: string }>;
