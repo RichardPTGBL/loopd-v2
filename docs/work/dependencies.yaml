@@ -23,7 +23,7 @@ waves:
     needs: ["2"]
     outcome: Event plan billing (Plus/Pro Stripe) and retention jobs
   - id: "4.5"
-    status: blocked
+    status: in_progress
     needs: ["2", "3.5"]
     outcome: Loopd stack on Authory shared core (S-392) — DB, Kamal, hostnames, prefix/IAM, CI deploy
   - id: "5"

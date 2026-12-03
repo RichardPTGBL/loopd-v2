@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored). Placeholders only. No secrets in the core.
+domain                = "example.com"
+cloudflare_account_id = "00000000000000000000000000000000"
+cloudflare_zone_id    = "00000000000000000000000000000000"
+ssh_public_key        = "ssh-ed25519 AAAA... deploy@authory"
+ssh_allowed_cidrs     = ["203.0.113.0/24"]
+
+# Multi-node sync rehearsal (P2-09): two servers behind the load balancer.
+# app_server_count     = 2
+# enable_load_balancer = true

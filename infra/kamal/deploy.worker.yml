@@ -1,0 +1,34 @@
+# Loopd worker (BullMQ). No public proxy. Deploy: kamal deploy -c deploy.worker.yml
+
+service: loopd-worker
+image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "registry.gitlab.com/loopd2/loopdv2") %>/worker
+
+servers:
+  workers:
+    hosts:
+      - <%= ENV.fetch("LOOPD_HOST_1") %>
+    proxy: false
+
+registry:
+  server: <%= ENV.fetch("LOOPD_REGISTRY", "registry.gitlab.com") %>
+  username: <%= ENV.fetch("KAMAL_REGISTRY_USERNAME") %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  dockerfile: apps/worker/Dockerfile
+  context: ../..
+
+env:
+  clear:
+    NODE_ENV: production
+    LOG_LEVEL: info
+  secret:
+    - DATABASE_URL
+    - VALKEY_URL
+    - S3_ENDPOINT
+    - S3_BUCKET
+    - S3_ACCESS_KEY_ID
+    - S3_SECRET_ACCESS_KEY
+    - S3_REGION

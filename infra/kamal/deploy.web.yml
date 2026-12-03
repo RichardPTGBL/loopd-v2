@@ -1,0 +1,37 @@
+# Loopd web (Next.js). Deploy: kamal deploy -c deploy.web.yml
+
+service: loopd-web
+image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "registry.gitlab.com/loopd2/loopdv2") %>/web
+
+servers:
+  web:
+    hosts:
+      - <%= ENV.fetch("LOOPD_HOST_1") %>
+    proxy:
+      host: <%= ENV.fetch("LOOPD_WEB_HOSTNAME") %>
+      app_port: 3000
+      healthcheck:
+        path: /
+        interval: 3
+        timeout: 5
+
+registry:
+  server: <%= ENV.fetch("LOOPD_REGISTRY", "registry.gitlab.com") %>
+  username: <%= ENV.fetch("KAMAL_REGISTRY_USERNAME") %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  dockerfile: apps/web/Dockerfile
+  context: ../..
+
+env:
+  clear:
+    NODE_ENV: production
+    PORT: "3000"
+    HOSTNAME: "0.0.0.0"
+  secret:
+    - PUBLIC_API_URL
+    - BETTER_AUTH_URL
+    - WEB_URL
