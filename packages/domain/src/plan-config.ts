@@ -1,4 +1,5 @@
 export type PlanName = "free" | "plus" | "pro";
+export type PaidPlanName = "plus" | "pro";
 
 export type PlanLimits = {
   itemCap: number | null;
@@ -9,8 +10,16 @@ export type PlanLimits = {
   videoBytes: number;
 };
 
+/** Document 03 E-13 — prices before VAT. */
+export type PlanPrice = {
+  amountGbpExVat: number;
+  label: string;
+};
+
 const gb = 1_000_000_000;
 const mb = 1_000_000;
+
+export const planVatRate = 0.2;
 
 export const planConfig: Record<PlanName, PlanLimits> = {
   free: {
@@ -39,9 +48,30 @@ export const planConfig: Record<PlanName, PlanLimits> = {
   },
 };
 
+export const planPrices: Record<PaidPlanName, PlanPrice> = {
+  plus: { amountGbpExVat: 39, label: "Loopd Plus" },
+  pro: { amountGbpExVat: 99, label: "Loopd Pro" },
+};
+
 export function limitsFor(level: string): PlanLimits {
   if (level === "plus" || level === "pro" || level === "free") {
     return planConfig[level];
   }
   return planConfig.free;
+}
+
+/** Stripe unit_amount in pence, VAT included (tax_behavior inclusive). */
+export function planUnitAmountPenceInclusive(plan: PaidPlanName): number {
+  const exVat = planPrices[plan].amountGbpExVat;
+  return Math.round(exVat * (1 + planVatRate) * 100);
+}
+
+export function isPaidPlan(value: string): value is PaidPlanName {
+  return value === "plus" || value === "pro";
+}
+
+export function planRank(level: string): number {
+  if (level === "pro") return 2;
+  if (level === "plus") return 1;
+  return 0;
 }

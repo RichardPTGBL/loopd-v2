@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import Fastify from "fastify";
 import multipart from "@fastify/multipart";
 import { z } from "zod";
@@ -6,10 +7,12 @@ import { createAuth } from "./auth/create-auth";
 import { createAuthMessagingFromEnv, type AuthMessaging } from "./auth/messaging";
 import { registerAuthRoutes } from "./auth/routes";
 import { registerAuthoryContract } from "./authory";
+import { registerBilling, type StripeBilling } from "./billing";
 import { createPool, type Pool } from "./db";
 import { registerProduct, type ProductOptions } from "./events";
 import { registerGuest } from "./guest";
 import { createMemoryStore, type ObjectStore } from "./objects";
+import { createStripeBillingFromEnv } from "./stripe-billing";
 
 const healthCheck = z.object({
   status: z.literal("ok"),
@@ -32,6 +35,7 @@ export type ServerOptions = {
   betterAuthSecret?: string;
   betterAuthUrl?: string;
   authMessaging?: AuthMessaging;
+  stripe?: StripeBilling | null;
 };
 
 export async function createServer(options: ServerOptions = {}) {
@@ -64,6 +68,18 @@ export async function createServer(options: ServerOptions = {}) {
   await app.register(multipart, {
     limits: { fileSize: 200_000_000, files: 1 },
     attachFieldsToBody: true,
+  });
+  app.addHook("preParsing", async (request, _reply, payload) => {
+    if (request.url.split("?")[0] !== "/webhooks/stripe") {
+      return payload;
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of payload) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    const raw = Buffer.concat(chunks);
+    request.rawBody = raw;
+    return Readable.from(raw);
   });
   app.addContentTypeParser(
     "application/x-www-form-urlencoded",
@@ -109,6 +125,13 @@ export async function createServer(options: ServerOptions = {}) {
     plans: options.plans,
     enqueueThumbnail: options.enqueueThumbnail,
     enqueueVideo: options.enqueueVideo,
+  });
+  registerBilling(app, {
+    pool,
+    sessionSecret,
+    auth,
+    webUrl,
+    stripe: options.stripe === undefined ? createStripeBillingFromEnv() : options.stripe,
   });
   if (!options.pool) {
     app.addHook("onClose", async () => {
