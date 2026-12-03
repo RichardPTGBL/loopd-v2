@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import sharp from "sharp";
 import { createServer } from "./server";
 import { createPool, hashSecret, migrate, newToken } from "./db";
+import { createMemoryStore, objectKey, thumbnailKey } from "./objects";
 import { signSession } from "./session";
 
 const databaseUrl = process.env.DATABASE_URL ?? "postgres://loopd:loopd@localhost:5432/loopd";
@@ -273,5 +275,57 @@ test("a token without media.read cannot list media, and another account's event 
   const thumb = await app.inject({ method: "GET", url: `/v1/media/${photoId}/thumbnail` });
   assert.equal(thumb.statusCode, 404);
   assert.equal(thumb.json().error, "not_stored");
+  await app.close();
+});
+
+test("Bearer media.read returns source and thumbnail bytes when objects are stored", async () => {
+  const store = createMemoryStore();
+  const photo = await sharp({
+    create: { width: 32, height: 24, channels: 3, background: { r: 10, g: 20, b: 30 } },
+  })
+    .jpeg()
+    .toBuffer();
+  const thumbBody = await sharp(photo).resize(16, 12).jpeg().toBuffer();
+  const sourceObjectKey = objectKey(accountId, eventId, photoId);
+  const thumbObjectKey = thumbnailKey(accountId, eventId, photoId);
+  await store.put(sourceObjectKey, photo, "image/jpeg");
+  await store.put(thumbObjectKey, thumbBody, "image/jpeg");
+  await pool.query(`update user_asset set object_key = $2, thumbnail_key = $3 where id = $1`, [
+    photoId,
+    sourceObjectKey,
+    thumbObjectKey,
+  ]);
+
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    publicApiUrl: "http://127.0.0.1:3001",
+    objectStore: store,
+  });
+  const access = newToken();
+  const grantId = crypto.randomUUID();
+  await pool.query(
+    `insert into oauth_grant (id, client_id, account_id, refresh_hash, scope, expires_at)
+     values ($1, $2, $3, $4, 'events.read media.read', now() + interval '90 days')`,
+    [grantId, clientId, accountId, hashSecret(newToken())],
+  );
+  await pool.query(
+    `insert into oauth_access_token (token_hash, grant_id, expires_at)
+     values ($1, $2, now() + interval '1 day')`,
+    [hashSecret(access), grantId],
+  );
+
+  const source = await app.inject({
+    method: "GET",
+    url: `/v1/media/${photoId}/source`,
+    headers: { authorization: `Bearer ${access}` },
+  });
+  assert.equal(source.statusCode, 200);
+  assert.equal(source.headers["content-type"], "image/jpeg");
+  assert.ok(Buffer.isBuffer(source.rawPayload) ? source.rawPayload.length > 0 : source.body.length > 0);
+
+  const thumb = await app.inject({ method: "GET", url: `/v1/media/${photoId}/thumbnail` });
+  assert.equal(thumb.statusCode, 200);
+  assert.match(String(thumb.headers["content-type"]), /image\/jpeg/);
   await app.close();
 });

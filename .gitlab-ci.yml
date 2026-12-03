@@ -1,0 +1,70 @@
+stages:
+  - test
+  - build
+
+default:
+  image: node:24-bookworm
+  before_script:
+    - corepack enable
+    - pnpm install --frozen-lockfile
+
+test:
+  stage: test
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_USER: loopd
+    POSTGRES_PASSWORD: loopd
+    POSTGRES_DB: loopd
+    DATABASE_URL: postgres://loopd:loopd@postgres:5432/loopd
+    LOG_LEVEL: silent
+  script:
+    - pnpm typecheck
+    - pnpm --filter @loopd/api test
+
+.build_template:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - docker info
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+build:api:
+  extends: .build_template
+  script:
+    - docker build -f apps/api/Dockerfile -t "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/api:latest" .
+    - |
+      if [ -n "$CI_REGISTRY" ]; then
+        docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+        docker push "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA"
+        docker push "$CI_REGISTRY_IMAGE/api:latest"
+      fi
+
+build:worker:
+  extends: .build_template
+  script:
+    - docker build -f apps/worker/Dockerfile -t "$CI_REGISTRY_IMAGE/worker:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/worker:latest" .
+    - |
+      if [ -n "$CI_REGISTRY" ]; then
+        docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+        docker push "$CI_REGISTRY_IMAGE/worker:$CI_COMMIT_SHORT_SHA"
+        docker push "$CI_REGISTRY_IMAGE/worker:latest"
+      fi
+
+build:web:
+  extends: .build_template
+  script:
+    - docker build -f apps/web/Dockerfile -t "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/web:latest" .
+    - |
+      if [ -n "$CI_REGISTRY" ]; then
+        docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+        docker push "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_SHORT_SHA"
+        docker push "$CI_REGISTRY_IMAGE/web:latest"
+      fi
