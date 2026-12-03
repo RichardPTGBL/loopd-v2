@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   planPrices,
   planUnitAmountPenceInclusive,
+  planUpgradeAmountPenceInclusive,
   planVatRate,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
@@ -102,10 +103,20 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
           {plans.map((plan) => {
             const active = currentLevel === plan.id;
             const canBuy = plan.id !== "free" && planRankAbove(currentLevel, plan.id);
+            const upgradeAmount =
+              plan.id === "free" ? null : planUpgradeAmountPenceInclusive(currentLevel, plan.id);
+            const fullInclusive =
+              plan.id === "free" ? null : planUnitAmountPenceInclusive(plan.id);
+            const showDelta =
+              canBuy && upgradeAmount !== null && fullInclusive !== null && upgradeAmount < fullInclusive;
             const inclusive =
-              plan.id === "free"
-                ? null
-                : `£${(planUnitAmountPenceInclusive(plan.id) / 100).toFixed(2)} incl. VAT`;
+              upgradeAmount === null
+                ? fullInclusive === null
+                  ? null
+                  : `£${(fullInclusive / 100).toFixed(2)} incl. VAT`
+                : showDelta
+                  ? `£${(upgradeAmount / 100).toFixed(2)} to upgrade (incl. VAT)`
+                  : `£${(upgradeAmount / 100).toFixed(2)} incl. VAT`;
             return (
               <li key={plan.id} className="rounded-lg border border-[#e5e5e5] p-4">
                 <h2 className="font-bold">{plan.name}</h2>

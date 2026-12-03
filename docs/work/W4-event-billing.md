@@ -17,7 +17,7 @@ Owner can pay for Plus or Pro on one event via Stripe Checkout. Success sets `ev
 
 ## Nits
 
-- Plus → Pro still charges full Pro (incl. VAT). Should charge only the increase vs Plus already paid — see `docs/12-open-items.md`.
+- ~~Plus → Pro still charges full Pro~~ — resolved: Checkout charges Pro minus Plus already paid (incl. VAT).
 
 ## Tests
 
