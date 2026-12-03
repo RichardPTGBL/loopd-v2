@@ -75,3 +75,16 @@ export function planRank(level: string): number {
   if (level === "plus") return 1;
   return 0;
 }
+
+/** Document 03 E-13a / E-15c — storage add-on parameters. */
+export const storageAddon = {
+  bytes: 10 * gb,
+  amountGbpExVat: 10,
+  durationMonths: 3,
+  label: "Loopd Storage Add-on",
+} as const;
+
+/** Stripe unit_amount in pence, VAT included (tax_behavior inclusive). */
+export function storageAddonUnitAmountPenceInclusive(): number {
+  return Math.round(storageAddon.amountGbpExVat * (1 + planVatRate) * 100);
+}

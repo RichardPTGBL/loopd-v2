@@ -1,3 +1,5 @@
+import { planVatRate } from "./plan-config";
+
 export type AgencyBundleSize = 5 | 10 | 20;
 
 export type AgencyBundle = {
@@ -19,4 +21,14 @@ export function agencyBundleFor(size: number): AgencyBundle | null {
     return agencyBundles[size];
   }
   return null;
+}
+
+export function isAgencyBundleSize(value: number): value is AgencyBundleSize {
+  return value === 5 || value === 10 || value === 20;
+}
+
+/** Stripe unit_amount in pence, VAT included (tax_behavior inclusive). */
+export function agencyBundleUnitAmountPenceInclusive(size: AgencyBundleSize): number {
+  const exVat = agencyBundles[size].monthlyGbp;
+  return Math.round(exVat * (1 + planVatRate) * 100);
 }

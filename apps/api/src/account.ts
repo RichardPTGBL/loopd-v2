@@ -6,6 +6,7 @@ import { avatarKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 import type { LoopdAuth } from "./auth/create-auth";
 import { requestHeaders } from "./auth/cookies";
+import { purgeAccountResources } from "./retention";
 import {
   clearBetterAuthCookie,
   clearSessionCookie,
@@ -80,6 +81,40 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
+  });
+
+  app.delete("/users", async (request, reply) => {
+    const accountId = await requireMemberAccountId(options, request, reply);
+    if (!accountId) {
+      return;
+    }
+    const account = await options.pool.query<AccountRow>(
+      `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+              parent_account_id, bundle_size, suspended, closed_at
+       from account where id = $1`,
+      [accountId],
+    );
+    if (!account.rows[0] || account.rows[0].closed_at) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (options.auth) {
+      try {
+        await options.auth.api.signOut({
+          headers: requestHeaders(request.headers.cookie),
+        });
+      } catch {
+        /* already signed out of Better Auth */
+      }
+    }
+    await purgeAccountResources({
+      pool: options.pool,
+      objectStore: options.objectStore,
+      accountId,
+    });
+    return reply
+      .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+      .code(204)
+      .send();
   });
 
   app.post("/account/avatar", async (request, reply) => {
@@ -340,6 +375,36 @@ async function requireAccount(
     return null;
   }
   return account;
+}
+
+/** Primary member account id (Better Auth user id), not a switched agency sub-account. */
+async function requireMemberAccountId(
+  options: AccountOptions,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<string | null> {
+  if (!hasSessionCookie(request.headers.cookie)) {
+    await reply.code(401).send({ error: "no_authorization" });
+    return null;
+  }
+  if (options.auth) {
+    const session = await options.auth.api.getSession({
+      headers: requestHeaders(request.headers.cookie),
+    });
+    if (session?.user?.id) {
+      return session.user.id;
+    }
+  }
+  const accountId = await resolveAccountId({
+    cookieHeader: request.headers.cookie,
+    sessionSecret: options.sessionSecret,
+    auth: options.auth,
+  });
+  if (!accountId) {
+    await reply.code(403).send({ error: "token_invalid" });
+    return null;
+  }
+  return accountId;
 }
 
 function presentAccount(account: AccountRow) {

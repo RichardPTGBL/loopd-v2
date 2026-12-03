@@ -3,6 +3,9 @@ import { z } from "zod";
 import { createServer } from "./server";
 import { createPool, migrate, seedOauthClient } from "./db";
 import { createObjectStoreFromEnv } from "./objects";
+import { initSentry } from "./sentry";
+
+initSentry();
 
 const env = z
   .object({

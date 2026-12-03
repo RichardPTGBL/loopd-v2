@@ -10,11 +10,17 @@ import { z } from "zod";
 import type { Pool } from "./db";
 import { objectKey, sourceKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
+import {
+  agencyBundleStorageAllows,
+  effectiveEventStorageCap,
+  type AgencyBundleMap,
+} from "./storage-limits";
 
 type GuestOptions = {
   pool: Pool;
   objectStore: ObjectStore;
   plans?: Record<string, PlanLimits>;
+  agencyBundles?: AgencyBundleMap;
   enqueueThumbnail?: (assetId: string) => Promise<void>;
   enqueueVideo?: (assetId: string) => Promise<void>;
 };
@@ -339,9 +345,21 @@ async function saveGuestAsset(
       await client.query("rollback");
       return { error: "item_cap" };
     }
-    if (limits.storageBytes !== null && storageBytes + asset.body.length > limits.storageBytes) {
+    const storageCap = await effectiveEventStorageCap(client, event.event_uuid, limits.storageBytes);
+    if (storageCap !== null && storageBytes + asset.body.length > storageCap) {
       await client.query("rollback");
       return { error: "storage_cap" };
+    }
+    if (
+      !(await agencyBundleStorageAllows(
+        client,
+        event.owner_uuid,
+        asset.body.length,
+        options.agencyBundles,
+      ))
+    ) {
+      await client.query("rollback");
+      return { error: "agency_storage_cap" };
     }
     if (asset.contentType === "video") {
       await client.query(

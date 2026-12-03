@@ -35,7 +35,12 @@ export {
   tokenResponseSchema,
 } from "./authory-contract";
 
-export { agencyBundleFor, agencyBundles } from "./agency-config";
+export {
+  agencyBundleFor,
+  agencyBundles,
+  agencyBundleUnitAmountPenceInclusive,
+  isAgencyBundleSize,
+} from "./agency-config";
 export type { AgencyBundle, AgencyBundleSize } from "./agency-config";
 
 export {
@@ -71,5 +76,7 @@ export {
   planRank,
   planUnitAmountPenceInclusive,
   planVatRate,
+  storageAddon,
+  storageAddonUnitAmountPenceInclusive,
 } from "./plan-config";
 export type { PaidPlanName, PlanLimits, PlanName, PlanPrice } from "./plan-config";

@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { planPrices, planUnitAmountPenceInclusive, planVatRate, type PaidPlanName } from "@loopd/domain";
+import {
+  planPrices,
+  planUnitAmountPenceInclusive,
+  planVatRate,
+  storageAddon,
+  storageAddonUnitAmountPenceInclusive,
+  type PaidPlanName,
+} from "@loopd/domain";
 import { api, type EventItem } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -18,12 +25,14 @@ const plans: Array<{
   { id: "pro", name: "Pro", price: `£${planPrices.pro.amountGbpExVat}`, blurb: "Unlimited items and storage." },
 ];
 
+type CheckoutBusy = PaidPlanName | "addon" | null;
+
 export function EventUpgrade({ eventId }: { eventId: string }) {
   const search = useSearchParams();
   const checkoutState = search.get("checkout");
   const [currentLevel, setCurrentLevel] = useState("free");
   const [message, setMessage] = useState("Loading plans");
-  const [busy, setBusy] = useState<PaidPlanName | null>(null);
+  const [busy, setBusy] = useState<CheckoutBusy>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -53,6 +62,24 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
       setBusy(null);
     }
   }
+
+  async function continueAddonCheckout() {
+    setBusy("addon");
+    setError("");
+    try {
+      const body = await api<{ checkout_url: string }>(`/events/${eventId}/addon/checkout`, {
+        method: "POST",
+      });
+      window.location.assign(body.checkout_url);
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "checkout_failed";
+      setError(code === "addon_not_available" ? "Storage add-on is only for Free or Plus events." : code);
+      setBusy(null);
+    }
+  }
+
+  const showAddon = currentLevel === "free" || currentLevel === "plus";
+  const addonInclusive = `£${(storageAddonUnitAmountPenceInclusive() / 100).toFixed(2)} incl. VAT`;
 
   return (
     <Shell eventId={eventId}>
@@ -87,16 +114,30 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
                 <p className="mt-2 text-sm text-[#666666]">{plan.blurb}</p>
                 {active ? <p className="mt-4 text-sm font-semibold">Current plan</p> : null}
                 {canBuy && (plan.id === "plus" || plan.id === "pro") ? (
-                  <PaidContinue
-                    plan={plan.id}
-                    busy={busy}
-                    onContinue={continueCheckout}
-                  />
+                  <PaidContinue plan={plan.id} busy={busy} onContinue={continueCheckout} />
                 ) : null}
               </li>
             );
           })}
         </ul>
+        {showAddon ? (
+          <section className="mt-8 max-w-xl rounded-lg border border-[#e5e5e5] p-4">
+            <h2 className="font-bold">{storageAddon.label}</h2>
+            <p className="mt-1 text-lg">£{storageAddon.amountGbpExVat}</p>
+            <p className="text-xs text-[#666666]">{addonInclusive}</p>
+            <p className="mt-2 text-sm text-[#666666]">
+              Adds 10 GB for {storageAddon.durationMonths} months. Does not change the plan or item cap.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void continueAddonCheckout()}
+              className="mt-4 rounded-md bg-[#fd0890] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {busy === "addon" ? "Starting…" : "Buy storage add-on"}
+            </button>
+          </section>
+        ) : null}
         {error ? <p className="mt-4 text-sm text-[#b00020]">{error}</p> : null}
         <Link href={`/events/${eventId}/settings`} className="mt-6 inline-block text-sm font-semibold text-[#fd0890]">
           Back to settings
@@ -117,7 +158,7 @@ function PaidContinue({
   onContinue,
 }: {
   plan: PaidPlanName;
-  busy: PaidPlanName | null;
+  busy: CheckoutBusy;
   onContinue: (plan: PaidPlanName) => Promise<void>;
 }) {
   return (
