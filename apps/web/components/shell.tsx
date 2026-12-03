@@ -41,50 +41,85 @@ function ShellFrame({
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <div className="min-h-screen bg-white text-[#000000e0] md:flex">
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#ffdbe3] bg-white px-4 py-3 md:hidden">
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#e5e5e5]"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-nav"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <MenuIcon open={menuOpen} />
-        </button>
-        <p className="text-lg font-extrabold tracking-tight">Loopd</p>
-      </header>
-      {menuOpen ? (
-        <div className="md:hidden">
+    <BillingSuspendedGate>
+      <div className="min-h-screen bg-white text-[#000000e0] md:flex">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#ffdbe3] bg-white px-4 py-3 md:hidden">
           <button
             type="button"
-            className="fixed inset-0 z-20 bg-black/40"
-            aria-label="Close menu"
-            onClick={closeMenu}
-          />
-          <div
-            id="mobile-nav"
-            className="fixed top-16 start-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-e border-[#ffdbe3] bg-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#e5e5e5]"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((open) => !open)}
           >
-            <SideNav eventId={eventId} onNavigate={closeMenu} />
+            <MenuIcon open={menuOpen} />
+          </button>
+          <p className="text-lg font-extrabold tracking-tight">Loopd</p>
+        </header>
+        {menuOpen ? (
+          <div className="md:hidden">
+            <button
+              type="button"
+              className="fixed inset-0 z-20 bg-black/40"
+              aria-label="Close menu"
+              onClick={closeMenu}
+            />
+            <div
+              id="mobile-nav"
+              className="fixed top-16 start-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-e border-[#ffdbe3] bg-white"
+            >
+              <SideNav eventId={eventId} onNavigate={closeMenu} />
+            </div>
           </div>
-        </div>
-      ) : null}
-      <aside className="hidden w-[280px] shrink-0 border-e border-[#ffdbe3] bg-white md:block">
-        <SideNav eventId={eventId} />
-      </aside>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
+        ) : null}
+        <aside className="hidden w-[280px] shrink-0 border-e border-[#ffdbe3] bg-white md:block">
+          <SideNav eventId={eventId} />
+        </aside>
+        <div className="min-w-0 flex-1">{children}</div>
+      </div>
+    </BillingSuspendedGate>
   );
+}
+
+function BillingSuspendedGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname.startsWith("/agency/billing")) {
+      return;
+    }
+    void api<{ kind: string; suspended?: boolean; suspension_reason?: string | null }>("/account")
+      .then((account) => {
+        if (
+          account.kind === "agency" &&
+          account.suspended &&
+          account.suspension_reason === "billing"
+        ) {
+          window.location.replace("/agency/billing");
+        }
+      })
+      .catch(() => {
+        /* unauthenticated screens handle their own errors */
+      });
+  }, [pathname]);
+  return <>{children}</>;
 }
 
 function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
   const { translate } = useLocale();
   const [isAgency, setIsAgency] = useState(false);
   useEffect(() => {
-    void api<{ kind: string }>("/account")
-      .then((account) => setIsAgency(account.kind === "agency"))
+    void api<{ kind: string; suspended?: boolean; suspension_reason?: string | null }>("/account")
+      .then((account) => {
+        if (
+          account.kind === "agency" &&
+          account.suspended &&
+          account.suspension_reason === "billing"
+        ) {
+          window.location.replace("/agency/billing");
+          return;
+        }
+        setIsAgency(account.kind === "agency");
+      })
       .catch(() => setIsAgency(false));
   }, []);
 

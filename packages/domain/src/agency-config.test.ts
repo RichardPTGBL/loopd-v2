@@ -4,6 +4,7 @@ import {
   agencyAnnualMonthsConsumed,
   agencyAnnualMonthsRemaining,
   agencyAnnualPaidMonths,
+  agencyBundleDowngradeRefundPenceInclusive,
   agencyBundleUnitAmountPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
   agencyBundles,
@@ -46,6 +47,37 @@ test("annual upgrade is pro-rata delta for remaining months", () => {
       toSize: 5,
       periodStart: start,
       periodEnd: end,
+    }),
+    null,
+  );
+});
+
+test("annual downgrade refund mirrors upgrade delta", () => {
+  const start = new Date(Date.UTC(2026, 0, 1));
+  const end = new Date(Date.UTC(2027, 0, 1));
+  const now = new Date(Date.UTC(2026, 2, 10));
+  const refund = agencyBundleDowngradeRefundPenceInclusive({
+    fromSize: 10,
+    toSize: 5,
+    periodStart: start,
+    periodEnd: end,
+    now,
+  });
+  const upgrade = agencyBundleUpgradeAmountPenceInclusive({
+    fromSize: 5,
+    toSize: 10,
+    periodStart: start,
+    periodEnd: end,
+    now,
+  });
+  assert.equal(refund, upgrade);
+  assert.equal(
+    agencyBundleDowngradeRefundPenceInclusive({
+      fromSize: 5,
+      toSize: 10,
+      periodStart: start,
+      periodEnd: end,
+      now,
     }),
     null,
   );
