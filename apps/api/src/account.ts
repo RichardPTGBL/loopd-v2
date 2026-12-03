@@ -39,6 +39,11 @@ type AccountRow = {
   bundle_period_start: Date | null;
   bundle_period_end: Date | null;
   suspended: boolean;
+  suspension_reason: string | null;
+  billing_past_due_at: Date | null;
+  billing_suspended_at: Date | null;
+  billing_delete_marked_at: Date | null;
+  stripe_customer_id: string | null;
   closed_at: Date | null;
 };
 
@@ -55,8 +60,13 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     if (!account) {
       return;
     }
-    if (account.suspended) {
-      return reply.code(403).send({ error: "account_suspended", kind: account.kind });
+    // Billing-suspended agencies need account payload for the payment-only UI.
+    if (account.suspended && account.suspension_reason !== "billing") {
+      return reply.code(403).send({
+        error: "account_suspended",
+        kind: account.kind,
+        suspension_reason: account.suspension_reason,
+      });
     }
     return presentAccount(account);
   });
@@ -81,7 +91,8 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
        where id = $1
        returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                  parent_account_id, bundle_size, bundle_interval, bundle_period_start,
-                 bundle_period_end, suspended, closed_at`,
+                 bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at`,
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
@@ -95,7 +106,8 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     const account = await options.pool.query<AccountRow>(
       `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
-              bundle_period_end, suspended, closed_at
+              bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at
        from account where id = $1`,
       [accountId],
     );
@@ -370,7 +382,8 @@ async function requireAccount(
   const found = await options.pool.query<AccountRow>(
     `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
             parent_account_id, bundle_size, bundle_interval, bundle_period_start,
-            bundle_period_end, suspended, closed_at
+            bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at
      from account where id = $1`,
     [accountId],
   );
@@ -429,6 +442,11 @@ function presentAccount(account: AccountRow) {
     billing_interval: account.bundle_interval,
     bundle_period_start: account.bundle_period_start,
     bundle_period_end: account.bundle_period_end,
+    suspended: account.suspended,
+    suspension_reason: account.suspension_reason,
+    billing_past_due_at: account.billing_past_due_at,
+    billing_suspended_at: account.billing_suspended_at,
+    billing_delete_marked_at: account.billing_delete_marked_at,
     avatar_path: account.avatar_key ? "/account/avatar" : null,
   };
 }

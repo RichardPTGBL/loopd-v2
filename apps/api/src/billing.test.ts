@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
 import {
+  agencyBundleDowngradeRefundPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
   agencyBundles,
   agencyBundleUnitAmountPenceInclusive,
@@ -32,7 +33,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table agency_bundle_checkout, event_addon_checkout, event_addon, event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
+    `truncate table agency_billing_notice, agency_bundle_checkout, event_addon_checkout, event_addon, event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Other')`, [
     ownerId,
@@ -44,13 +45,37 @@ test.after(async () => {
   await pool.end();
 });
 
-function mockStripe(sessions: Array<{ id: string; metadata: Record<string, string> }>): StripeBilling {
+function mockStripe(
+  sessions: Array<{
+    id: string;
+    metadata: Record<string, string>;
+    mode?: string;
+  }> = [],
+): StripeBilling {
   return {
+    async ensureCustomer(input) {
+      return { id: input.existingCustomerId ?? `cus_${input.accountId.slice(0, 8)}` };
+    },
     async createCheckoutSession(input) {
       const id = `cs_test_${sessions.length + 1}`;
-      sessions.push({ id, metadata: { ...input.metadata } });
-      return { id, url: `https://checkout.stripe.test/${id}` };
+      sessions.push({ id, metadata: { ...input.metadata }, mode: input.mode ?? "payment" });
+      return {
+        id,
+        url: `https://checkout.stripe.test/${id}`,
+        customerId: input.customerId ?? "cus_test",
+        subscriptionId: input.mode === "subscription" ? `sub_${id}` : null,
+      };
     },
+    async createBillingPortalSession(input) {
+      return { url: `https://billing.stripe.test/${input.customerId}` };
+    },
+    async updateSubscriptionPrice(input) {
+      return { subscriptionId: input.subscriptionId, priceId: `price_${input.amountPence}` };
+    },
+    async refundSubscriptionCredit() {
+      return { refundId: "re_test" };
+    },
+    async cancelSubscription() {},
     constructWebhookEvent(rawBody, signature) {
       assert.equal(signature, "sig_test");
       return JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));
@@ -59,7 +84,7 @@ function mockStripe(sessions: Array<{ id: string; metadata: Record<string, strin
 }
 
 test("owner checkout creates a Stripe session and webhook upgrades the event", async () => {
-  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const sessions: Array<{ id: string; metadata: Record<string, string>; mode?: string }> = [];
   const stripe = mockStripe(sessions);
 
   const app = await createServer({
@@ -160,14 +185,14 @@ test("owner checkout creates a Stripe session and webhook upgrades the event", a
 });
 
 test("expired checkout does not change event_level", async () => {
-  const stripe: StripeBilling = {
-    async createCheckoutSession() {
-      return { id: "cs_expire", url: "https://checkout.stripe.test/cs_expire" };
-    },
-    constructWebhookEvent(rawBody) {
-      return JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));
-    },
+  const stripe = mockStripe();
+  const originalCreate = stripe.createCheckoutSession.bind(stripe);
+  stripe.createCheckoutSession = async (input) => {
+    await originalCreate(input);
+    return { id: "cs_expire", url: "https://checkout.stripe.test/cs_expire" };
   };
+  stripe.constructWebhookEvent = (rawBody) =>
+    JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));
   const app = await createServer({
     pool,
     sessionSecret,
@@ -214,7 +239,7 @@ test("expired checkout does not change event_level", async () => {
 });
 
 test("storage addon checkout webhook inserts event_addon and raises the storage cap", async () => {
-  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const sessions: Array<{ id: string; metadata: Record<string, string>; mode?: string }> = [];
   const stripe = mockStripe(sessions);
   const store = createMemoryStore();
   const app = await createServer({
@@ -291,7 +316,7 @@ test("storage addon checkout webhook inserts event_addon and raises the storage 
 });
 
 test("agency checkout webhook sets bundle_size and upload rejects over bundle storage", async () => {
-  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const sessions: Array<{ id: string; metadata: Record<string, string>; mode?: string }> = [];
   const stripe = mockStripe(sessions);
   await pool.query(
     `insert into account (id, account_name, kind, bundle_size)
@@ -334,6 +359,7 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
 
   const session = sessions[0];
   assert.equal(session.metadata.product_kind, "agency_bundle");
+  assert.equal(session.mode, "subscription");
   const webhook = await app.inject({
     method: "POST",
     url: "/webhooks/stripe",
@@ -344,7 +370,10 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
       data: {
         object: {
           id: session.id,
+          mode: "subscription",
           payment_status: "paid",
+          customer: "cus_agency",
+          subscription: "sub_agency",
           metadata: session.metadata,
         },
       },
@@ -352,13 +381,22 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
   });
   assert.equal(webhook.statusCode, 200);
 
-  const account = await pool.query<{ kind: string; bundle_size: number; bundle_interval: string }>(
-    `select kind, bundle_size, bundle_interval from account where id = $1`,
+  const account = await pool.query<{
+    kind: string;
+    bundle_size: number;
+    bundle_interval: string;
+    stripe_customer_id: string | null;
+    stripe_subscription_id: string | null;
+  }>(
+    `select kind, bundle_size, bundle_interval, stripe_customer_id, stripe_subscription_id
+     from account where id = $1`,
     [agencyId],
   );
   assert.equal(account.rows[0]?.kind, "agency");
   assert.equal(account.rows[0]?.bundle_size, 5);
   assert.equal(account.rows[0]?.bundle_interval, "monthly");
+  assert.equal(account.rows[0]?.stripe_customer_id, "cus_agency");
+  assert.equal(account.rows[0]?.stripe_subscription_id, "sub_agency");
 
   const eventUuid = "b3333333-3333-4333-8333-333333333333";
   await pool.query(
@@ -382,7 +420,7 @@ test("agency checkout webhook sets bundle_size and upload rejects over bundle st
 });
 
 test("agency annual purchase and mid-term upgrade charge pro-rata with partial month full", async () => {
-  const sessions: Array<{ id: string; metadata: Record<string, string> }> = [];
+  const sessions: Array<{ id: string; metadata: Record<string, string>; mode?: string }> = [];
   const stripe = mockStripe(sessions);
   await pool.query(
     `insert into account (id, account_name, kind)
@@ -409,6 +447,7 @@ test("agency annual purchase and mid-term upgrade charge pro-rata with partial m
   assert.equal(purchase.json().checkout_kind, "purchase");
   assert.equal(purchase.json().amount_pence, agencyBundleUnitAmountPenceInclusive(5, "annual"));
 
+  assert.equal(sessions[0].mode, "subscription");
   const paid = await app.inject({
     method: "POST",
     url: "/webhooks/stripe",
@@ -419,7 +458,10 @@ test("agency annual purchase and mid-term upgrade charge pro-rata with partial m
       data: {
         object: {
           id: sessions[0].id,
+          mode: "subscription",
           payment_status: "paid",
+          customer: "cus_annual",
+          subscription: "sub_annual",
           metadata: sessions[0].metadata,
         },
       },
@@ -478,14 +520,203 @@ test("agency annual purchase and mid-term upgrade charge pro-rata with partial m
   );
   assert.equal(upgraded.rows[0]?.bundle_size, 10);
 
-  const downgrade = await app.inject({
+  await app.close();
+});
+
+test("agency downgrade blocked when seats or storage exceed target", async () => {
+  const refunds: Array<{ amountPence: number }> = [];
+  const priceUpdates: Array<{ amountPence: number }> = [];
+  const stripe = mockStripe();
+  stripe.refundSubscriptionCredit = async (input) => {
+    refunds.push({ amountPence: input.amountPence });
+    return { refundId: "re_block" };
+  };
+  stripe.updateSubscriptionPrice = async (input) => {
+    priceUpdates.push({ amountPence: input.amountPence });
+    return { subscriptionId: input.subscriptionId, priceId: "price_block" };
+  };
+
+  await pool.query(
+    `insert into account (
+       id, account_name, kind, bundle_size, bundle_interval,
+       stripe_subscription_id, stripe_customer_id
+     ) values ($1, 'Agency', 'agency', 10, 'monthly', 'sub_block', 'cus_block')`,
+    [agencyId],
+  );
+  for (let i = 0; i < 6; i += 1) {
+    await pool.query(
+      `insert into account (id, account_name, kind, parent_account_id)
+       values ($1, $2, 'owner', $3)`,
+      [`d${i}111111-1111-4111-8111-111111111111`, `Sub ${i}`, agencyId],
+    );
+  }
+
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+  });
+  const overSeats = await app.inject({
     method: "POST",
     url: "/agency/checkout",
-    headers: { cookie: agency },
+    headers: { cookie: cookie(agencyId) },
+    payload: { bundle_size: 5, billing_interval: "monthly" },
+  });
+  assert.equal(overSeats.statusCode, 400);
+  assert.equal(overSeats.json().error, "downgrade_limits_exceeded");
+  assert.equal(overSeats.json().used_seats, 6);
+  assert.equal(overSeats.json().seat_cap, 5);
+  assert.equal(refunds.length, 0);
+  assert.equal(priceUpdates.length, 0);
+
+  await app.close();
+
+  await pool.query(`update account set closed_at = now() where parent_account_id = $1`, [agencyId]);
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id)
+     values ($1, 'Keep', 'owner', $2)`,
+    [subOwnerId, agencyId],
+  );
+  const eventUuid = "d5555555-5555-4555-8555-555555555555";
+  await pool.query(
+    `insert into event (event_uuid, owner_uuid, event_id, event_name)
+     values ($1, $2, 'downstor', 'Storage')`,
+    [eventUuid, subOwnerId],
+  );
+  await pool.query(
+    `insert into user_asset (
+       id, account_id, event_uuid, event_id, filename, content_type, mime_type, bytes, object_key
+     ) values ($1, $2, $3, 'downstor', 'big.bin', 'photo', 'image/jpeg', $4, 'big-key')`,
+    ["d6666666-6666-4666-8666-666666666666", subOwnerId, eventUuid, 2_000],
+  );
+
+  const tinyTarget = {
+    5: { ...agencyBundles[5], storageBytes: 1_000 },
+    10: agencyBundles[10],
+    20: agencyBundles[20],
+  };
+  const storageApp = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+    agencyBundles: tinyTarget,
+  });
+  const overStorage = await storageApp.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: cookie(agencyId) },
+    payload: { bundle_size: 5, billing_interval: "monthly" },
+  });
+  assert.equal(overStorage.statusCode, 400);
+  assert.equal(overStorage.json().error, "downgrade_limits_exceeded");
+  assert.equal(overStorage.json().storage_cap_bytes, 1_000);
+  assert.equal(overStorage.json().used_storage_bytes, 2_000);
+  assert.equal(refunds.length, 0);
+
+  await storageApp.close();
+});
+test("agency monthly downgrade applies with zero refund; annual refunds delta", async () => {
+  const refunds: Array<{ amountPence: number; subscriptionId: string }> = [];
+  const priceUpdates: Array<{ amountPence: number; recurringInterval: string }> = [];
+  const stripe = mockStripe();
+  stripe.refundSubscriptionCredit = async (input) => {
+    refunds.push({ amountPence: input.amountPence, subscriptionId: input.subscriptionId });
+    return { refundId: "re_down" };
+  };
+  stripe.updateSubscriptionPrice = async (input) => {
+    priceUpdates.push({
+      amountPence: input.amountPence,
+      recurringInterval: input.recurringInterval,
+    });
+    return { subscriptionId: input.subscriptionId, priceId: `price_${input.amountPence}` };
+  };
+
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1));
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 12, start.getUTCDate()));
+
+  await pool.query(
+    `insert into account (
+       id, account_name, kind, bundle_size, bundle_interval,
+       bundle_period_start, bundle_period_end,
+       stripe_subscription_id, stripe_customer_id
+     ) values ($1, 'Agency', 'agency', 10, 'monthly', $2, $3, 'sub_month', 'cus_month')`,
+    [agencyId, start, end],
+  );
+
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe,
+    webUrl: "http://127.0.0.1:3000",
+  });
+
+  const monthly = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: cookie(agencyId) },
+    payload: { bundle_size: 5, billing_interval: "monthly" },
+  });
+  assert.equal(monthly.statusCode, 200);
+  assert.equal(monthly.json().applied, true);
+  assert.equal(monthly.json().checkout_kind, "downgrade");
+  assert.equal(monthly.json().refund_pence, 0);
+  assert.equal(refunds.length, 0);
+  assert.equal(priceUpdates.length, 1);
+  assert.equal(priceUpdates[0]?.recurringInterval, "month");
+  assert.equal(
+    priceUpdates[0]?.amountPence,
+    agencyBundleUnitAmountPenceInclusive(5, "monthly"),
+  );
+
+  const afterMonthly = await pool.query<{ bundle_size: number }>(
+    `select bundle_size from account where id = $1`,
+    [agencyId],
+  );
+  assert.equal(afterMonthly.rows[0]?.bundle_size, 5);
+
+  await pool.query(
+    `update account
+     set bundle_size = 10, bundle_interval = 'annual',
+         bundle_period_start = $2, bundle_period_end = $3,
+         stripe_subscription_id = 'sub_annual_down'
+     where id = $1`,
+    [agencyId, start, end],
+  );
+
+  const expectedRefund = agencyBundleDowngradeRefundPenceInclusive({
+    fromSize: 10,
+    toSize: 5,
+    periodStart: start,
+    periodEnd: end,
+    now,
+  });
+  assert.ok(expectedRefund && expectedRefund > 0);
+
+  const annual = await app.inject({
+    method: "POST",
+    url: "/agency/checkout",
+    headers: { cookie: cookie(agencyId) },
     payload: { bundle_size: 5, billing_interval: "annual" },
   });
-  assert.equal(downgrade.statusCode, 400);
-  assert.equal(downgrade.json().error, "downgrade_not_supported");
+  assert.equal(annual.statusCode, 200);
+  assert.equal(annual.json().refund_pence, expectedRefund);
+  assert.equal(refunds.length, 1);
+  assert.equal(refunds[0]?.amountPence, expectedRefund);
+  assert.equal(refunds[0]?.subscriptionId, "sub_annual_down");
+  assert.equal(priceUpdates.at(-1)?.recurringInterval, "year");
+
+  const afterAnnual = await pool.query<{
+    bundle_size: number;
+    bundle_period_end: Date;
+  }>(`select bundle_size, bundle_period_end from account where id = $1`, [agencyId]);
+  assert.equal(afterAnnual.rows[0]?.bundle_size, 5);
+  assert.equal(afterAnnual.rows[0]?.bundle_period_end.getTime(), end.getTime());
 
   await app.close();
 });

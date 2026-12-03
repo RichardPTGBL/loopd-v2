@@ -71,15 +71,55 @@ function AgencyBody() {
     setCheckoutBusy(true);
     setMessage("");
     try {
-      const body = await api<{ checkout_url: string }>("/agency/checkout", {
+      const body = await api<{
+        checkout_url?: string;
+        applied?: boolean;
+        checkout_kind?: string;
+        refund_pence?: number;
+      }>("/agency/checkout", {
         method: "POST",
         body: JSON.stringify({ bundle_size: bundleSize, billing_interval: billingInterval }),
       });
-      window.location.assign(body.checkout_url);
+      if (body.checkout_url) {
+        window.location.assign(body.checkout_url);
+        return;
+      }
+      if (body.applied && body.checkout_kind === "downgrade") {
+        const refund = body.refund_pence ?? 0;
+        setMessage(
+          refund > 0
+            ? `Downgraded to ${bundleSize} seats. A refund of £${(refund / 100).toFixed(2)} (incl. VAT) is on the way.`
+            : `Downgraded to ${bundleSize} seats.`,
+        );
+        await load();
+        setCheckoutBusy(false);
+        return;
+      }
+      setMessage("Unexpected checkout response.");
+      setCheckoutBusy(false);
     } catch (error: unknown) {
       const code = error instanceof Error ? error.message : "";
-      if (code === "downgrade_not_supported") {
-        setMessage("Downgrades are not available yet. Contact Loopd support.");
+      if (code === "downgrade_limits_exceeded") {
+        const details =
+          typeof error === "object" && error && "body" in error
+            ? (error.body as {
+                used_seats?: number;
+                seat_cap?: number;
+                used_storage_bytes?: number;
+                storage_cap_bytes?: number;
+              })
+            : {};
+        const seats =
+          details.used_seats !== undefined && details.seat_cap !== undefined
+            ? ` Seats in use: ${details.used_seats} (max ${details.seat_cap}).`
+            : "";
+        const storage =
+          details.used_storage_bytes !== undefined && details.storage_cap_bytes !== undefined
+            ? ` Storage used: ${Math.ceil(details.used_storage_bytes / 1_000_000_000)} GB (max ${Math.floor(details.storage_cap_bytes / 1_000_000_000)} GB).`
+            : "";
+        setMessage(
+          `You cannot downgrade until sub-accounts and storage are at or below the target plan.${seats}${storage}`,
+        );
       } else if (code === "plan_unchanged") {
         setMessage("That is already your current plan.");
       } else {
@@ -91,6 +131,7 @@ function AgencyBody() {
 
   const hasBundle = list?.bundle_size === 5 || list?.bundle_size === 10 || list?.bundle_size === 20;
   const isUpgrade = hasBundle && bundleSize > (list?.bundle_size ?? 0);
+  const isDowngrade = hasBundle && bundleSize < (list?.bundle_size ?? 0);
 
   return (
     <main className="px-5 py-8 md:ps-[45px]">
@@ -117,8 +158,10 @@ function AgencyBody() {
         <h2 className="font-bold">Agency bundle</h2>
         <p className="mt-1 text-sm text-[#666666]">
           Prices are before VAT at {Math.round(planVatRate * 100)} percent. Annual is 12 months for the
-          price of {agencyAnnualPaidMonths}. Upgrades apply immediately; the current partial month
-          counts as a full month and the rest of the year is billed pro rata.
+          price of {agencyAnnualPaidMonths}. Upgrades and downgrades apply immediately when usage fits
+          the target plan; the current partial month counts as a full month. Annual upgrades charge
+          (and downgrades refund) the seat-price delta for remaining months. Monthly downgrades have
+          no refund.
         </p>
         <fieldset className="mt-4 flex flex-wrap gap-4">
           {(["annual", "monthly"] as const).map((interval) => (
@@ -168,7 +211,13 @@ function AgencyBody() {
           onClick={() => void continueBundleCheckout()}
           className="mt-4 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {checkoutBusy ? "Starting…" : isUpgrade ? "Upgrade and pay" : "Continue to Checkout"}
+          {checkoutBusy
+            ? "Working…"
+            : isUpgrade
+              ? "Upgrade and pay"
+              : isDowngrade
+                ? "Downgrade"
+                : "Continue to Checkout"}
         </button>
       </section>
       {message ? <div className="mt-6"><Status message={message} /></div> : null}

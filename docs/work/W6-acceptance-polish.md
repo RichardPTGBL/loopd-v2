@@ -24,7 +24,7 @@ Close the remaining `docs/11-acceptance.md` gaps that sit after event-plan Strip
 ## Acceptance
 
 - [x] Storage add-on purchase and expiry match document 11
-- [x] Agency bundle payment matches document 11 seat and storage rules (one-time Checkout sets bundle; recurring renewals are a follow-up)
+- [x] Agency bundle payment matches document 11 seat and storage rules (Subscriptions + delinquency: `docs/work/agency-stripe-renewals.md` / `E-15g`)
 - [x] Sentry is wired for API and worker without leaking secrets
 - [x] The eight remaining locales have complete catalogs; missing strings still fall back to English
 - [x] Live wall follows the Photo Wall settings

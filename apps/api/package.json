@@ -4,10 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./agency-billing-lifecycle": "./src/agency-billing-lifecycle.ts",
+    "./agency-billing-mail": "./src/agency-billing-mail.ts",
     "./db": "./src/db.ts",
     "./objects": "./src/objects.ts",
     "./retention": "./src/retention.ts",
     "./sentry": "./src/sentry.ts",
+    "./stripe-billing": "./src/stripe-billing.ts",
     "./thumbnail": "./src/thumbnail.ts",
     "./video": "./src/video.ts"
   },
