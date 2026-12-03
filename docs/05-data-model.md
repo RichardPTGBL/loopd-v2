@@ -21,6 +21,8 @@ One account has one owner. An owner account has many events. An agency account h
 | `kind` | `owner` or `agency` |
 | `parent_account_id` | Set on a sub-account. Points at the agency. Empty for a direct owner |
 | `bundle_size` | For an agency: 5, 10, or 20. Empty otherwise. Price and total storage come from the parameters in document 03 |
+| `bundle_interval` | For an agency: `monthly` or `annual`. Empty otherwise |
+| `bundle_period_start` / `bundle_period_end` | Annual term bounds used for upgrade pro-rata. Empty on monthly |
 | `suspended` | Account flag. A suspended owner can only see the contact-the-agency message. A suspended sub-account still uses a bundle seat |
 | `closed_at` | When a sub-account was closed and its seat was freed |
 | `type` | `authory`, `partner`, or `loopd` |

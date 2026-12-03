@@ -36,12 +36,21 @@ export {
 } from "./authory-contract";
 
 export {
+  addAgencyAnnualPeriodEnd,
+  agencyAnnualMonthsConsumed,
+  agencyAnnualMonthsRemaining,
+  agencyAnnualPaidMonths,
+  agencyAnnualTermMonths,
   agencyBundleFor,
   agencyBundles,
   agencyBundleUnitAmountPenceInclusive,
+  agencyBundleUpgradeAmountPenceInclusive,
+  isAgencyBillingInterval,
   isAgencyBundleSize,
 } from "./agency-config";
-export type { AgencyBundle, AgencyBundleSize } from "./agency-config";
+export type { AgencyBillingInterval, AgencyBundle, AgencyBundleSize } from "./agency-config";
+
+export { encodeAgencySignupCode, isValidAgencySignupCode } from "./agency-signup-code";
 
 export {
   accountSwitchBodySchema,

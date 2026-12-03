@@ -1,4 +1,9 @@
+import { resolve } from "node:path";
+import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
+
+// Monorepo root .env (API + web share AGENCY_SIGNUP_CODE, etc.).
+loadEnvConfig(resolve(__dirname, "../.."));
 
 const nextConfig: NextConfig = {
   output: "standalone",
