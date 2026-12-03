@@ -112,6 +112,9 @@ LOOPD_OAUTH_ISSUER=https://…
 PORT=
 WEB_URL=
 PUBLIC_API_URL=
+# Agency invite gate (Loopd web). Plaintext; support sends
+# {WEB_URL}/agency/signup?code=<base64url(AGENCY_SIGNUP_CODE)>. Empty/wrong → invite-required page.
+AGENCY_SIGNUP_CODE=
 
 # Queue (if used)
 VALKEY_URL=redis://…   # prefix keys with loopd: if shared

@@ -35,6 +35,9 @@ type AccountRow = {
   kind: "owner" | "agency";
   parent_account_id: string | null;
   bundle_size: number | null;
+  bundle_interval: string | null;
+  bundle_period_start: Date | null;
+  bundle_period_end: Date | null;
   suspended: boolean;
   closed_at: Date | null;
 };
@@ -77,7 +80,8 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
            updated_at = now()
        where id = $1
        returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
-                 parent_account_id, bundle_size, suspended, closed_at`,
+                 parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+                 bundle_period_end, suspended, closed_at`,
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
@@ -90,7 +94,8 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     }
     const account = await options.pool.query<AccountRow>(
       `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
-              parent_account_id, bundle_size, suspended, closed_at
+              parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+              bundle_period_end, suspended, closed_at
        from account where id = $1`,
       [accountId],
     );
@@ -220,6 +225,9 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     const bundle = agencyBundleFor(account.bundle_size ?? 0);
     return {
       bundle_size: account.bundle_size,
+      billing_interval: account.bundle_interval,
+      bundle_period_start: account.bundle_period_start,
+      bundle_period_end: account.bundle_period_end,
       seats: bundle?.seats ?? 0,
       used: rows.rows.length,
       items: rows.rows.map((row) => ({
@@ -361,7 +369,8 @@ async function requireAccount(
   }
   const found = await options.pool.query<AccountRow>(
     `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
-            parent_account_id, bundle_size, suspended, closed_at
+            parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+            bundle_period_end, suspended, closed_at
      from account where id = $1`,
     [accountId],
   );
@@ -417,6 +426,9 @@ function presentAccount(account: AccountRow) {
     locale: account.locale,
     kind: account.kind,
     bundle_size: account.bundle_size,
+    billing_interval: account.bundle_interval,
+    bundle_period_start: account.bundle_period_start,
+    bundle_period_end: account.bundle_period_end,
     avatar_path: account.avatar_key ? "/account/avatar" : null,
   };
 }
