@@ -245,9 +245,9 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       return reply.code(403).send({ error: "forbidden" });
     }
 
-    const currentSize = isAgencyBundleSize(current.bundle_size ?? -1)
-      ? current.bundle_size
-      : null;
+    const rawBundleSize = current.bundle_size;
+    const currentSize: AgencyBundleSize | null =
+      rawBundleSize !== null && isAgencyBundleSize(rawBundleSize) ? rawBundleSize : null;
     let checkoutKind: "purchase" | "upgrade" = "purchase";
     let amountPence = agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval);
     let previousBundleSize: AgencyBundleSize | null = null;
