@@ -274,7 +274,7 @@ flowchart TB
 | Object store bucket | Optional | Same R2/MinIO bucket OK; **prefixes** `accounts/{authory_account_id}/…` vs `loopd/accounts/{loopd_account_id}/events/…` ([briefing §4](loopd-integration-briefing.md#4-storage-and-media-rules)) |
 | Edge / TLS | **Yes** | Different hostnames → different origin services |
 | Better Auth / Cognito | **No** | Separate IdPs; OAuth between apps only |
-| Secrets | Split | Per-product env files / Kamal secrets; Authory holds `LOOPD_CLIENT_*` as OAuth **client** |
+| Secrets | Split | Per-product env files / Kamal secrets; Authory holds `LOOPD_OAUTH_CLIENT_*` as OAuth **client** |
 
 ### 7.3 Network paths that matter for integration
 
@@ -306,7 +306,7 @@ services:
     networks: [authory_default]
 ```
 
-Authory’s existing `api` / `worker` gain env such as `LOOPD_API_URL`, `LOOPD_CLIENT_ID`, `LOOPD_CLIENT_SECRET` (already named in Authory `.env.example`; live client lands in **S-367**).
+Authory’s existing `api` / `worker` gain env such as `LOOPD_API_URL`, `LOOPD_OAUTH_CLIENT_ID`, `LOOPD_OAUTH_CLIENT_SECRET` (already named in Authory `.env.example`; live client lands in **S-367**).
 
 ### 7.5 Kamal / lean VM sketch
 

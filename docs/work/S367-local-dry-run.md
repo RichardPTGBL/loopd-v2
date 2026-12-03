@@ -22,8 +22,8 @@ pnpm dev:worker # thumbnails if you upload new photos; seed already stores a thu
 | Item | Local value |
 | --- | --- |
 | `LOOPD_API_URL` | `http://127.0.0.1:3001` |
-| `LOOPD_CLIENT_ID` | `authory` (from `.env` / seed) |
-| `LOOPD_CLIENT_SECRET` | `local-dev-secret` |
+| `LOOPD_OAUTH_CLIENT_ID` | `authory` (from `.env` / seed) |
+| `LOOPD_OAUTH_CLIENT_SECRET` | `local-dev-secret` |
 | Redirect URI | `http://127.0.0.1:3000/imports/callback` (must match Authory callback; already seeded) |
 | Smoke member | `sarah@example.com` / `Password1!` (email verified by seed) |
 | Sample event UUID | printed by `pnpm seed:s367` |

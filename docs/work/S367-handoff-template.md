@@ -5,8 +5,8 @@ Fill staging column when Wave 4.5 is live. Local column is for Compose dry-run (
 | Deliverable | Local (preflight) | Staging (Wave 5) |
 | --- | --- | --- |
 | `LOOPD_API_URL` | `http://127.0.0.1:3001` | TBD after Kamal |
-| `LOOPD_CLIENT_ID` | `authory` | TBD (issue new or promote) |
-| `LOOPD_CLIENT_SECRET` | `local-dev-secret` | TBD (secret store; never git) |
+| `LOOPD_OAUTH_CLIENT_ID` | `authory` | TBD (issue new or promote) |
+| `LOOPD_OAUTH_CLIENT_SECRET` | `local-dev-secret` | TBD (secret store; never git) |
 | Registered Authory `redirect_uri` | `http://127.0.0.1:3000/imports/callback` | Authory staging callback URL |
 | OpenAPI live | OAuth + `/v1/events` + media + thumbs on `main` | Same on staging hostname |
 | Smoke user | `sarah@example.com` / `Password1!` (via `pnpm seed:s367`) | Seed or recreate on staging |
@@ -17,8 +17,8 @@ Fill staging column when Wave 4.5 is live. Local column is for Compose dry-run (
 
 ```bash
 LOOPD_API_URL=                 # staging URL from Wave 5
-LOOPD_CLIENT_ID=
-LOOPD_CLIENT_SECRET=
+LOOPD_OAUTH_CLIENT_ID=
+LOOPD_OAUTH_CLIENT_SECRET=
 ```
 
 ## Checklist before sending to Authory
