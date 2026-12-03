@@ -7,6 +7,7 @@ import {
   agencyBundleUnitAmountPenceInclusive,
   planConfig,
   planUnitAmountPenceInclusive,
+  planUpgradeAmountPenceInclusive,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
 } from "@loopd/domain";
@@ -123,6 +124,23 @@ test("owner checkout creates a Stripe session and webhook upgrades the event", a
     [event.event_uuid],
   );
   assert.equal(after.rows[0]?.event_level, "plus");
+
+  const upgradeToPro = await app.inject({
+    method: "POST",
+    url: `/events/${event.event_id}/checkout`,
+    headers: { cookie: owner },
+    payload: { plan: "pro" },
+  });
+  assert.equal(upgradeToPro.statusCode, 200);
+  assert.equal(upgradeToPro.json().plan, "pro");
+  assert.equal(
+    upgradeToPro.json().amount_pence,
+    planUpgradeAmountPenceInclusive("plus", "pro"),
+  );
+  assert.equal(
+    upgradeToPro.json().amount_pence,
+    planUnitAmountPenceInclusive("pro") - planUnitAmountPenceInclusive("plus"),
+  );
 
   const replay = await applyCheckoutCompleted(pool, {
     id: session.id,

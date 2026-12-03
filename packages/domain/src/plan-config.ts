@@ -66,6 +66,25 @@ export function planUnitAmountPenceInclusive(plan: PaidPlanName): number {
   return Math.round(exVat * (1 + planVatRate) * 100);
 }
 
+/**
+ * Checkout amount for upgrading from `currentLevel` to `target`.
+ * Free → paid charges the full target. Plus → Pro charges only the inclusive delta
+ * (Pro minus Plus already paid on that event).
+ */
+export function planUpgradeAmountPenceInclusive(
+  currentLevel: string,
+  target: PaidPlanName,
+): number | null {
+  if (planRank(target) <= planRank(currentLevel)) {
+    return null;
+  }
+  const targetAmount = planUnitAmountPenceInclusive(target);
+  if (isPaidPlan(currentLevel)) {
+    return targetAmount - planUnitAmountPenceInclusive(currentLevel);
+  }
+  return targetAmount;
+}
+
 export function isPaidPlan(value: string): value is PaidPlanName {
   return value === "plus" || value === "pro";
 }

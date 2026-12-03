@@ -8,7 +8,7 @@ import {
   isPaidPlan,
   planPrices,
   planRank,
-  planUnitAmountPenceInclusive,
+  planUpgradeAmountPenceInclusive,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
   type AgencyBillingInterval,
@@ -102,15 +102,23 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       return reply.code(400).send({ error: "plan_not_upgrade", current: row.event_level });
     }
 
-    const amountPence = planUnitAmountPenceInclusive(target);
+    const amountPence = planUpgradeAmountPenceInclusive(row.event_level, target);
+    if (amountPence === null || amountPence <= 0) {
+      return reply.code(400).send({ error: "plan_not_upgrade", current: row.event_level });
+    }
     const checkoutId = crypto.randomUUID();
     const successUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=cancel`;
+    const isDeltaUpgrade = isPaidPlan(row.event_level);
 
     const session = await stripe.createCheckoutSession({
       amountPence,
-      productLabel: planPrices[target].label,
-      productDescription: "Event plan upgrade (includes 20% VAT)",
+      productLabel: isDeltaUpgrade
+        ? `${planPrices[target].label} upgrade`
+        : planPrices[target].label,
+      productDescription: isDeltaUpgrade
+        ? `Upgrade from ${row.event_level} to ${target} (difference only, includes 20% VAT)`
+        : "Event plan upgrade (includes 20% VAT)",
       successUrl,
       cancelUrl,
       idempotencyKey: `event-plan/${row.event_uuid}/${target}/${checkoutId}`,
@@ -121,6 +129,7 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
         event_id: row.event_id,
         account_id: member.id,
         target_level: target,
+        from_level: row.event_level,
       },
     });
     if (!session.url) {

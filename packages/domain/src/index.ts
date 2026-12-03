@@ -84,6 +84,7 @@ export {
   planPrices,
   planRank,
   planUnitAmountPenceInclusive,
+  planUpgradeAmountPenceInclusive,
   planVatRate,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
