@@ -19,6 +19,9 @@ test:
     POSTGRES_DB: loopd
     DATABASE_URL: postgres://loopd:loopd@postgres:5432/loopd
     LOG_LEVEL: silent
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - pnpm typecheck
     - pnpm --filter @loopd/api test
