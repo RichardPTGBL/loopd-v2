@@ -160,6 +160,7 @@ export async function createServer(options: ServerOptions = {}) {
     auth,
     webUrl,
     stripe: options.stripe === undefined ? createStripeBillingFromEnv() : options.stripe,
+    agencyBundles: options.agencyBundles,
   });
   if (!options.pool) {
     app.addHook("onClose", async () => {

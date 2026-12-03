@@ -43,6 +43,7 @@ export {
   agencyAnnualTermMonths,
   agencyBundleFor,
   agencyBundles,
+  agencyBundleDowngradeRefundPenceInclusive,
   agencyBundleUnitAmountPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
   isAgencyBillingInterval,

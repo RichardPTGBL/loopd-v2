@@ -26,6 +26,4 @@ No product values are still unset. The decisions below are already made and are 
 
 ## Nits / follow-ups
 
-- **NIT (agency renewals):** Agency bundle Checkout (monthly or annual) is still a **one-time** payment that sets `bundle_size` / period. Add Stripe Subscription renewals before production agency billing.
-- **FOLLOW-ON (agency downgrade):** Seat-bundle downgrades (larger → smaller) are rejected today (`downgrade_not_supported`). Schedule end-of-term or immediate downgrade with seat/storage checks.
-- **FOLLOW-ON (agency suspend / close):** Suspending or closing the **agency** account itself, including cascade rules for sub-accounts (suspend, transfer, or close), is not built. Sub-account suspend/restore/close from the agency dashboard already exists.
+- **FOLLOW-ON (agency suspend / close):** Voluntary or admin suspension/closure of the **agency** account itself (product flows beyond **billing** delinquency in `E-15g`), including cascade rules for sub-accounts (suspend, transfer, or close), is not built. Sub-account suspend/restore/close from the agency dashboard already exists. Billing past-due suspend → delete is implemented separately. Seat downgrades with usage gates are in `E-15f`.

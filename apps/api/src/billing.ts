@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   addAgencyAnnualPeriodEnd,
+  agencyBundleDowngradeRefundPenceInclusive,
+  agencyBundles,
   agencyBundleUnitAmountPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
   isAgencyBillingInterval,
@@ -12,20 +14,31 @@ import {
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
   type AgencyBillingInterval,
+  type AgencyBundle,
   type AgencyBundleSize,
   type PaidPlanName,
 } from "@loopd/domain";
 import { z } from "zod";
+import { clearAgencyBillingDelinquency } from "./agency-billing-lifecycle";
 import type { LoopdAuth } from "./auth/create-auth";
 import type { Pool } from "./db";
 import { hasSessionCookie, resolveAccountId } from "./session";
+import type { AgencyBundleMap } from "./storage-limits";
 
 export type CheckoutSessionResult = {
   id: string;
   url: string | null;
+  customerId?: string | null;
+  subscriptionId?: string | null;
 };
 
 export type StripeBilling = {
+  ensureCustomer(input: {
+    accountId: string;
+    email?: string | null;
+    name?: string | null;
+    existingCustomerId?: string | null;
+  }): Promise<{ id: string }>;
   createCheckoutSession(input: {
     amountPence: number;
     productLabel: string;
@@ -35,7 +48,28 @@ export type StripeBilling = {
     idempotencyKey: string;
     metadata: Record<string, string>;
     clientReferenceId?: string;
+    mode?: "payment" | "subscription";
+    recurringInterval?: "month" | "year";
+    customerId?: string;
+    customerEmail?: string;
   }): Promise<CheckoutSessionResult>;
+  createBillingPortalSession(input: {
+    customerId: string;
+    returnUrl: string;
+  }): Promise<{ url: string }>;
+  updateSubscriptionPrice(input: {
+    subscriptionId: string;
+    amountPence: number;
+    recurringInterval: "month" | "year";
+    productLabel: string;
+    metadata?: Record<string, string>;
+  }): Promise<{ subscriptionId: string; priceId: string }>;
+  refundSubscriptionCredit(input: {
+    subscriptionId: string;
+    amountPence: number;
+    idempotencyKey: string;
+  }): Promise<{ refundId: string }>;
+  cancelSubscription(subscriptionId: string): Promise<void>;
   constructWebhookEvent(rawBody: Buffer | string, signature: string): {
     id: string;
     type: string;
@@ -49,6 +83,7 @@ type BillingOptions = {
   auth?: LoopdAuth;
   webUrl: string;
   stripe?: StripeBilling | null;
+  agencyBundles?: AgencyBundleMap;
 };
 
 const checkoutBody = z.object({
@@ -244,8 +279,13 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       bundle_interval: string | null;
       bundle_period_start: Date | null;
       bundle_period_end: Date | null;
+      stripe_subscription_id: string | null;
+      stripe_customer_id: string | null;
+      email: string | null;
+      account_name: string;
     }>(
-      `select bundle_size, bundle_interval, bundle_period_start, bundle_period_end
+      `select bundle_size, bundle_interval, bundle_period_start, bundle_period_end,
+              stripe_subscription_id, stripe_customer_id, email, account_name
        from account where id = $1`,
       [member.id],
     );
@@ -257,13 +297,25 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     const rawBundleSize = current.bundle_size;
     const currentSize: AgencyBundleSize | null =
       rawBundleSize !== null && isAgencyBundleSize(rawBundleSize) ? rawBundleSize : null;
-    let checkoutKind: "purchase" | "upgrade" = "purchase";
+    let checkoutKind: "purchase" | "upgrade" | "downgrade" = "purchase";
     let amountPence = agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval);
     let previousBundleSize: AgencyBundleSize | null = null;
 
     if (currentSize !== null) {
       if (bundleSize < currentSize) {
-        return reply.code(400).send({ error: "downgrade_not_supported" });
+        if (current.bundle_interval !== billingInterval) {
+          return reply.code(400).send({ error: "interval_change_not_supported" });
+        }
+        return applyAgencyDowngrade(options, reply, {
+          stripe,
+          accountId: member.id,
+          fromSize: currentSize,
+          toSize: bundleSize,
+          billingInterval,
+          periodStart: current.bundle_period_start,
+          periodEnd: current.bundle_period_end,
+          subscriptionId: current.stripe_subscription_id,
+        });
       }
       if (bundleSize === currentSize && current.bundle_interval === billingInterval) {
         return reply.code(400).send({ error: "plan_unchanged" });
@@ -284,7 +336,7 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
             periodEnd: current.bundle_period_end,
           });
           if (upgradeAmount === null) {
-            return reply.code(400).send({ error: "downgrade_not_supported" });
+            return reply.code(400).send({ error: "invalid_request" });
           }
           amountPence = upgradeAmount;
         } else if (billingInterval === "monthly" && current.bundle_interval === "monthly") {
@@ -316,6 +368,19 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       return reply.code(400).send({ error: "period_ended" });
     }
 
+    const customer = await stripe.ensureCustomer({
+      accountId: member.id,
+      email: current.email,
+      name: current.account_name,
+      existingCustomerId: current.stripe_customer_id,
+    });
+    if (!current.stripe_customer_id) {
+      await options.pool.query(`update account set stripe_customer_id = $2 where id = $1`, [
+        member.id,
+        customer.id,
+      ]);
+    }
+
     const checkoutId = crypto.randomUUID();
     const successUrl = `${options.webUrl}/agency?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${options.webUrl}/agency?checkout=cancel`;
@@ -327,19 +392,77 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       billingInterval === "annual"
         ? checkoutKind === "upgrade"
           ? "Pro-rata annual upgrade (current partial month counts as full; includes 20% VAT)"
-          : "Annual agency bundle: 12 months for the price of 10 (includes 20% VAT); renewals follow-up"
+          : "Annual agency bundle: 12 months for the price of 10 (includes 20% VAT)"
         : checkoutKind === "upgrade"
-          ? "Monthly agency upgrade delta (includes 20% VAT); renewals follow-up"
-          : "First month agency bundle (includes 20% VAT); renewals follow-up";
+          ? "Monthly agency upgrade delta (includes 20% VAT)"
+          : "Agency bundle subscription (includes 20% VAT)";
+
+    const hasSubscription = Boolean(current.stripe_subscription_id);
+    const useSubscriptionCheckout = checkoutKind === "purchase" || !hasSubscription;
+    const recurringInterval = billingInterval === "annual" ? "year" : "month";
+
+    if (checkoutKind === "upgrade" && hasSubscription && current.stripe_subscription_id) {
+      // Charge upgrade delta via one-time Checkout; webhook updates seats and subscription price.
+      const session = await stripe.createCheckoutSession({
+        mode: "payment",
+        amountPence,
+        productLabel: label,
+        productDescription: description,
+        successUrl,
+        cancelUrl,
+        idempotencyKey: `agency-bundle/${member.id}/${billingInterval}/${bundleSize}/${checkoutId}`,
+        clientReferenceId: member.id,
+        customerId: customer.id,
+        metadata: {
+          product_kind: "agency_bundle",
+          account_id: member.id,
+          bundle_size: String(bundleSize),
+          billing_interval: billingInterval,
+          checkout_kind: checkoutKind,
+        },
+      });
+      if (!session.url) {
+        return reply.code(502).send({ error: "checkout_url_missing" });
+      }
+      await options.pool.query(
+        `insert into agency_bundle_checkout (
+           id, account_id, bundle_size, stripe_session_id, amount_pence, status,
+           billing_interval, checkout_kind, previous_bundle_size
+         ) values ($1, $2, $3, $4, $5, 'open', $6, $7, $8)`,
+        [
+          checkoutId,
+          member.id,
+          bundleSize,
+          session.id,
+          amountPence,
+          billingInterval,
+          checkoutKind,
+          previousBundleSize,
+        ],
+      );
+      return {
+        checkout_url: session.url,
+        session_id: session.id,
+        bundle_size: bundleSize,
+        billing_interval: billingInterval,
+        checkout_kind: checkoutKind,
+        amount_pence: amountPence,
+      };
+    }
 
     const session = await stripe.createCheckoutSession({
-      amountPence,
+      mode: useSubscriptionCheckout ? "subscription" : "payment",
+      amountPence: useSubscriptionCheckout
+        ? agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval)
+        : amountPence,
       productLabel: label,
       productDescription: description,
       successUrl,
       cancelUrl,
       idempotencyKey: `agency-bundle/${member.id}/${billingInterval}/${bundleSize}/${checkoutId}`,
       clientReferenceId: member.id,
+      customerId: customer.id,
+      recurringInterval,
       metadata: {
         product_kind: "agency_bundle",
         account_id: member.id,
@@ -362,7 +485,9 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
         member.id,
         bundleSize,
         session.id,
-        amountPence,
+        useSubscriptionCheckout
+          ? agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval)
+          : amountPence,
         billingInterval,
         checkoutKind,
         previousBundleSize,
@@ -375,8 +500,44 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       bundle_size: bundleSize,
       billing_interval: billingInterval,
       checkout_kind: checkoutKind,
-      amount_pence: amountPence,
+      amount_pence: useSubscriptionCheckout
+        ? agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval)
+        : amountPence,
     };
+  });
+
+  app.post("/agency/billing/reactivate", async (request, reply) => {
+    const stripe = options.stripe;
+    if (!stripe) {
+      return reply.code(503).send({ error: "billing_unavailable" });
+    }
+    const member = await requireMember(options, request, reply, { allowBillingSuspended: true });
+    if (!member) {
+      return;
+    }
+    if (member.parent_account_id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const account = await options.pool.query<{
+      stripe_customer_id: string | null;
+      suspension_reason: string | null;
+      suspended: boolean;
+    }>(
+      `select stripe_customer_id, suspension_reason, suspended from account where id = $1`,
+      [member.id],
+    );
+    const row = account.rows[0];
+    if (!row?.stripe_customer_id) {
+      return reply.code(400).send({ error: "billing_customer_missing" });
+    }
+    if (!row.suspended || row.suspension_reason !== "billing") {
+      return reply.code(400).send({ error: "not_billing_suspended" });
+    }
+    const portal = await stripe.createBillingPortalSession({
+      customerId: row.stripe_customer_id,
+      returnUrl: `${options.webUrl}/agency/billing?reactivated=1`,
+    });
+    return { portal_url: portal.url };
   });
 
   app.post("/webhooks/stripe", async (request, reply) => {
@@ -400,9 +561,18 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     }
 
     if (event.type === "checkout.session.completed") {
-      await applyCheckoutCompleted(options.pool, event.data.object);
+      await applyCheckoutCompleted(options.pool, event.data.object, stripe);
     } else if (event.type === "checkout.session.expired") {
       await markCheckoutExpired(options.pool, event.data.object);
+    } else if (event.type === "invoice.paid") {
+      await applyInvoicePaid(options.pool, event.data.object);
+    } else if (event.type === "invoice.payment_failed") {
+      await applyInvoicePaymentFailed(options.pool, event.data.object);
+    } else if (
+      event.type === "customer.subscription.updated" ||
+      event.type === "customer.subscription.deleted"
+    ) {
+      await applySubscriptionChanged(options.pool, event.data.object, event.type);
     }
 
     return { received: true };
@@ -412,13 +582,18 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
 export async function applyCheckoutCompleted(
   pool: Pool,
   session: Record<string, unknown>,
+  stripe?: StripeBilling | null,
 ): Promise<"applied" | "ignored" | "missing"> {
   const sessionId = typeof session.id === "string" ? session.id : null;
   const paymentStatus = typeof session.payment_status === "string" ? session.payment_status : "";
   if (!sessionId) {
     return "missing";
   }
-  if (paymentStatus !== "paid") {
+  // Subscription Checkout may report payment_status paid after first invoice.
+  if (paymentStatus !== "paid" && session.mode !== "subscription") {
+    return "ignored";
+  }
+  if (session.mode === "subscription" && paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
     return "ignored";
   }
 
@@ -429,7 +604,7 @@ export async function applyCheckoutCompleted(
     return applyStorageAddonCheckout(pool, sessionId);
   }
   if (productKind === "agency_bundle") {
-    return applyAgencyBundleCheckout(pool, sessionId, metadata);
+    return applyAgencyBundleCheckout(pool, sessionId, metadata, session, stripe);
   }
 
   // Event plan upgrade when target_level is present (product_kind event_plan or legacy).
@@ -438,6 +613,135 @@ export async function applyCheckoutCompleted(
     return "ignored";
   }
   return applyEventPlanCheckout(pool, sessionId, targetRaw);
+}
+
+export async function applyInvoicePaid(
+  pool: Pool,
+  invoice: Record<string, unknown>,
+): Promise<"applied" | "ignored"> {
+  const subscriptionId =
+    typeof invoice.subscription === "string"
+      ? invoice.subscription
+      : invoice.subscription &&
+          typeof invoice.subscription === "object" &&
+          invoice.subscription !== null &&
+          "id" in invoice.subscription
+        ? String((invoice.subscription as { id: string }).id)
+        : null;
+  if (!subscriptionId) {
+    return "ignored";
+  }
+  const account = await pool.query<{
+    id: string;
+    bundle_interval: string | null;
+    bundle_period_end: Date | null;
+  }>(
+    `select id, bundle_interval, bundle_period_end
+     from account
+     where stripe_subscription_id = $1 and parent_account_id is null`,
+    [subscriptionId],
+  );
+  const row = account.rows[0];
+  if (!row) {
+    return "ignored";
+  }
+
+  const now = new Date();
+  let periodStart = now;
+  let periodEnd: Date;
+  if (row.bundle_interval === "annual") {
+    periodEnd = addAgencyAnnualPeriodEnd(now);
+  } else {
+    periodEnd = new Date(now.getTime());
+    periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
+  }
+
+  // Billing reason subscription_cycle extends period; subscription_create may already set via checkout.
+  const billingReason = typeof invoice.billing_reason === "string" ? invoice.billing_reason : "";
+  if (billingReason === "subscription_cycle" || !row.bundle_period_end) {
+    await pool.query(
+      `update account
+       set bundle_period_start = $2,
+           bundle_period_end = $3,
+           updated_at = now()
+       where id = $1`,
+      [row.id, periodStart, periodEnd],
+    );
+  }
+
+  await clearAgencyBillingDelinquency(pool, row.id);
+  return "applied";
+}
+
+export async function applyInvoicePaymentFailed(
+  pool: Pool,
+  invoice: Record<string, unknown>,
+): Promise<"applied" | "ignored"> {
+  const subscriptionId =
+    typeof invoice.subscription === "string"
+      ? invoice.subscription
+      : invoice.subscription &&
+          typeof invoice.subscription === "object" &&
+          invoice.subscription !== null &&
+          "id" in invoice.subscription
+        ? String((invoice.subscription as { id: string }).id)
+        : null;
+  if (!subscriptionId) {
+    return "ignored";
+  }
+  const result = await pool.query(
+    `update account
+     set billing_past_due_at = coalesce(billing_past_due_at, now()),
+         updated_at = now()
+     where stripe_subscription_id = $1
+       and parent_account_id is null
+       and closed_at is null`,
+    [subscriptionId],
+  );
+  return (result.rowCount ?? 0) > 0 ? "applied" : "ignored";
+}
+
+export async function applySubscriptionChanged(
+  pool: Pool,
+  subscription: Record<string, unknown>,
+  eventType: string,
+): Promise<"applied" | "ignored"> {
+  const subscriptionId = typeof subscription.id === "string" ? subscription.id : null;
+  if (!subscriptionId) {
+    return "ignored";
+  }
+  if (eventType === "customer.subscription.deleted") {
+    await pool.query(
+      `update account
+       set stripe_subscription_id = null,
+           updated_at = now()
+       where stripe_subscription_id = $1`,
+      [subscriptionId],
+    );
+    return "applied";
+  }
+  const status = typeof subscription.status === "string" ? subscription.status : "";
+  if (status === "past_due" || status === "unpaid") {
+    await pool.query(
+      `update account
+       set billing_past_due_at = coalesce(billing_past_due_at, now()),
+           updated_at = now()
+       where stripe_subscription_id = $1 and parent_account_id is null`,
+      [subscriptionId],
+    );
+    return "applied";
+  }
+  if (status === "active" || status === "trialing") {
+    const account = await pool.query<{ id: string }>(
+      `select id from account where stripe_subscription_id = $1 and parent_account_id is null`,
+      [subscriptionId],
+    );
+    if (account.rows[0]) {
+      await clearAgencyBillingDelinquency(pool, account.rows[0].id);
+      return "applied";
+    }
+  }
+  return "ignored";
 }
 
 async function applyEventPlanCheckout(
@@ -568,11 +872,19 @@ async function applyAgencyBundleCheckout(
   pool: Pool,
   sessionId: string,
   metadata: Record<string, unknown>,
+  session: Record<string, unknown>,
+  stripe?: StripeBilling | null,
 ): Promise<"applied" | "ignored" | "missing"> {
   const metaSize = Number(metadata.bundle_size);
   const metaInterval =
     typeof metadata.billing_interval === "string" ? metadata.billing_interval : "";
   const client = await pool.connect();
+  let committed = false;
+  let upgradeSubId: string | null = null;
+  let upgradeAccountId: string | null = null;
+  let upgradeKind: string | null = null;
+  let bundleSize: AgencyBundleSize | null = null;
+  let billingInterval: AgencyBillingInterval | null = null;
   try {
     await client.query("begin");
     const checkout = await client.query<{
@@ -611,22 +923,25 @@ async function applyAgencyBundleCheckout(
       await client.query("rollback");
       return "ignored";
     }
-    const bundleSize: AgencyBundleSize = row.bundle_size;
-    const billingInterval: AgencyBillingInterval = row.billing_interval;
+    bundleSize = row.bundle_size;
+    billingInterval = row.billing_interval;
 
     const existing = await client.query<{
       bundle_period_start: Date | null;
       bundle_period_end: Date | null;
       bundle_interval: string | null;
+      stripe_subscription_id: string | null;
+      stripe_customer_id: string | null;
     }>(
-      `select bundle_period_start, bundle_period_end, bundle_interval
+      `select bundle_period_start, bundle_period_end, bundle_interval,
+              stripe_subscription_id, stripe_customer_id
        from account where id = $1 for update`,
       [row.account_id],
     );
     const current = existing.rows[0];
     const now = new Date();
-    let periodStart: Date | null = null;
-    let periodEnd: Date | null = null;
+    let periodStart: Date = now;
+    let periodEnd: Date;
 
     if (billingInterval === "annual") {
       if (
@@ -639,10 +954,29 @@ async function applyAgencyBundleCheckout(
         periodStart = current.bundle_period_start;
         periodEnd = current.bundle_period_end;
       } else {
-        periodStart = now;
         periodEnd = addAgencyAnnualPeriodEnd(now);
       }
+    } else if (
+      row.checkout_kind === "upgrade" &&
+      current?.bundle_interval === "monthly" &&
+      current.bundle_period_end &&
+      current.bundle_period_end.getTime() > now.getTime()
+    ) {
+      periodStart = current.bundle_period_start ?? now;
+      periodEnd = current.bundle_period_end;
+    } else {
+      periodEnd = new Date(now.getTime());
+      periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
     }
+
+    const customerId =
+      typeof session.customer === "string"
+        ? session.customer
+        : current?.stripe_customer_id ?? null;
+    const subscriptionId =
+      typeof session.subscription === "string"
+        ? session.subscription
+        : current?.stripe_subscription_id ?? null;
 
     await client.query(
       `update account
@@ -650,9 +984,19 @@ async function applyAgencyBundleCheckout(
            bundle_size = $2,
            bundle_interval = $3,
            bundle_period_start = $4,
-           bundle_period_end = $5
+           bundle_period_end = $5,
+           stripe_customer_id = coalesce($6, stripe_customer_id),
+           stripe_subscription_id = coalesce($7, stripe_subscription_id)
        where id = $1 and parent_account_id is null`,
-      [row.account_id, bundleSize, billingInterval, periodStart, periodEnd],
+      [
+        row.account_id,
+        bundleSize,
+        billingInterval,
+        periodStart,
+        periodEnd,
+        customerId,
+        subscriptionId,
+      ],
     );
     await client.query(
       `update agency_bundle_checkout
@@ -661,13 +1005,53 @@ async function applyAgencyBundleCheckout(
       [row.id],
     );
     await client.query("commit");
-    return "applied";
+    committed = true;
+    upgradeSubId = subscriptionId ?? current?.stripe_subscription_id ?? null;
+    upgradeAccountId = row.account_id;
+    upgradeKind = row.checkout_kind;
   } catch (error) {
-    await client.query("rollback");
+    if (!committed) {
+      await client.query("rollback");
+    }
     throw error;
   } finally {
     client.release();
   }
+
+  if (
+    upgradeKind === "upgrade" &&
+    stripe &&
+    upgradeSubId &&
+    upgradeAccountId &&
+    bundleSize &&
+    billingInterval
+  ) {
+    try {
+      const amountPence = agencyBundleUnitAmountPenceInclusive(bundleSize, billingInterval);
+      const updated = await stripe.updateSubscriptionPrice({
+        subscriptionId: upgradeSubId,
+        amountPence,
+        recurringInterval: billingInterval === "annual" ? "year" : "month",
+        productLabel: `Loopd Agency Bundle (${bundleSize}, ${billingInterval})`,
+        metadata: {
+          account_id: upgradeAccountId,
+          bundle_size: String(bundleSize),
+          billing_interval: billingInterval,
+        },
+      });
+      await pool.query(
+        `update account set stripe_price_id = $2, stripe_subscription_id = $3 where id = $1`,
+        [upgradeAccountId, updated.priceId, updated.subscriptionId],
+      );
+    } catch {
+      /* Seat update already applied; recurring price sync can retry */
+    }
+  }
+
+  if (upgradeAccountId) {
+    await clearAgencyBillingDelinquency(pool, upgradeAccountId);
+  }
+  return "applied";
 }
 
 async function markCheckoutExpired(pool: Pool, session: Record<string, unknown>): Promise<void> {
@@ -695,10 +1079,154 @@ async function markCheckoutExpired(pool: Pool, session: Record<string, unknown>)
   );
 }
 
+async function applyAgencyDowngrade(
+  options: BillingOptions,
+  reply: FastifyReply,
+  input: {
+    stripe: StripeBilling;
+    accountId: string;
+    fromSize: AgencyBundleSize;
+    toSize: AgencyBundleSize;
+    billingInterval: AgencyBillingInterval;
+    periodStart: Date | null;
+    periodEnd: Date | null;
+    subscriptionId: string | null;
+  },
+): Promise<unknown> {
+  const bundleMap = options.agencyBundles ?? agencyBundles;
+  const target: AgencyBundle | undefined = bundleMap[input.toSize];
+  if (!target) {
+    return reply.code(400).send({ error: "invalid_request" });
+  }
+
+  const seats = await options.pool.query<{ count: number }>(
+    `select count(*)::int as count
+     from account
+     where parent_account_id = $1 and closed_at is null`,
+    [input.accountId],
+  );
+  const usedSeats = seats.rows[0]?.count ?? 0;
+
+  const storage = await options.pool.query<{ storage_bytes: string }>(
+    `select coalesce(sum(ua.bytes), 0)::text as storage_bytes
+     from user_asset ua
+     join event e on e.event_uuid = ua.event_uuid
+     join account a on a.id = e.owner_uuid
+     where a.parent_account_id = $1
+       and ua.deleted = 0`,
+    [input.accountId],
+  );
+  const usedStorageBytes = Number(storage.rows[0]?.storage_bytes ?? 0);
+
+  if (usedSeats > target.seats || usedStorageBytes > target.storageBytes) {
+    return reply.code(400).send({
+      error: "downgrade_limits_exceeded",
+      used_seats: usedSeats,
+      seat_cap: target.seats,
+      used_storage_bytes: usedStorageBytes,
+      storage_cap_bytes: target.storageBytes,
+    });
+  }
+
+  let refundPence = 0;
+  if (input.billingInterval === "annual") {
+    if (!input.periodStart || !input.periodEnd) {
+      return reply.code(400).send({ error: "period_missing" });
+    }
+    const computed = agencyBundleDowngradeRefundPenceInclusive({
+      fromSize: input.fromSize,
+      toSize: input.toSize,
+      periodStart: input.periodStart,
+      periodEnd: input.periodEnd,
+    });
+    if (computed === null) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    refundPence = computed;
+  }
+
+  const checkoutId = crypto.randomUUID();
+  const sessionKey = `downgrade_${checkoutId}`;
+
+  if (refundPence > 0) {
+    if (!input.subscriptionId) {
+      return reply.code(400).send({ error: "billing_subscription_missing" });
+    }
+    try {
+      await input.stripe.refundSubscriptionCredit({
+        subscriptionId: input.subscriptionId,
+        amountPence: refundPence,
+        idempotencyKey: `agency-downgrade-refund/${input.accountId}/${checkoutId}`,
+      });
+    } catch {
+      return reply.code(502).send({ error: "refund_failed" });
+    }
+  }
+
+  if (input.subscriptionId) {
+    try {
+      const updated = await input.stripe.updateSubscriptionPrice({
+        subscriptionId: input.subscriptionId,
+        amountPence: agencyBundleUnitAmountPenceInclusive(input.toSize, input.billingInterval),
+        recurringInterval: input.billingInterval === "annual" ? "year" : "month",
+        productLabel: `Loopd Agency Bundle (${input.toSize}, ${input.billingInterval})`,
+        metadata: {
+          account_id: input.accountId,
+          bundle_size: String(input.toSize),
+          billing_interval: input.billingInterval,
+        },
+      });
+      await options.pool.query(
+        `update account
+         set bundle_size = $2,
+             stripe_price_id = $3,
+             stripe_subscription_id = $4,
+             updated_at = now()
+         where id = $1 and parent_account_id is null`,
+        [input.accountId, input.toSize, updated.priceId, updated.subscriptionId],
+      );
+    } catch {
+      return reply.code(502).send({ error: "subscription_update_failed" });
+    }
+  } else {
+    await options.pool.query(
+      `update account
+       set bundle_size = $2, updated_at = now()
+       where id = $1 and parent_account_id is null`,
+      [input.accountId, input.toSize],
+    );
+  }
+
+  await options.pool.query(
+    `insert into agency_bundle_checkout (
+       id, account_id, bundle_size, stripe_session_id, amount_pence, status,
+       billing_interval, checkout_kind, previous_bundle_size, completed_at
+     ) values ($1, $2, $3, $4, $5, 'completed', $6, 'downgrade', $7, now())`,
+    [
+      checkoutId,
+      input.accountId,
+      input.toSize,
+      sessionKey,
+      -refundPence,
+      input.billingInterval,
+      input.fromSize,
+    ],
+  );
+
+  return {
+    applied: true,
+    checkout_kind: "downgrade",
+    bundle_size: input.toSize,
+    billing_interval: input.billingInterval,
+    refund_pence: refundPence,
+  };
+}
+
 async function requireMember(
   options: BillingOptions,
   request: FastifyRequest,
   reply: FastifyReply,
+  flags: { allowBillingSuspended?: boolean } = {},
 ): Promise<Member | null> {
   if (!hasSessionCookie(request.headers.cookie)) {
     await reply.code(401).send({ error: "no_authorization" });
@@ -718,15 +1246,24 @@ async function requireMember(
     suspended: boolean;
     kind: string;
     parent_account_id: string | null;
-  }>(`select id, suspended, kind, parent_account_id from account where id = $1`, [accountId]);
+    suspension_reason: string | null;
+  }>(
+    `select id, suspended, kind, parent_account_id, suspension_reason
+     from account where id = $1`,
+    [accountId],
+  );
   const member = found.rows[0];
   if (!member) {
     await reply.code(403).send({ error: "token_invalid" });
     return null;
   }
   if (member.suspended) {
-    await reply.code(403).send({ error: "account_suspended" });
-    return null;
+    const allowBilling =
+      flags.allowBillingSuspended && member.suspension_reason === "billing";
+    if (!allowBilling) {
+      await reply.code(403).send({ error: "account_suspended" });
+      return null;
+    }
   }
   return member;
 }

@@ -107,6 +107,35 @@ export function agencyBundleUpgradeAmountPenceInclusive(input: {
   return gbpToPenceInclusive(deltaExVat);
 }
 
+/**
+ * Immediate annual downgrade refund: price delta for the remainder of the year
+ * (mirror of upgrade). Partial current month counts as fully used.
+ * Returns null when the target is not a smaller bundle.
+ */
+export function agencyBundleDowngradeRefundPenceInclusive(input: {
+  fromSize: AgencyBundleSize;
+  toSize: AgencyBundleSize;
+  periodStart: Date;
+  periodEnd: Date;
+  now?: Date;
+}): number | null {
+  if (input.toSize >= input.fromSize) {
+    return null;
+  }
+  const remaining = agencyAnnualMonthsRemaining(
+    input.periodStart,
+    input.periodEnd,
+    input.now ?? new Date(),
+  );
+  if (remaining <= 0) {
+    return 0;
+  }
+  const fromAnnual = agencyBundles[input.fromSize].monthlyGbp * agencyAnnualPaidMonths;
+  const toAnnual = agencyBundles[input.toSize].monthlyGbp * agencyAnnualPaidMonths;
+  const deltaExVat = (fromAnnual - toAnnual) * (remaining / agencyAnnualTermMonths);
+  return gbpToPenceInclusive(deltaExVat);
+}
+
 export function addAgencyAnnualPeriodEnd(periodStart: Date): Date {
   const end = new Date(periodStart.getTime());
   end.setUTCMonth(end.getUTCMonth() + agencyAnnualTermMonths);
