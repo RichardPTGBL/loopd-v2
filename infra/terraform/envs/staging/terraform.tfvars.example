@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (gitignored). Prefer TF_VAR_* / CI secrets for tokens.
+
+# After RT-124 — GitLab HTTP state for Authory staging-core
+authory_core_state_address  = "https://gitlab.com/api/v4/projects/<AUTHORY_CORE_PROJECT_ID>/terraform/state/staging-core"
+authory_core_state_username = "gitlab-ci-token"
+# authory_core_state_password via TF_VAR_authory_core_state_password or env
+
+# Optional overrides — omit to use core resource_group_name / location
+# resource_group_name = "authory-staging-core"
+# location            = "westeurope"
+postgres_server_name = "loopd-staging-pg"
+
+cloudflare_zone_id = "<CLOUDFLARE_ZONE_ID>"
+web_hostname       = "app.staging" # adjust to real Loopd zone layout
+api_hostname       = "api.staging"
+dns_proxied        = true

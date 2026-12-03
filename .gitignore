@@ -7,3 +7,16 @@ coverage
 storybook-static
 
 *storybook.log
+
+# Terraform / Kamal (Wave 4.5)
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+!**/terraform.tfvars.example
+infra/kamal/.env
+infra/kamal/secrets
+crash.*.log
+
+# macOS AppleDouble
+._*

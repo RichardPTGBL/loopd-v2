@@ -1,0 +1,60 @@
+# Loopd API — Kamal 2. Fill hosts from Authory core app_server_public_ips after RT-124.
+# Deploy: kamal deploy -c deploy.api.yml
+
+service: loopd-api
+image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "registry.gitlab.com/loopd2/loopdv2") %>/api
+
+servers:
+  web:
+    hosts:
+      - <%= ENV.fetch("LOOPD_HOST_1") %>
+    proxy:
+      host: <%= ENV.fetch("LOOPD_API_HOSTNAME") %>
+      app_port: 3001
+      healthcheck:
+        path: /health-check
+        interval: 3
+        timeout: 3
+
+registry:
+  server: <%= ENV.fetch("LOOPD_REGISTRY", "registry.gitlab.com") %>
+  username: <%= ENV.fetch("KAMAL_REGISTRY_USERNAME") %>
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+builder:
+  arch: amd64
+  dockerfile: apps/api/Dockerfile
+  context: ../..
+
+env:
+  clear:
+    NODE_ENV: production
+    PORT: "3001"
+    LOG_LEVEL: info
+  secret:
+    - DATABASE_URL
+    - VALKEY_URL
+    - BETTER_AUTH_SECRET
+    - BETTER_AUTH_URL
+    - WEB_URL
+    - PUBLIC_API_URL
+    - S3_ENDPOINT
+    - S3_BUCKET
+    - S3_ACCESS_KEY_ID
+    - S3_SECRET_ACCESS_KEY
+    - S3_REGION
+    - LOOPD_OAUTH_ISSUER
+
+accessories:
+  # Reachable on the kamal network as loopd-api-valkey (no host port publish).
+  # Set VALKEY_URL=redis://loopd-api-valkey:6379
+  valkey:
+    image: valkey/valkey:8
+    host: <%= ENV.fetch("LOOPD_HOST_1") %>
+    directories:
+      - data:/data
+    cmd: "valkey-server --appendonly yes"
+
+aliases:
+  console: app exec --interactive --reuse "bash"
