@@ -63,5 +63,13 @@ export {
 } from "./guest-fields";
 export type { GuestAnswers, GuestField, GuestFieldType } from "./guest-fields";
 
-export { limitsFor, planConfig } from "./plan-config";
-export type { PlanLimits, PlanName } from "./plan-config";
+export {
+  isPaidPlan,
+  limitsFor,
+  planConfig,
+  planPrices,
+  planRank,
+  planUnitAmountPenceInclusive,
+  planVatRate,
+} from "./plan-config";
+export type { PaidPlanName, PlanLimits, PlanName, PlanPrice } from "./plan-config";

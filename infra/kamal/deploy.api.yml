@@ -45,6 +45,9 @@ env:
     - S3_SECRET_ACCESS_KEY
     - S3_REGION
     - LOOPD_OAUTH_ISSUER
+    - STRIPE_SECRET_KEY
+    - STRIPE_WEBHOOK_SECRET
+    - STRIPE_PUBLISHABLE_KEY
 
 accessories:
   # Reachable on the kamal network as loopd-api-valkey (no host port publish).

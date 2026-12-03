@@ -52,6 +52,9 @@ export function EventHome({ eventId }: { eventId: string }) {
         <Link href={`/events/${eventId}/settings`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
           Settings
         </Link>
+        <Link href={`/events/${eventId}/upgrade`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
+          Plans
+        </Link>
         <Link href={`/events/${eventId}/wall`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
           Photo wall
         </Link>

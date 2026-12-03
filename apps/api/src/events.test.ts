@@ -27,7 +27,7 @@ test.before(async () => {
 
 test.beforeEach(async () => {
   await pool.query(
-    `truncate table event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
+    `truncate table event_plan_checkout, event_guest, event_audit, event_invite, oauth_access_token, oauth_grant, oauth_code, oauth_client, event_editor, user_asset, event_folder, event, account, auth_session, auth_account, auth_verification, auth_user cascade`,
   );
   await pool.query(`insert into account (id, account_name) values ($1, 'Owner'), ($2, 'Editor')`, [
     ownerId,
@@ -151,7 +151,8 @@ test("upload stores a photo under the account prefix and rejects the cap", async
     payload: { ids: [saved.id] },
   });
   assert.deepEqual(removed.json().deleted, [saved.id]);
-  assert.equal(await store.get(saved.object_key), null);
+  // Soft-delete keeps the object until the retention worker purges it.
+  assert.ok(await store.get(saved.object_key));
 
   const again = await upload(app, owner, event.event_id, photo);
   assert.equal(again.statusCode, 201);

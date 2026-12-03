@@ -19,8 +19,11 @@ No product values are still unset. The decisions below are already made and are 
 
 ## Known v1 gaps that v2 does not copy
 
-- The upgrade Continue button does not contact Stripe. v2 takes payment and then changes `event_level`.
 - `main` in both v1 repositories is not the product.
 - The shared v1 backend mixes Authory books with Loopd events. Loopd v2 keeps only the events, the user scheme, and the object-library scheme.
 - A model comment says the public event id is 6 digits. The generator emits 8 lowercase letters and digits. v2 follows the generator.
 - Analytics and priority support are labels in v1. They are not part of v2.
+
+## Nits / follow-ups
+
+- **NIT (billing):** Plus → Pro Checkout currently charges the full Pro price (incl. VAT). It should charge only the **pro-rata increase** (Pro minus Plus already paid on that event), not the whole Pro amount again. Wave 4 ships full Pro; fix before treating upgrades as production-correct.

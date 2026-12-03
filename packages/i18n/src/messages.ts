@@ -8,6 +8,7 @@ export type MessageKey =
   | "nav.photos"
   | "nav.upload"
   | "nav.settings"
+  | "nav.plans"
   | "nav.wall"
   | "language.label"
   | "common.save"
@@ -62,6 +63,7 @@ const en: Catalog = {
   "nav.photos": "Photos & Videos",
   "nav.upload": "Upload",
   "nav.settings": "Settings",
+  "nav.plans": "Plans",
   "nav.wall": "Photo wall",
   "language.label": "Language",
   "common.save": "Save",
@@ -116,6 +118,7 @@ const de: Catalog = {
   "nav.photos": "Fotos & Videos",
   "nav.upload": "Hochladen",
   "nav.settings": "Einstellungen",
+  "nav.plans": "Tarife",
   "nav.wall": "Fotowand",
   "language.label": "Sprache",
   "common.save": "Speichern",
@@ -170,6 +173,7 @@ const ar: Catalog = {
   "nav.photos": "الصور والفيديو",
   "nav.upload": "رفع",
   "nav.settings": "الإعدادات",
+  "nav.plans": "الخطط",
   "nav.wall": "جدار الصور",
   "language.label": "اللغة",
   "common.save": "حفظ",
