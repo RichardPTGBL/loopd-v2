@@ -129,7 +129,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       accountId,
     });
     return reply
-      .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+      .header("set-cookie", [clearSessionCookie(), ...clearBetterAuthCookie()])
       .code(204)
       .send();
   });
@@ -194,7 +194,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     });
     if (!accountId) {
       return reply
-        .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+        .header("set-cookie", [clearSessionCookie(), ...clearBetterAuthCookie()])
         .code(403)
         .send({ error: "token_invalid" });
     }
@@ -208,7 +208,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       }
     }
     return reply
-      .header("set-cookie", [clearSessionCookie(), clearBetterAuthCookie()])
+      .header("set-cookie", [clearSessionCookie(), ...clearBetterAuthCookie()])
       .code(204)
       .send();
   });

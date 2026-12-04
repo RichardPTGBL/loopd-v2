@@ -1,4 +1,4 @@
-/** UUIDv7 (time-ordered). Matches Authory's generateId choice for Better Auth. */
+/** UUIDv7 (time-ordered). RFC 9562: version nibble is octet 6, variant bits are octet 8. */
 export function newId(now = Date.now()): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -10,7 +10,7 @@ export function newId(now = Date.now()): string {
   bytes[4] = Number((ms >> 8n) & 0xffn);
   bytes[5] = Number(ms & 0xffn);
   bytes[6] = (bytes[6]! & 0x0f) | 0x70;
-  bytes[7] = (bytes[7]! & 0x3f) | 0x80;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

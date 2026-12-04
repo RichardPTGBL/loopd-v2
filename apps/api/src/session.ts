@@ -6,6 +6,13 @@ const legacyCookieName = "loopd_account";
 const betterAuthCookieName = "loopd.session";
 const twelveHoursMs = 12 * 60 * 60 * 1000;
 
+/** Better Auth prefixes the configured name when the base URL is https. */
+const betterAuthCookieNames = [
+  betterAuthCookieName,
+  `__Secure-${betterAuthCookieName}`,
+  `__Host-${betterAuthCookieName}`,
+];
+
 type SessionPayload = {
   accountId: string;
   exp: number;
@@ -13,8 +20,7 @@ type SessionPayload = {
 
 export function hasSessionCookie(cookieHeader: string | undefined): boolean {
   return (
-    readCookie(cookieHeader, betterAuthCookieName) !== null ||
-    readCookie(cookieHeader, legacyCookieName) !== null
+    hasBetterAuthCookie(cookieHeader) || readCookie(cookieHeader, legacyCookieName) !== null
   );
 }
 
@@ -73,7 +79,7 @@ export async function resolveAccountId(options: {
   sessionSecret: string;
   auth?: LoopdAuth;
 }): Promise<string | null> {
-  if (options.auth && readCookie(options.cookieHeader, betterAuthCookieName)) {
+  if (options.auth && hasBetterAuthCookie(options.cookieHeader)) {
     const session = await options.auth.api.getSession({
       headers: requestHeaders(options.cookieHeader),
     });
@@ -93,8 +99,16 @@ export function clearSessionCookie(): string {
   return `${legacyCookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
 }
 
-export function clearBetterAuthCookie(): string {
-  return `${betterAuthCookieName}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
+export function clearBetterAuthCookie(): string[] {
+  const expired = "HttpOnly; Path=/; SameSite=Lax; Max-Age=0";
+  return [
+    `${betterAuthCookieName}=; ${expired}`,
+    `__Secure-${betterAuthCookieName}=; ${expired}; Secure`,
+  ];
+}
+
+function hasBetterAuthCookie(header: string | undefined): boolean {
+  return betterAuthCookieNames.some((name) => readCookie(header, name) !== null);
 }
 
 function readCookie(header: string | undefined, name: string): string | null {
