@@ -96,6 +96,14 @@ function BillingSuspendedGate({ children }: { children: React.ReactNode }) {
         ) {
           window.location.replace("/agency/billing");
         }
+        if (
+          account.kind === "agency" &&
+          account.suspended &&
+          account.suspension_reason === "voluntary" &&
+          !pathname.startsWith("/agency/suspended")
+        ) {
+          window.location.replace("/agency/suspended");
+        }
       })
       .catch(() => {
         /* unauthenticated screens handle their own errors */
@@ -107,8 +115,14 @@ function BillingSuspendedGate({ children }: { children: React.ReactNode }) {
 function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
   const { translate } = useLocale();
   const [isAgency, setIsAgency] = useState(false);
+  const [systemAdmin, setSystemAdmin] = useState(false);
   useEffect(() => {
-    void api<{ kind: string; suspended?: boolean; suspension_reason?: string | null }>("/account")
+    void api<{
+      kind: string;
+      suspended?: boolean;
+      suspension_reason?: string | null;
+      system_admin?: boolean;
+    }>("/account")
       .then((account) => {
         if (
           account.kind === "agency" &&
@@ -118,9 +132,21 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
           window.location.replace("/agency/billing");
           return;
         }
+        if (
+          account.kind === "agency" &&
+          account.suspended &&
+          account.suspension_reason === "voluntary"
+        ) {
+          window.location.replace("/agency/suspended");
+          return;
+        }
         setIsAgency(account.kind === "agency");
+        setSystemAdmin(account.system_admin === true);
       })
-      .catch(() => setIsAgency(false));
+      .catch(() => {
+        setIsAgency(false);
+        setSystemAdmin(false);
+      });
   }, []);
 
   return (
@@ -134,6 +160,11 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
       {isAgency ? (
         <Link href="/agency" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
           {translate("nav.agency")}
+        </Link>
+      ) : null}
+      {systemAdmin ? (
+        <Link href="/admin/payments" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
+          {translate("admin.failedPayments")}
         </Link>
       ) : null}
       <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>

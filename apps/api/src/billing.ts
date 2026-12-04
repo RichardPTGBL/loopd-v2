@@ -70,6 +70,7 @@ export type StripeBilling = {
     idempotencyKey: string;
   }): Promise<{ refundId: string }>;
   cancelSubscription(subscriptionId: string): Promise<void>;
+  cancelSubscriptionAtPeriodEnd(subscriptionId: string): Promise<void>;
   constructWebhookEvent(rawBody: Buffer | string, signature: string): {
     id: string;
     type: string;

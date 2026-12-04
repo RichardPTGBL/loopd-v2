@@ -37,6 +37,15 @@ export type MessageKey =
   | "agency.suspend"
   | "agency.restore"
   | "agency.close"
+  | "agency.suspendSelf"
+  | "agency.suspendSelfConfirm"
+  | "agency.restoreSelf"
+  | "agency.voluntarySuspended"
+  | "agency.closeSelf"
+  | "agency.closeSelfConfirm"
+  | "admin.failedPayments"
+  | "admin.failedPaymentsEmpty"
+  | "admin.closeAgency"
   | "agency.active"
   | "agency.suspended"
   | "agency.bundleFull"
@@ -94,6 +103,18 @@ const en: Catalog = {
   "agency.suspend": "Suspend",
   "agency.restore": "Restore",
   "agency.close": "Close",
+  "agency.suspendSelf": "Suspend this agency",
+  "agency.suspendSelfConfirm":
+    "Suspend this agency and its open sub-accounts? Guests and editors can still use existing events. You can restore access later.",
+  "agency.restoreSelf": "Restore agency",
+  "agency.voluntarySuspended":
+    "This agency is suspended. Open sub-accounts are suspended too. Restore access or sign out.",
+  "agency.closeSelf": "Close this agency",
+  "agency.closeSelfConfirm":
+    "Close this agency? Sub-accounts become their own Loopd accounts and keep their events. One you suspended, or one suspended after the open period ended, stays suspended. The subscription ends at the period end, with no refund.",
+  "admin.failedPayments": "Failed payments",
+  "admin.failedPaymentsEmpty": "No agencies are waiting on a failed payment.",
+  "admin.closeAgency": "Close agency",
   "agency.active": "Active",
   "agency.suspended": "Suspended",
   "agency.bundleFull": "All seats in this bundle are used.",

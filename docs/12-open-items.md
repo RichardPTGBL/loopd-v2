@@ -26,4 +26,4 @@ No product values are still unset. The decisions below are already made and are 
 
 ## Nits / follow-ups
 
-- **FOLLOW-ON (agency suspend / close):** Voluntary or admin suspension/closure of the **agency** account itself (product flows beyond **billing** delinquency in `E-15g`), including cascade rules for sub-accounts (suspend, transfer, or close), is not built. Sub-account suspend/restore/close from the agency dashboard already exists. Billing past-due suspend → delete is implemented separately. Seat downgrades with usage gates are in `E-15f`.
+- Agency suspend, restore, and close (release sub-accounts) are in `docs/work/agency-suspend-close.md`. The next product wave after that is staff admin (`docs/work/admin-role.md`), event active duration (`docs/work/event-duration.md`), and the agency management dashboard (`docs/work/agency-management-dashboard.md`).
