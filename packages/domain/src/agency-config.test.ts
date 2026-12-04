@@ -7,10 +7,17 @@ import {
   agencyBundleDowngradeRefundPenceInclusive,
   agencyBundleUnitAmountPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
+  agencyBundlePriceGbp,
   agencyBundles,
   agencyDirectoryMrrGbp,
   planVatRate,
 } from "./index";
+
+test("an agency bundle price is the amount that agency pays, not platform MRR", () => {
+  assert.equal(agencyBundlePriceGbp({ bundleSize: 5, interval: "monthly" }), 40);
+  assert.equal(agencyBundlePriceGbp({ bundleSize: 5, interval: "annual" }), 40 * agencyAnnualPaidMonths);
+  assert.equal(agencyBundlePriceGbp({ bundleSize: null, interval: "annual" }), null);
+});
 
 test("directory MRR counts monthly price and ten-twelfths of an annual bundle", () => {
   assert.equal(

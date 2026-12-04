@@ -12,6 +12,7 @@ import {
 } from "@loopd/domain";
 import { api } from "../lib/api";
 import { useLocale } from "../lib/locale";
+import { AgencyDirectory } from "./agency-directory";
 import { sessionMessage, Shell, Status } from "./shell";
 
 type SubAccount = {
@@ -50,11 +51,13 @@ function AgencyBody() {
   const [bundleSize, setBundleSize] = useState<AgencyBundleSize>(5);
   const [billingInterval, setBillingInterval] = useState<AgencyBillingInterval>("annual");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
 
   async function load() {
     const body = await api<SubAccountList>("/account/sub-accounts");
     setList(body);
     setMessage("");
+    setDirectoryRevision((revision) => revision + 1);
     if (body.bundle_size === 5 || body.bundle_size === 10 || body.bundle_size === 20) {
       setBundleSize(body.bundle_size);
     }
@@ -146,6 +149,7 @@ function AgencyBody() {
             : ""}
         </p>
       ) : null}
+      <AgencyDirectory revision={directoryRevision} />
       {checkoutState === "success" ? (
         <p className="mt-4 text-sm font-semibold text-[#0a7a3e]">
           Payment received. Bundle updates when Stripe confirms the webhook.

@@ -45,6 +45,24 @@ export function agencyDirectoryMrrGbp(input: {
   return 0;
 }
 
+/** Ex-VAT price of this agency's own bundle. Annual is ten months paid, not the platform MRR. */
+export function agencyBundlePriceGbp(input: {
+  bundleSize: number | null;
+  interval: string | null;
+}): number | null {
+  const bundle = input.bundleSize === null ? null : agencyBundleFor(input.bundleSize);
+  if (!bundle) {
+    return null;
+  }
+  if (input.interval === "monthly") {
+    return bundle.monthlyGbp;
+  }
+  if (input.interval === "annual") {
+    return bundle.monthlyGbp * agencyAnnualPaidMonths;
+  }
+  return null;
+}
+
 export function agencyBundleFor(size: number): AgencyBundle | null {
   if (size === 5 || size === 10 || size === 20) {
     return agencyBundles[size];
