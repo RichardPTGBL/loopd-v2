@@ -8,8 +8,48 @@ import {
   agencyBundleUnitAmountPenceInclusive,
   agencyBundleUpgradeAmountPenceInclusive,
   agencyBundles,
+  agencyDirectoryMrrGbp,
   planVatRate,
 } from "./index";
+
+test("directory MRR counts monthly price and ten-twelfths of an annual bundle", () => {
+  assert.equal(
+    agencyDirectoryMrrGbp({
+      bundleSize: 5,
+      interval: "monthly",
+      stripeSubscriptionId: "sub",
+      suspensionReason: null,
+    }),
+    40,
+  );
+  assert.equal(
+    agencyDirectoryMrrGbp({
+      bundleSize: 5,
+      interval: "annual",
+      stripeSubscriptionId: "sub",
+      suspensionReason: "voluntary",
+    }),
+    (40 * agencyAnnualPaidMonths) / 12,
+  );
+  assert.equal(
+    agencyDirectoryMrrGbp({
+      bundleSize: 5,
+      interval: "monthly",
+      stripeSubscriptionId: "sub",
+      suspensionReason: "billing",
+    }),
+    0,
+  );
+  assert.equal(
+    agencyDirectoryMrrGbp({
+      bundleSize: 5,
+      interval: "monthly",
+      stripeSubscriptionId: null,
+      suspensionReason: null,
+    }),
+    0,
+  );
+});
 
 test("annual checkout charges ten months (two free)", () => {
   const monthly = agencyBundleUnitAmountPenceInclusive(5, "monthly");
