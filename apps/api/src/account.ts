@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { Pool } from "./db";
 import { avatarKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
+import { grantAdminFromOpenInvite } from "./admin-role";
 import type { LoopdAuth } from "./auth/create-auth";
+import type { AuthMessaging } from "./auth/messaging";
+import { escapeHtml } from "./auth/messaging";
+import { newId } from "./auth/id";
 import { requestHeaders } from "./auth/cookies";
 import type { StripeBilling } from "./billing";
 import { purgeAccountResources } from "./retention";
@@ -46,7 +50,7 @@ type AccountRow = {
   billing_delete_marked_at: Date | null;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
-  system_admin: boolean;
+  role: "user" | "admin" | "designer";
   closed_at: Date | null;
 };
 
@@ -56,6 +60,8 @@ export type AccountOptions = {
   objectStore: ObjectStore;
   auth?: LoopdAuth;
   stripe?: StripeBilling | null;
+  messaging?: AuthMessaging;
+  webUrl?: string;
 };
 
 export function registerAccount(app: FastifyInstance, options: AccountOptions) {
@@ -101,7 +107,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
        returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                  parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                  bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
+                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
@@ -116,7 +122,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
               bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at
+              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at
        from account where id = $1`,
       [accountId],
     );
@@ -365,7 +371,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
          returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                    parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                    bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
         [account.id],
       );
       await client.query(
@@ -405,7 +411,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
          returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                    parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                    bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
         [account.id],
       );
       await client.query(
@@ -455,7 +461,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
   });
 
   app.get("/admin/failed-payments", async (request, reply) => {
-    const admin = await requireSystemAdmin(options, request, reply);
+    const admin = await requireAdmin(options, request, reply);
     if (!admin) {
       return;
     }
@@ -481,7 +487,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
   });
 
   app.post("/admin/failed-payments/:accountId/close", async (request, reply) => {
-    const admin = await requireSystemAdmin(options, request, reply);
+    const admin = await requireAdmin(options, request, reply);
     if (!admin) {
       return;
     }
@@ -494,7 +500,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
               bundle_period_end, suspended, suspension_reason, billing_past_due_at,
               billing_suspended_at, billing_delete_marked_at, stripe_customer_id,
-              stripe_subscription_id, system_admin, closed_at
+              stripe_subscription_id, role, closed_at
        from account
        where id = $1 and kind = 'agency' and parent_account_id is null
          and closed_at is null and billing_past_due_at is not null`,
@@ -509,6 +515,86 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       return reply.code(502).send({ error: "stripe_cancel_failed" });
     }
     return reply.code(204).send();
+  });
+
+  app.post("/admin/invites", async (request, reply) => {
+    const admin = await requireAdmin(options, request, reply);
+    if (!admin) {
+      return;
+    }
+    const body = z.object({ email: z.email() }).safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const email = body.data.email.toLowerCase();
+    const existingAdmin = await options.pool.query<{ id: string }>(
+      `select id from account where lower(email) = $1 and role = 'admin' and closed_at is null`,
+      [email],
+    );
+    if (existingAdmin.rows[0]) {
+      return reply.code(409).send({ error: "already_admin" });
+    }
+    const inserted = await options.pool.query<{ id: string }>(
+      `insert into admin_invite (id, email, invited_by)
+       values ($1::uuid, $2, $3::uuid)
+       on conflict (email) where accepted_at is null do nothing
+       returning id`,
+      [newId(), email, admin.id],
+    );
+    const open = inserted.rows[0]
+      ? inserted.rows[0]
+      : (
+          await options.pool.query<{ id: string }>(
+            `select id from admin_invite where email = $1 and accepted_at is null`,
+            [email],
+          )
+        ).rows[0];
+    if (!open) {
+      return reply.code(500).send({ error: "internal_error" });
+    }
+    const link = `${(options.webUrl ?? "http://127.0.0.1:3000").replace(/\/$/, "")}/admin/invite`;
+    if (options.messaging) {
+      await options.messaging.sendEmail({
+        to: email,
+        subject: "You are invited to Loopd admin",
+        html: `<p><a href="${escapeHtml(link)}">Accept your Loopd admin invite</a></p>`,
+        text: `Accept your Loopd admin invite: ${link}`,
+      });
+    }
+    return reply.code(201).send({ id: open.id, email });
+  });
+
+  app.post("/admin/invites/accept", async (request, reply) => {
+    const accountId = await requireMemberAccountId(options, request, reply);
+    if (!accountId) {
+      return;
+    }
+    const member = await options.pool.query<{
+      id: string;
+      email: string | null;
+      role: AccountRow["role"];
+    }>(`select a.id, a.email, a.role from account a where a.id = $1::uuid and a.closed_at is null`, [
+      accountId,
+    ]);
+    const row = member.rows[0];
+    if (!row?.email) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (row.role === "admin") {
+      return { role: "admin", home: "/admin" };
+    }
+    const verified = await options.pool.query<{ verified: boolean }>(
+      `select "emailVerified" as verified from auth_user where id = $1`,
+      [accountId],
+    );
+    if (!verified.rows[0]?.verified) {
+      return reply.code(403).send({ error: "email_not_verified" });
+    }
+    const granted = await grantAdminFromOpenInvite(options.pool, row.email);
+    if (!granted) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    return { role: "admin", home: "/admin" };
   });
 }
 
@@ -567,7 +653,7 @@ async function closeAgencyAccount(
   }
 }
 
-async function requireSystemAdmin(
+async function requireAdmin(
   options: AccountOptions,
   request: FastifyRequest,
   reply: FastifyReply,
@@ -576,7 +662,7 @@ async function requireSystemAdmin(
   if (!account) {
     return null;
   }
-  if (!account.system_admin) {
+  if (account.role !== "admin") {
     await reply.code(403).send({ error: "forbidden" });
     return null;
   }
@@ -636,7 +722,7 @@ async function requireAccount(
     `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
             parent_account_id, bundle_size, bundle_interval, bundle_period_start,
             bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at
+            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at
      from account where id = $1`,
     [accountId],
   );
@@ -705,6 +791,6 @@ function presentAccount(account: AccountRow) {
     billing_suspended_at: account.billing_suspended_at,
     billing_delete_marked_at: account.billing_delete_marked_at,
     avatar_path: account.avatar_key ? "/account/avatar" : null,
-    system_admin: account.system_admin === true,
+    role: account.role,
   };
 }
