@@ -480,7 +480,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
        where kind = 'agency'
          and parent_account_id is null
          and closed_at is null
-         and billing_past_due_at is not null
+         and (billing_past_due_at is not null or suspension_reason = 'billing')
        order by billing_past_due_at`,
     );
     return { items: rows.rows };
@@ -503,7 +503,8 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
               stripe_subscription_id, role, closed_at
        from account
        where id = $1 and kind = 'agency' and parent_account_id is null
-         and closed_at is null and billing_past_due_at is not null`,
+         and closed_at is null
+         and (billing_past_due_at is not null or suspension_reason = 'billing')`,
       [params.data.accountId],
     );
     const target = found.rows[0];
@@ -598,9 +599,17 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
   });
 }
 
-async function closeAgencyAccount(
+export type AgencyCloseAccount = {
+  id: string;
+  closed_at: Date | null;
+  stripe_subscription_id: string | null;
+  suspension_reason: string | null;
+  bundle_period_end: Date | null;
+};
+
+export async function closeAgencyAccount(
   options: AccountOptions,
-  account: AccountRow,
+  account: AgencyCloseAccount,
 ): Promise<"closed" | "not_found" | "stripe_cancel_failed"> {
   if (account.closed_at) {
     return "not_found";

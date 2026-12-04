@@ -47,6 +47,7 @@ type PublicEvent = {
   album_rights: number;
   guest_download: boolean;
   public_upload: boolean;
+  event_status: string;
   wall_opacity: number;
   wall_blur: number;
   remove_branding: boolean;
@@ -163,6 +164,9 @@ export function registerGuest(app: FastifyInstance, options: GuestOptions) {
     }
     if (event.album_rights === 2) {
       return reply.code(403).send({ error: "forbidden" });
+    }
+    if (event.event_status === "scheduled" || event.event_status === "suspended" || event.event_status === "cancelled") {
+      return reply.code(403).send({ error: "event_not_accepting_uploads" });
     }
     if (!request.isMultipart()) {
       return reply.code(400).send({ error: "invalid_request" });
@@ -292,7 +296,8 @@ async function loadPublicEvent(pool: Pool, eventId: string): Promise<PublicEvent
             image_seconds, video_seconds, side_images, qr_code, video_sound, captions, approval_needed,
             photos_allowed, videos_allowed, text_posts_allowed, album_rights, guest_download, public_upload,
             wall_opacity, wall_blur, remove_branding, welcome_title, welcome_description, welcome_submit,
-            guest_consent_message, guest_terms_link, guest_require_consent, custom_datafields
+            guest_consent_message, guest_terms_link, guest_require_consent, custom_datafields,
+            event_status
      from event where event_id = $1`,
     [eventId],
   );
