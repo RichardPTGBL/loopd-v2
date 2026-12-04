@@ -60,6 +60,8 @@ env:
     - STRIPE_SECRET_KEY
     - STRIPE_WEBHOOK_SECRET
     - STRIPE_PUBLISHABLE_KEY
+    - RESEND_API_KEY
+    - RESEND_FROM_EMAIL
 
 accessories:
   # Reachable on the kamal network as loopd-api-valkey (no host port publish).
