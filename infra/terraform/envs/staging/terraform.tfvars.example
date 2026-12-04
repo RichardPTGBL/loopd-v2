@@ -13,4 +13,5 @@ postgres_server_name = "loopd-staging-pg"
 cloudflare_zone_id = "<CLOUDFLARE_ZONE_ID>"
 web_hostname       = "app.staging" # adjust to real Loopd zone layout
 api_hostname       = "api.staging"
-dns_proxied        = true
+# false on staging: DNS-only so kamal-proxy can obtain Let's Encrypt on the app host.
+dns_proxied        = false

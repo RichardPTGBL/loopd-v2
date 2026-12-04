@@ -9,6 +9,10 @@
 **/*.md
 !docs/**
 **/._*
+._*
 **/.DS_Store
+.DS_Store
+.claude
+.cursor
 coverage
 storybook-static

@@ -18,6 +18,8 @@ RUN pnpm install --frozen-lockfile
 FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# Limit workers — multi-worker page-data collection segfaults under QEMU (arm64→amd64).
+ENV NEXT_CPU_COUNT=1
 RUN pnpm --filter web build
 
 FROM node:24-bookworm-slim AS runtime
