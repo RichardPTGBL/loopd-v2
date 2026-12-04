@@ -147,6 +147,8 @@ export async function createServer(options: ServerOptions = {}) {
     objectStore,
     auth,
     stripe,
+    messaging: authMessaging,
+    webUrl,
   });
   registerGuest(app, {
     pool,

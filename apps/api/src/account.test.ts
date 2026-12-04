@@ -466,7 +466,7 @@ test("closing an agency after the open period leaves suspended sub-accounts susp
   await app.close();
 });
 
-test("a system admin lists failed payments and closes the agency", async () => {
+test("a staff admin lists failed payments and closes the agency", async () => {
   const subId = "44444444-4444-4444-8444-444444444444";
   await pool.query(
     `update account
@@ -495,7 +495,7 @@ test("a system admin lists failed payments and closes the agency", async () => {
     headers: { cookie: cookie(ownerId) },
   });
   assert.equal(denied.statusCode, 403);
-  await pool.query(`update account set system_admin = true where id = $1`, [ownerId]);
+  await pool.query(`update account set role = 'admin' where id = $1`, [ownerId]);
   const listed = await app.inject({
     method: "GET",
     url: "/admin/failed-payments",

@@ -43,6 +43,10 @@ export type MessageKey =
   | "agency.voluntarySuspended"
   | "agency.closeSelf"
   | "agency.closeSelfConfirm"
+  | "admin.title"
+  | "admin.invite"
+  | "admin.inviteEmail"
+  | "admin.inviteSent"
   | "admin.failedPayments"
   | "admin.failedPaymentsEmpty"
   | "admin.closeAgency"
@@ -112,6 +116,10 @@ const en: Catalog = {
   "agency.closeSelf": "Close this agency",
   "agency.closeSelfConfirm":
     "Close this agency? Sub-accounts become their own Loopd accounts and keep their events. One you suspended, or one suspended after the open period ended, stays suspended. The subscription ends at the period end, with no refund.",
+  "admin.title": "Admin",
+  "admin.invite": "Invite an admin",
+  "admin.inviteEmail": "Email",
+  "admin.inviteSent": "Invite sent. They finish sign-up and email verification, or accept if they already have an account.",
   "admin.failedPayments": "Failed payments",
   "admin.failedPaymentsEmpty": "No agencies are waiting on a failed payment.",
   "admin.closeAgency": "Close agency",
