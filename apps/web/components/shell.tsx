@@ -115,13 +115,13 @@ function BillingSuspendedGate({ children }: { children: React.ReactNode }) {
 function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
   const { translate } = useLocale();
   const [isAgency, setIsAgency] = useState(false);
-  const [systemAdmin, setSystemAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     void api<{
       kind: string;
       suspended?: boolean;
       suspension_reason?: string | null;
-      system_admin?: boolean;
+      role?: string;
     }>("/account")
       .then((account) => {
         if (
@@ -141,11 +141,11 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
           return;
         }
         setIsAgency(account.kind === "agency");
-        setSystemAdmin(account.system_admin === true);
+        setIsAdmin(account.role === "admin");
       })
       .catch(() => {
         setIsAgency(false);
-        setSystemAdmin(false);
+        setIsAdmin(false);
       });
   }, []);
 
@@ -162,9 +162,9 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
           {translate("nav.agency")}
         </Link>
       ) : null}
-      {systemAdmin ? (
-        <Link href="/admin/payments" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-          {translate("admin.failedPayments")}
+      {isAdmin ? (
+        <Link href="/admin" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
+          {translate("admin.title")}
         </Link>
       ) : null}
       <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>

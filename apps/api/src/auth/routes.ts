@@ -13,6 +13,7 @@ import {
 } from "@loopd/domain";
 import { APIError } from "better-auth/api";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { grantAdminFromOpenInvite, homeForRole } from "../admin-role";
 import type { Pool } from "../db";
 import { clearSessionCookie } from "../session";
 import { forwardSetCookies, mergeCookies, requestHeaders } from "./cookies";
@@ -195,11 +196,15 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
     }
     try {
       if ("token" in body.data) {
-        const { headers } = await auth.api.verifyEmail({
+        const verified = await auth.api.verifyEmail({
           returnHeaders: true,
           query: { token: body.data.token },
         });
-        forwardSetCookies(reply, headers);
+        forwardSetCookies(reply, verified.headers);
+        const email = emailFromVerify(verified.response);
+        if (email) {
+          await grantAdminFromOpenInvite(pool, email);
+        }
         return reply.send({ ok: true });
       }
       const { headers } = await auth.api.verifyEmailOTP({
@@ -207,6 +212,7 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
         body: { email: body.data.email, otp: body.data.code },
       });
       forwardSetCookies(reply, headers);
+      await grantAdminFromOpenInvite(pool, body.data.email);
       return reply.send({ ok: true });
     } catch (error) {
       return sendAuthError(reply, error, { defaultStatus: 400 });
@@ -437,6 +443,20 @@ function rateOk(
   return true;
 }
 
+function emailFromVerify(response: unknown): string | null {
+  if (!response || typeof response !== "object") {
+    return null;
+  }
+  const record = response as { user?: { email?: string }; email?: string };
+  if (typeof record.user?.email === "string") {
+    return record.user.email;
+  }
+  if (typeof record.email === "string") {
+    return record.email;
+  }
+  return null;
+}
+
 function sendAuthError(
   reply: FastifyReply,
   error: unknown,
@@ -491,12 +511,19 @@ async function presentSession(
     accounts.rows.find((row) => row.id === activeId) ??
     accounts.rows.find((row) => row.id === session.user.id) ??
     null;
+  const member = await pool.query<{ role: string }>(
+    `select role from account where id = $1::uuid`,
+    [session.user.id],
+  );
+  const home = homeForRole(member.rows[0]?.role);
   return {
+    home,
     user: {
       id: session.user.id,
       email: session.user.email,
       name: session.user.name,
       email_verified: session.user.emailVerified,
+      role: member.rows[0]?.role ?? "user",
     },
     account: active
       ? {

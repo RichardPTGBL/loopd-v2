@@ -73,11 +73,11 @@ export function MemberAuth({
                 router.push(`/sign-in?next=${encodeURIComponent(safeNext)}`);
                 return;
               }
-              await api("/auth/sign-in/password", {
+              const session = await api<{ home?: string }>("/auth/sign-in/password", {
                 method: "POST",
                 body: JSON.stringify({ email, password }),
               });
-              router.push(safeNext);
+              router.push(safeNext === "/events" && session.home === "/admin" ? "/admin" : safeNext);
             } catch (error) {
               const status = (error as { status?: number }).status;
               const text = error instanceof Error ? error.message : "request_failed";

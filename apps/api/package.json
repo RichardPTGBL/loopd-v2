@@ -18,6 +18,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "seed:s367": "tsx src/seed-s367.ts",
+    "seed:admin": "tsx src/seed-admin.ts",
     "test": "LOG_LEVEL=silent tsx --test --test-concurrency=1 src/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
