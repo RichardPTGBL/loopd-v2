@@ -84,7 +84,7 @@ LOOPD_OAUTH_CLIENT_ID=
 LOOPD_OAUTH_CLIENT_SECRET=
 ```
 
-- [ ] Staging credentials handed to Authory for **S-367**
+- [x] Staging credentials handed to Authory for **S-367** (4 Dec 2026). Authory testing is in progress
 - [ ] Prod credentials rotated into Authory secrets when going live
 - [ ] Revoke endpoint tested (Authory Disconnect + Loopd-side revoke)
 
@@ -139,9 +139,9 @@ Exact names are Loopd’s choice; keep Authory’s `LOOPD_*` names stable for th
 Pre-staging (Wave 3.5): local dry-run and template live in-repo.
 
 - Local dry-run: [`docs/work/S367-local-dry-run.md`](../work/S367-local-dry-run.md) + `pnpm seed:s367`
-- Handoff template (local filled / staging TBD): [`docs/work/S367-handoff-template.md`](../work/S367-handoff-template.md)
+- Handoff template: [`docs/work/S367-handoff-template.md`](../work/S367-handoff-template.md)
 
-Deliver to Authory (staging = Wave 5 after 4.5):
+Delivered to Authory on 4 Dec 2026. Authory S-367 testing is in progress. Staging values:
 
 1. `LOOPD_API_URL` (staging)
 2. `LOOPD_OAUTH_CLIENT_ID` / `LOOPD_OAUTH_CLIENT_SECRET`
@@ -156,5 +156,5 @@ Deliver to Authory (staging = Wave 5 after 4.5):
 | | |
 | --- | --- |
 | Created | 2 Dec 2026 |
-| Updated | 4 Dec 2026 — staging hostnames, Kamal, and shared media bucket |
+| Updated | 4 Dec 2026 — staging handoff delivered; Authory S-367 testing in progress |
 | Update when | Hostnames, TTL, or env var names change |
