@@ -6,6 +6,9 @@ export type EventItem = {
   event_level: string;
   created_at: string;
   role: "owner" | "editor";
+  event_status?: string;
+  event_start_at?: string | null;
+  event_end_at?: string | null;
 };
 
 export type MediaItem = {

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { guestFieldsSchema, limitsFor, type GuestField, type PlanLimits } from "@loopd/domain";
+import { addUtcDays, eventActiveDays, guestFieldsSchema, limitsFor, type GuestField, type PlanLimits } from "@loopd/domain";
 import { z } from "zod";
 import type { Pool } from "./db";
 import {
@@ -111,6 +111,9 @@ type EventRole = {
   event_date: string | null;
   event_type: string;
   event_level: string;
+  event_status: string;
+  event_start_at: Date | null;
+  event_end_at: Date | null;
   locale: string;
   theme_colour: string;
   theme_shade: boolean;
@@ -187,22 +190,33 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     }
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
+        const startAt = new Date();
+        const endAt = addUtcDays(startAt, eventActiveDays.free);
         const created = await options.pool.query<{
           event_uuid: string;
           event_id: string;
           event_name: string;
           event_date: string | null;
           event_level: string;
+          event_status: string;
+          event_start_at: Date;
+          event_end_at: Date;
         }>(
-          `insert into event (event_uuid, owner_uuid, event_id, event_name, event_date)
-           values ($1, $2, $3, $4, $5)
-           returning event_uuid, event_id, event_name, event_date, event_level`,
+          `insert into event (
+             event_uuid, owner_uuid, event_id, event_name, event_date,
+             event_start_at, event_end_at, event_status
+           )
+           values ($1, $2, $3, $4, $5, $6, $7, 'active')
+           returning event_uuid, event_id, event_name, event_date, event_level,
+                     event_status, event_start_at, event_end_at`,
           [
             crypto.randomUUID(),
             member.id,
             newPublicId(),
             body.data.event_name,
             body.data.event_date ?? null,
+            startAt.toISOString(),
+            endAt.toISOString(),
           ],
         );
         return reply.code(201).send(created.rows[0]);
@@ -221,6 +235,7 @@ export function registerProduct(app: FastifyInstance, options: ProductOptions) {
     }
     const events = await options.pool.query(
       `select e.event_uuid, e.event_id, e.event_name, e.event_date, e.event_level, e.created_at,
+              e.event_status, e.event_start_at, e.event_end_at,
               case when e.owner_uuid = $1 then 'owner' else 'editor' end as role
        from event e
        where e.owner_uuid = $1
@@ -1459,7 +1474,8 @@ async function loadEvent(
   accountId: string,
 ): Promise<EventRole | "missing" | "forbidden"> {
   const found = await pool.query<Omit<EventRole, "role">>(
-    `select event_uuid, owner_uuid, event_id, event_name, event_date, event_type, event_level, locale,
+    `select event_uuid, owner_uuid, event_id, event_name, event_date, event_type, event_level,
+            event_status, event_start_at, event_end_at, locale,
             theme_colour, theme_shade, image_seconds, video_seconds, side_images, qr_code, video_sound,
             captions, approval_needed, photos_allowed, videos_allowed, text_posts_allowed, album_rights,
             guest_download, public_upload, wall_opacity, wall_blur, remove_branding,

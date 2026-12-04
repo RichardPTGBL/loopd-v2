@@ -36,6 +36,13 @@ export function EventHome({ eventId }: { eventId: string }) {
           <p className="mb-3 text-sm">Made with Loopd</p>
           <h1 className="text-3xl font-bold">{event?.event_name ?? "Event"}</h1>
           {event ? <p className="mt-2 text-sm uppercase tracking-wide">{event.event_level} plan</p> : null}
+          {event?.event_status === "scheduled" && event.event_start_at ? (
+            <p className="mt-2 text-sm">Starts {new Date(event.event_start_at).toLocaleDateString()}</p>
+          ) : null}
+          {event?.event_status === "active" && event.event_end_at ? (
+            <p className="mt-2 text-sm">Ends {new Date(event.event_end_at).toLocaleDateString()}</p>
+          ) : null}
+          {event?.event_status === "suspended" ? <p className="mt-2 text-sm">Suspended</p> : null}
           <Link
             href={`/events/${eventId}/upload`}
             className="mt-6 inline-flex rounded-lg bg-[#3D38F5] px-6 py-3 font-semibold"

@@ -80,6 +80,10 @@ export {
 export type { GuestAnswers, GuestField, GuestFieldType } from "./guest-fields";
 
 export {
+  addUtcDays,
+  eventActiveDays,
+  eventDeletionDelayDays,
+  isLaterUtcDate,
   isPaidPlan,
   limitsFor,
   planConfig,
@@ -90,5 +94,9 @@ export {
   planVatRate,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
+  timeAddon,
+  timeAddonFor,
+  timeAddonUnitAmountPenceInclusive,
+  utcMidnight,
 } from "./plan-config";
 export type { PaidPlanName, PlanLimits, PlanName, PlanPrice } from "./plan-config";

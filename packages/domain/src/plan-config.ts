@@ -107,3 +107,61 @@ export const storageAddon = {
 export function storageAddonUnitAmountPenceInclusive(): number {
   return Math.round(storageAddon.amountGbpExVat * (1 + planVatRate) * 100);
 }
+
+/** Active days from the start date. Free cannot be bought for a later start. */
+export const eventActiveDays: Record<PlanName, number> = {
+  free: 7,
+  plus: 30,
+  pro: 90,
+};
+
+/** Days after event_end_at before the event and its media are deleted. */
+export const eventDeletionDelayDays = 7;
+
+export const timeAddon: Record<PlanName, { days: number; amountGbpExVat: number; label: string }> = {
+  free: { days: 14, amountGbpExVat: 20, label: "Loopd Time Add-on" },
+  plus: { days: 14, amountGbpExVat: 20, label: "Loopd Time Add-on" },
+  pro: { days: 30, amountGbpExVat: 30, label: "Loopd Time Add-on" },
+};
+
+export function addUtcDays(start: Date, days: number): Date {
+  const end = new Date(start.getTime());
+  end.setUTCDate(end.getUTCDate() + days);
+  return end;
+}
+
+/** UTC midnight for a calendar date. Returns null when the date is not a real day. */
+export function utcMidnight(day: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    return null;
+  }
+  const date = new Date(`${day}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
+    return null;
+  }
+  return date;
+}
+
+/** A later start is a UTC calendar day after today. */
+export function isLaterUtcDate(day: string, now = new Date()): boolean {
+  const date = utcMidnight(day);
+  if (!date) {
+    return false;
+  }
+  return day > now.toISOString().slice(0, 10);
+}
+
+export function timeAddonFor(level: string): { days: number; amountGbpExVat: number; label: string } | null {
+  if (level === "free" || level === "plus" || level === "pro") {
+    return timeAddon[level];
+  }
+  return null;
+}
+
+export function timeAddonUnitAmountPenceInclusive(level: string): number | null {
+  const addon = timeAddonFor(level);
+  if (!addon) {
+    return null;
+  }
+  return Math.round(addon.amountGbpExVat * (1 + planVatRate) * 100);
+}
