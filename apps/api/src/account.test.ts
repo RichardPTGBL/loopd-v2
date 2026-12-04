@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
+import type { StripeBilling } from "./billing";
 import { createServer } from "./server";
 import { createPool, migrate } from "./db";
 import { createMemoryStore } from "./objects";
@@ -255,6 +256,283 @@ test("an agency creates sub-accounts up to the bundle and can suspend, restore, 
     headers: { cookie: owner },
   });
   assert.equal(denied.statusCode, 403);
+  await app.close();
+});
+
+test("an agency suspends itself, cascades open sub-accounts, and restores only that cascade", async () => {
+  const openId = "33333333-3333-4333-8333-333333333333";
+  const heldId = "44444444-4444-4444-8444-444444444444";
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id)
+     values ($1, 'Open client', 'owner', $3), ($2, 'Held client', 'owner', $3)`,
+    [openId, heldId, agencyId],
+  );
+  await pool.query(`update account set suspended = true where id = $1`, [heldId]);
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore() });
+  const agency = cookie(agencyId);
+
+  const suspended = await app.inject({
+    method: "POST",
+    url: "/account/suspend",
+    headers: { cookie: agency },
+  });
+  assert.equal(suspended.statusCode, 200);
+  assert.equal(suspended.json().suspension_reason, "voluntary");
+
+  const rows = await pool.query<{ id: string; suspended: boolean; suspension_reason: string | null }>(
+    `select id, suspended, suspension_reason from account where id = any($1::uuid[])`,
+    [[openId, heldId]],
+  );
+  const open = rows.rows.find((row) => row.id === openId);
+  const held = rows.rows.find((row) => row.id === heldId);
+  assert.equal(open?.suspended, true);
+  assert.equal(open?.suspension_reason, "parent");
+  assert.equal(held?.suspended, true);
+  assert.equal(held?.suspension_reason, null);
+
+  const ownerDenied = await app.inject({
+    method: "POST",
+    url: "/account/suspend",
+    headers: { cookie: cookie(ownerId) },
+  });
+  assert.equal(ownerDenied.statusCode, 403);
+
+  const account = await app.inject({
+    method: "GET",
+    url: "/account",
+    headers: { cookie: agency },
+  });
+  assert.equal(account.statusCode, 200);
+  assert.equal(account.json().suspension_reason, "voluntary");
+
+  const events = await app.inject({
+    method: "GET",
+    url: "/account/sub-accounts",
+    headers: { cookie: agency },
+  });
+  assert.equal(events.statusCode, 403);
+
+  const restored = await app.inject({
+    method: "POST",
+    url: "/account/restore",
+    headers: { cookie: agency },
+  });
+  assert.equal(restored.statusCode, 200);
+  assert.equal(restored.json().suspended, false);
+
+  const after = await pool.query<{ id: string; suspended: boolean; suspension_reason: string | null }>(
+    `select id, suspended, suspension_reason from account where id = any($1::uuid[])`,
+    [[openId, heldId]],
+  );
+  const openAfter = after.rows.find((row) => row.id === openId);
+  const heldAfter = after.rows.find((row) => row.id === heldId);
+  assert.equal(openAfter?.suspended, false);
+  assert.equal(openAfter?.suspension_reason, null);
+  assert.equal(heldAfter?.suspended, true);
+  assert.equal(heldAfter?.suspension_reason, null);
+  await app.close();
+});
+
+test("closing an agency releases sub-accounts and cancels Stripe at period end", async () => {
+  const openId = "55555555-5555-4555-8555-555555555555";
+  const heldId = "66666666-6666-4666-8666-666666666666";
+  const cascadedId = "99999999-9999-4999-8999-999999999999";
+  const closedId = "77777777-7777-4777-8777-777777777777";
+  const eventId = "88888888-8888-4888-8888-888888888888";
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id, suspended, suspension_reason)
+     values ($1, 'Open', 'owner', $5, false, null),
+            ($2, 'Held', 'owner', $5, true, null),
+            ($3, 'Cascaded', 'owner', $5, true, 'parent'),
+            ($4, 'Gone', 'owner', $5, true, null)`,
+    [openId, heldId, cascadedId, closedId, agencyId],
+  );
+  await pool.query(`update account set closed_at = now() where id = $1`, [closedId]);
+  await pool.query(
+    `insert into event (event_uuid, owner_uuid, event_id, event_name)
+     values ($1, $2, 'keepme01', 'Kept')`,
+    [eventId, openId],
+  );
+  await pool.query(`update account set stripe_subscription_id = 'sub_agency' where id = $1`, [
+    agencyId,
+  ]);
+  const failing = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe: {
+      async cancelSubscriptionAtPeriodEnd() {
+        throw new Error("stripe down");
+      },
+    } as StripeBilling,
+  });
+  const blocked = await failing.inject({
+    method: "POST",
+    url: "/account/close",
+    headers: { cookie: cookie(agencyId) },
+  });
+  assert.equal(blocked.statusCode, 502);
+  await failing.close();
+  const stillOpen = await pool.query<{ closed_at: Date | null }>(
+    `select closed_at from account where id = $1`,
+    [agencyId],
+  );
+  assert.equal(stillOpen.rows[0]?.closed_at, null);
+
+  const cancelled: string[] = [];
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe: {
+      async cancelSubscriptionAtPeriodEnd(id: string) {
+        cancelled.push(id);
+      },
+    } as StripeBilling,
+  });
+  const closed = await app.inject({
+    method: "POST",
+    url: "/account/close",
+    headers: { cookie: cookie(agencyId) },
+  });
+  assert.equal(closed.statusCode, 204);
+  assert.deepEqual(cancelled, ["sub_agency"]);
+  const rows = await pool.query<{
+    id: string;
+    parent_account_id: string | null;
+    suspended: boolean;
+    closed_at: Date | null;
+  }>(
+    `select id, parent_account_id, suspended, closed_at from account where id = any($1::uuid[])`,
+    [[agencyId, openId, heldId, cascadedId, closedId]],
+  );
+  const byId = new Map(rows.rows.map((row) => [row.id, row]));
+  assert.ok(byId.get(agencyId)?.closed_at);
+  assert.equal(byId.get(openId)?.parent_account_id, null);
+  assert.equal(byId.get(openId)?.suspended, false);
+  assert.equal(byId.get(heldId)?.parent_account_id, null);
+  assert.equal(byId.get(heldId)?.suspended, true);
+  assert.equal(byId.get(cascadedId)?.parent_account_id, null);
+  assert.equal(byId.get(cascadedId)?.suspended, false);
+  assert.equal(byId.get(closedId)?.parent_account_id, null);
+  assert.ok(byId.get(closedId)?.closed_at);
+  const event = await pool.query<{ owner_uuid: string }>(
+    `select owner_uuid from event where event_uuid = $1`,
+    [eventId],
+  );
+  assert.equal(event.rows[0]?.owner_uuid, openId);
+  const gone = await app.inject({
+    method: "GET",
+    url: "/account",
+    headers: { cookie: cookie(agencyId) },
+  });
+  assert.equal(gone.statusCode, 403);
+  assert.equal(gone.json().error, "account_closed");
+  await app.close();
+});
+
+test("closing an agency after the open period leaves suspended sub-accounts suspended", async () => {
+  const openId = "55555555-5555-4555-8555-555555555556";
+  const heldId = "66666666-6666-4666-8666-666666666667";
+  const cascadedId = "99999999-9999-4999-8999-999999999998";
+  await pool.query(
+    `update account set bundle_period_end = now() - interval '1 day' where id = $1`,
+    [agencyId],
+  );
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id, suspended, suspension_reason)
+     values ($1, 'Open', 'owner', $4, false, null),
+            ($2, 'Held', 'owner', $4, true, null),
+            ($3, 'Cascaded', 'owner', $4, true, 'parent')`,
+    [openId, heldId, cascadedId, agencyId],
+  );
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe: null,
+  });
+  const closed = await app.inject({
+    method: "POST",
+    url: "/account/close",
+    headers: { cookie: cookie(agencyId) },
+  });
+  assert.equal(closed.statusCode, 204);
+  const rows = await pool.query<{ id: string; suspended: boolean; parent_account_id: string | null }>(
+    `select id, suspended, parent_account_id from account where id = any($1::uuid[])`,
+    [[openId, heldId, cascadedId]],
+  );
+  const byId = new Map(rows.rows.map((row) => [row.id, row]));
+  assert.equal(byId.get(openId)?.parent_account_id, null);
+  assert.equal(byId.get(openId)?.suspended, false);
+  assert.equal(byId.get(heldId)?.suspended, true);
+  assert.equal(byId.get(cascadedId)?.suspended, true);
+  await app.close();
+});
+
+test("a system admin lists failed payments and closes the agency", async () => {
+  const subId = "44444444-4444-4444-8444-444444444444";
+  await pool.query(
+    `update account
+     set billing_past_due_at = now(), suspended = true, suspension_reason = 'billing',
+         stripe_subscription_id = 'sub_fail'
+     where id = $1`,
+    [agencyId],
+  );
+  await pool.query(
+    `insert into account (id, account_name, kind, parent_account_id, suspended, suspension_reason)
+     values ($1, 'Billed sub', 'owner', $2, true, 'parent')`,
+    [subId, agencyId],
+  );
+  const cancelled: string[] = [];
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    objectStore: createMemoryStore(),
+    stripe: {
+      async cancelSubscriptionAtPeriodEnd(id: string) {
+        cancelled.push(id);
+      },
+    } as StripeBilling,
+  });
+  const denied = await app.inject({
+    method: "GET",
+    url: "/admin/failed-payments",
+    headers: { cookie: cookie(ownerId) },
+  });
+  assert.equal(denied.statusCode, 403);
+  await pool.query(`update account set system_admin = true where id = $1`, [ownerId]);
+  const listed = await app.inject({
+    method: "GET",
+    url: "/admin/failed-payments",
+    headers: { cookie: cookie(ownerId) },
+  });
+  assert.equal(listed.statusCode, 200);
+  assert.equal(listed.json().items[0].id, agencyId);
+  const closed = await app.inject({
+    method: "POST",
+    url: `/admin/failed-payments/${agencyId}/close`,
+    headers: { cookie: cookie(ownerId) },
+  });
+  assert.equal(closed.statusCode, 204);
+  assert.deepEqual(cancelled, ["sub_fail"]);
+  const agency = await pool.query<{ closed_at: Date | null }>(
+    `select closed_at from account where id = $1`,
+    [agencyId],
+  );
+  assert.ok(agency.rows[0]?.closed_at);
+  const sub = await pool.query<{ suspended: boolean; parent_account_id: string | null }>(
+    `select suspended, parent_account_id from account where id = $1`,
+    [subId],
+  );
+  assert.equal(sub.rows[0]?.parent_account_id, null);
+  assert.equal(sub.rows[0]?.suspended, true);
+  const after = await app.inject({
+    method: "GET",
+    url: "/admin/failed-payments",
+    headers: { cookie: cookie(ownerId) },
+  });
+  assert.equal(after.json().items.length, 0);
   await app.close();
 });
 

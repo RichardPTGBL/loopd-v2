@@ -10,7 +10,7 @@ Loopd member sign-in is Loopd's own Better Auth, stored in Loopd's database. The
 
 `I-1` A member has a stable id, email, given name, family name, locale, avatar, and role.
 
-`I-2` The shared scheme includes roles `user`, `admin`, and `designer`. A new Loopd member is `user`. Loopd events are not gated on designer or admin. Those checks belong to Authory templates.
+`I-2` The shared scheme includes roles `user`, `admin`, and `designer`. A new Loopd member is `user`. Loopd staff use the scheme role `admin` for the admin pages in `docs/work/admin-role.md`. That is not Authory's template `admin`. Event access stays owner and editor. Designer checks belong to Authory templates.
 
 `I-3` Email is unique inside the Loopd pool. Account creation and confirmation follow Loopd's Better Auth, not `GET /account/confirm-user`. Sign-in is blocked until the email is verified (`requireEmailVerification: true`). Authory will use the same rule.
 

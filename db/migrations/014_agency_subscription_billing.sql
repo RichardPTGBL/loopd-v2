@@ -9,7 +9,7 @@ alter table account add column if not exists suspension_reason text;
 
 alter table account drop constraint if exists account_suspension_reason_known;
 alter table account add constraint account_suspension_reason_known
-  check (suspension_reason is null or suspension_reason in ('billing', 'parent'));
+  check (suspension_reason is null or suspension_reason in ('billing', 'parent', 'voluntary'));
 
 create unique index if not exists account_stripe_customer_unique
   on account (stripe_customer_id)

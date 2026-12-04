@@ -65,6 +65,7 @@ function mockStripe(): StripeBilling {
       return { refundId: "re_x" };
     },
     async cancelSubscription() {},
+    async cancelSubscriptionAtPeriodEnd() {},
     constructWebhookEvent(rawBody, signature) {
       assert.equal(signature, "sig_test");
       return JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));
@@ -180,7 +181,7 @@ test("invoice.paid clears delinquency and unsuspends cascaded sub-accounts", asy
   assert.equal(sub.rows[0]?.suspension_reason, null);
 });
 
-test("day 14 / 22 / 28 lifecycle steps with frozen clocks", async () => {
+test("a failed payment stays suspended and is not closed automatically", async () => {
   const suspendedAt = new Date("2026-01-01T12:00:00.000Z");
   await seedAgency({
     pastDueAt: new Date(suspendedAt.getTime() - dayMs),
@@ -191,61 +192,31 @@ test("day 14 / 22 / 28 lifecycle steps with frozen clocks", async () => {
     [agencyId, suspendedAt],
   );
   await pool.query(
-    `update account set suspended = true, suspension_reason = 'parent' where id = $1`,
-    [subId],
-  );
-  await pool.query(
     `insert into event (event_uuid, owner_uuid, event_id, event_name)
      values ('c3333333-3333-4333-8333-333333333333', $1, 'lifeevt1', 'Life event')`,
     [agencyId],
   );
 
   const mail = mailCapture();
-  const store = createMemoryStore();
-  let cancelled: string | null = null;
-
-  const day14 = await runAgencyBillingLifecycle({
+  await runAgencyBillingLifecycle({
     pool,
-    objectStore: store,
-    mail,
-    webUrl: "http://127.0.0.1:3000",
-    now: new Date(suspendedAt.getTime() + 14 * dayMs),
-  });
-  assert.equal(day14.day14, 1);
-  assert.equal(mail.sent.some((m) => m.subject.includes("deletion warning")), true);
-
-  const day22 = await runAgencyBillingLifecycle({
-    pool,
-    objectStore: store,
-    mail,
-    webUrl: "http://127.0.0.1:3000",
-    now: new Date(suspendedAt.getTime() + 22 * dayMs),
-  });
-  assert.equal(day22.day22, 1);
-  const marked = await pool.query<{ billing_delete_marked_at: Date | null }>(
-    `select billing_delete_marked_at from account where id = $1`,
-    [agencyId],
-  );
-  assert.ok(marked.rows[0]?.billing_delete_marked_at);
-
-  const day28 = await runAgencyBillingLifecycle({
-    pool,
-    objectStore: store,
+    objectStore: createMemoryStore(),
     mail,
     webUrl: "http://127.0.0.1:3000",
     now: new Date(suspendedAt.getTime() + 28 * dayMs),
-    cancelSubscription: async (id) => {
-      cancelled = id;
-    },
   });
-  assert.equal(day28.day28, 1);
-  assert.equal(cancelled, "sub_life");
-  const closed = await pool.query<{ closed_at: Date | null; account_name: string }>(
-    `select closed_at, account_name from account where id = $1`,
+  const closed = await pool.query<{ closed_at: Date | null; suspended: boolean; account_name: string }>(
+    `select closed_at, suspended, account_name from account where id = $1`,
     [agencyId],
   );
-  assert.ok(closed.rows[0]?.closed_at);
-  assert.equal(closed.rows[0]?.account_name, "Deleted");
+  assert.equal(closed.rows[0]?.closed_at, null);
+  assert.equal(closed.rows[0]?.suspended, true);
+  assert.equal(closed.rows[0]?.account_name, "Agency Co");
+  const event = await pool.query<{ event_name: string }>(
+    `select event_name from event where event_id = 'lifeevt1'`,
+  );
+  assert.equal(event.rows[0]?.event_name, "Life event");
+  assert.equal(mail.sent.some((m) => m.subject.includes("deleted")), false);
 });
 
 test("T-7 renewal reminder sends once per period", async () => {
@@ -321,4 +292,29 @@ test("billing-suspended agency can GET /account and POST reactivate portal", asy
 
   await clearAgencyBillingDelinquency(pool, agencyId);
   await app.close();
+});
+
+test("a paid invoice does not lift a voluntary agency suspension", async () => {
+  await seedAgency();
+  await pool.query(
+    `update account set suspended = true, suspension_reason = 'voluntary' where id = $1`,
+    [agencyId],
+  );
+  await pool.query(
+    `update account set suspended = true, suspension_reason = 'parent' where id = $1`,
+    [subId],
+  );
+  await clearAgencyBillingDelinquency(pool, agencyId);
+  const agency = await pool.query<{ suspended: boolean; suspension_reason: string | null }>(
+    `select suspended, suspension_reason from account where id = $1`,
+    [agencyId],
+  );
+  const sub = await pool.query<{ suspended: boolean; suspension_reason: string | null }>(
+    `select suspended, suspension_reason from account where id = $1`,
+    [subId],
+  );
+  assert.equal(agency.rows[0]?.suspended, true);
+  assert.equal(agency.rows[0]?.suspension_reason, "voluntary");
+  assert.equal(sub.rows[0]?.suspended, true);
+  assert.equal(sub.rows[0]?.suspension_reason, "parent");
 });

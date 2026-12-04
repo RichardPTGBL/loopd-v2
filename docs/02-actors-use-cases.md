@@ -8,6 +8,7 @@
 | Owner | The single owner of an account. The account holds many events. | Member account. |
 | Editor | A member invited to one event. An event can have many editors. | Member account. Inside that event they can use every feature the plan includes. They cannot create an event or delete an event. |
 | Agency | An agent account that provides owner sub-accounts in a bundle. | Its own member account. It does not become an owner or editor of those events. |
+| Admin | A Loopd staff member. Opens the admin pages in `docs/work/admin-role.md`. Does not become an owner or editor of an event by holding this role. | Member account with role `admin`. |
 | Guest | A person at an event who is not a member. | Name, email, and optional custom fields for that event. No Loopd account. |
 | Authory user | A person in Authory's own user pool. | Not a Loopd session. Linked only by the OAuth contract in document 04. |
 | System | Background workers that make event thumbnails and clean temporary uploads. | No human session. |

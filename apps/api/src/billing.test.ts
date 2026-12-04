@@ -76,6 +76,7 @@ function mockStripe(
       return { refundId: "re_test" };
     },
     async cancelSubscription() {},
+    async cancelSubscriptionAtPeriodEnd() {},
     constructWebhookEvent(rawBody, signature) {
       assert.equal(signature, "sig_test");
       return JSON.parse(typeof rawBody === "string" ? rawBody : rawBody.toString("utf8"));

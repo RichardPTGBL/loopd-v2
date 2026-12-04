@@ -220,6 +220,38 @@ function AgencyBody() {
                 : "Continue to Checkout"}
         </button>
       </section>
+      <section className="mt-8 max-w-lg rounded-md border border-[#e6e6e6] p-4">
+        <h2 className="text-base font-extrabold">{translate("agency.suspendSelf")}</h2>
+        <p className="mt-2 text-sm text-[#666666]">{translate("agency.suspendSelfConfirm")}</p>
+        <button
+          type="button"
+          className="mt-4 rounded-md border border-[#242424] px-4 py-2 text-sm font-semibold"
+          onClick={() => {
+            void api("/account/suspend", { method: "POST" })
+              .then(() => {
+                window.location.assign("/agency/suspended");
+              })
+              .catch((error: unknown) => setMessage(sessionMessage(error)));
+          }}
+        >
+          {translate("agency.suspendSelf")}
+        </button>
+        <h2 className="mt-6 text-base font-extrabold">{translate("agency.closeSelf")}</h2>
+        <p className="mt-2 text-sm text-[#666666]">{translate("agency.closeSelfConfirm")}</p>
+        <button
+          type="button"
+          className="mt-4 rounded-md border border-[#b42318] px-4 py-2 text-sm font-semibold text-[#b42318]"
+          onClick={() => {
+            void api("/account/close", { method: "POST" })
+              .then(() => {
+                window.location.assign("/sign-in");
+              })
+              .catch((error: unknown) => setMessage(sessionMessage(error)));
+          }}
+        >
+          {translate("agency.closeSelf")}
+        </button>
+      </section>
       {message ? <div className="mt-6"><Status message={message} /></div> : null}
       <form
         className="mt-8 max-w-lg"
