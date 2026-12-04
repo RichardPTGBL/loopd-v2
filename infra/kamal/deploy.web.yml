@@ -1,7 +1,13 @@
 # Loopd web (Next.js). Deploy: kamal deploy -c deploy.web.yml
+<% require "dotenv"; Dotenv.load(".env") %>
 
 service: loopd-web
-image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "registry.gitlab.com/loopd2/loopdv2") %>/web
+image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "loopd2/loopdv2") %>/web
+
+ssh:
+  user: deploy
+  keys:
+    - "~/.ssh/loopd-staging-ed25519"
 
 servers:
   web:
@@ -10,6 +16,8 @@ servers:
     proxy:
       host: <%= ENV.fetch("LOOPD_WEB_HOSTNAME") %>
       app_port: 3000
+      forward_headers: true
+      ssl: true
       healthcheck:
         path: /
         interval: 3
@@ -23,8 +31,12 @@ registry:
 
 builder:
   arch: amd64
-  dockerfile: apps/web/Dockerfile
-  context: ../..
+  # Native amd64 on staging — Next.js segfaults under local QEMU on Apple Silicon.
+  remote: ssh://loopd-staging-builder
+  local: false
+  # Prefer a clean local APFS tree (see README) — /Volumes/... AppleDouble ._* breaks buildx.
+  dockerfile: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>/apps/web/Dockerfile
+  context: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>
 
 env:
   clear:

@@ -1,8 +1,14 @@
 # Loopd API — Kamal 2. Fill hosts from Authory core app_server_public_ips after RT-124.
 # Deploy: kamal deploy -c deploy.api.yml
+<% require "dotenv"; Dotenv.load(".env") %>
 
 service: loopd-api
-image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "registry.gitlab.com/loopd2/loopdv2") %>/api
+image: <%= ENV.fetch("LOOPD_REGISTRY_IMAGE", "loopd2/loopdv2") %>/api
+
+ssh:
+  user: deploy
+  keys:
+    - "~/.ssh/loopd-staging-ed25519"
 
 servers:
   web:
@@ -11,6 +17,11 @@ servers:
     proxy:
       host: <%= ENV.fetch("LOOPD_API_HOSTNAME") %>
       app_port: 3001
+      # DNS-only (grey-cloud) so kamal-proxy can complete the Let's Encrypt HTTP-01
+      # challenge against this host. The Cloudflare API token can edit DNS but
+      # cannot create Origin CA certificates.
+      forward_headers: true
+      ssl: true
       healthcheck:
         path: /health-check
         interval: 3
@@ -24,8 +35,9 @@ registry:
 
 builder:
   arch: amd64
-  dockerfile: apps/api/Dockerfile
-  context: ../..
+  # Prefer a clean local APFS tree (see README) — /Volumes/... AppleDouble ._* breaks buildx.
+  dockerfile: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>/apps/api/Dockerfile
+  context: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>
 
 env:
   clear:
