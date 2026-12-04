@@ -9,12 +9,12 @@
 
 | Role | Local (example) | Staging | Production |
 | --- | --- | --- | --- |
-| Loopd web | `http://127.0.0.1:3xxx` | `https://…` | `https://…` |
-| Loopd API (public) | `http://127.0.0.1:3yyy` or `http://loopd-api:PORT` | `https://api.…` | `https://api.…` |
-| Loopd OAuth authorize | `{LOOPD_WEB or API}/oauth/authorize` | | |
-| Authory web | `http://127.0.0.1:3000` | Authory staging | Authory prod |
-| Authory API | `http://127.0.0.1:3001` | | |
-| Authory OAuth **redirect_uri** | Authory imports callback URL (see Authory OpenAPI `/imports/connections/callback`) | Must be pre-registered on Loopd client | |
+| Loopd web | `http://127.0.0.1:3xxx` | `https://app2.myloopd.com` | `https://…` |
+| Loopd API (public) | `http://127.0.0.1:3yyy` or `http://loopd-api:PORT` | `https://apiv2.myloopd.com` | `https://api.…` |
+| Loopd OAuth authorize | `{LOOPD_WEB or API}/oauth/authorize` | `https://apiv2.myloopd.com/oauth/authorize` | |
+| Authory web | `http://127.0.0.1:3000` | `https://staging.authory.app` | Authory prod |
+| Authory API | `http://127.0.0.1:3001` | `https://staging-api.authory.app` | |
+| Authory OAuth **redirect_uri** | Authory imports callback URL (see Authory OpenAPI `/imports/connections/callback`) | `https://staging.authory.app/imports/callback` | Must be pre-registered on Loopd client |
 
 Cloudflare (or local hosts): **different hostnames** → Loopd vs Authory origin containers. Do not path-route both apps under one hostname without an explicit edge design.
 
@@ -36,13 +36,13 @@ Illustrative service names: see foundation §7.4.
 
 Shared core first (Authory **S-392**), then Loopd stack (Wave 4.5 — `docs/work/W4.5-standalone-infra.md`):
 
-- [ ] Authory applies shared core TF and publishes outputs + state address (`loopd-core-outputs-contract.md`)
-- [ ] Loopd Terraform consumes core only — Postgres DB, Kamal join, Loopd hostnames, prefix/IAM — no mega-core in `loopdv2`
-- [ ] Kamal deploys `loopd-web`, `loopd-api`, `loopd-worker` from this repo’s images
-- [ ] Proxy / labels route by **Loopd** hostname; health checks per Loopd service
-- [ ] Secrets live in Loopd’s Kamal/secret store only
-- [ ] Independent deploy pipeline (Loopd CI ≠ Authory CI)
-- [ ] Scale Loopd workers independently of Authory sync nodes
+- [x] Authory applies shared core TF and publishes outputs + state address (`loopd-core-outputs-contract.md`)
+- [x] Loopd Terraform consumes core only — Postgres DB, Kamal join, Loopd hostnames, prefix/IAM — no mega-core in `loopdv2`
+- [x] Kamal deploys `loopd-web`, `loopd-api`, `loopd-worker` from this repo’s images
+- [x] Proxy / labels route by **Loopd** hostname; health checks per Loopd service
+- [x] Secrets live in Loopd’s Kamal/secret store only
+- [ ] Independent deploy pipeline (Loopd CI ≠ Authory CI). GitLab `build:*` jobs publish images; staging deploy is still manual Kamal
+- [x] Scale Loopd workers independently of Authory sync nodes
 
 ---
 
@@ -55,7 +55,7 @@ Shared core first (Authory **S-392**), then Loopd stack (Wave 4.5 — `docs/work
 | Write from Authory | Authory prefixes only | **Never** |
 | Write from Loopd | **Never** into Authory prefixes | Loopd prefixes only |
 
-- [ ] Confirm bucket name + credentials per env
+- [x] Confirm bucket name + credentials per env. Staging uses the shared core bucket `authory-staging-media` with Loopd writes under `loopd/accounts/…`
 - [ ] Confirm CDN / signed URL behaviour for `source_url` and `thumbnail_url`
 - [ ] If `*_requires_auth: true`, Loopd accepts `Authorization: Bearer <access_token>` on those URLs
 
@@ -156,4 +156,5 @@ Deliver to Authory (staging = Wave 5 after 4.5):
 | | |
 | --- | --- |
 | Created | 2 Dec 2026 |
+| Updated | 4 Dec 2026 — staging hostnames, Kamal, and shared media bucket |
 | Update when | Hostnames, TTL, or env var names change |
