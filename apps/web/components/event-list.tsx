@@ -14,6 +14,22 @@ export function EventList() {
   );
 }
 
+function durationLabel(event: EventItem): string {
+  if (event.event_status === "scheduled" && event.event_start_at) {
+    return `Starts ${new Date(event.event_start_at).toLocaleDateString()}`;
+  }
+  if (event.event_status === "suspended") {
+    return "Suspended";
+  }
+  if (event.event_status === "cancelled") {
+    return "Cancelled";
+  }
+  if (event.event_end_at) {
+    return `Ends ${new Date(event.event_end_at).toLocaleDateString()}`;
+  }
+  return "";
+}
+
 function EventListBody() {
   const router = useRouter();
   const { translate } = useLocale();
@@ -107,6 +123,7 @@ function EventListBody() {
                 ) : null}
               </div>
               <p className="text-sm">Event Date {event.event_date ?? "Not set"}</p>
+              <p className="mt-1 text-sm text-[#666666]">{durationLabel(event)}</p>
               <p className="mt-2 text-sm">Created on {new Date(event.created_at).toLocaleDateString()}</p>
               <button
                 type="button"

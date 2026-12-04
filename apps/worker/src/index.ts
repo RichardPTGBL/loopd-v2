@@ -1,6 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { z } from "zod";
 import { runAgencyBillingLifecycle } from "@loopd/api/agency-billing-lifecycle";
+import { runEventDuration } from "@loopd/api/event-duration";
 import { createAgencyBillingMailFromEnv } from "@loopd/api/agency-billing-mail";
 import { createPool } from "@loopd/api/db";
 import { createObjectPresignerFromEnv, createObjectStoreFromEnv } from "@loopd/api/objects";
@@ -33,6 +34,7 @@ const env = z
     RETENTION_SOFT_DELETE_TTL_MS: z.coerce.number().int().positive().default(7 * 24 * 60 * 60 * 1000),
     RETENTION_TEMP_UPLOAD_TTL_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
     AGENCY_BILLING_EVERY_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
+    EVENT_DURATION_EVERY_MS: z.coerce.number().int().positive().default(24 * 60 * 60 * 1000),
   })
   .parse(process.env);
 
@@ -114,10 +116,32 @@ await retentionQueue.upsertJobScheduler(
   },
 );
 
+const eventDuration = new Worker(
+  "event-duration",
+  async () => {
+    return runEventDuration({ pool, objectStore });
+  },
+  { connection, prefix: queuePrefix },
+);
+
 const agencyBillingQueue = new Queue("agency-billing", { connection, prefix: queuePrefix });
 await agencyBillingQueue.upsertJobScheduler(
   "agency-billing-daily",
   { every: env.AGENCY_BILLING_EVERY_MS },
+  {
+    name: "lifecycle",
+    data: {},
+    opts: {
+      removeOnComplete: 20,
+      removeOnFail: 50,
+    },
+  },
+);
+
+const eventDurationQueue = new Queue("event-duration", { connection, prefix: queuePrefix });
+await eventDurationQueue.upsertJobScheduler(
+  "event-duration-daily",
+  { every: env.EVENT_DURATION_EVERY_MS },
   {
     name: "lifecycle",
     data: {},
@@ -133,6 +157,7 @@ await Promise.all([
   videos.waitUntilReady(),
   retention.waitUntilReady(),
   agencyBilling.waitUntilReady(),
+  eventDuration.waitUntilReady(),
 ]);
 console.log("worker ready");
 
@@ -141,8 +166,10 @@ async function close() {
   await videos.close();
   await retention.close();
   await agencyBilling.close();
+  await eventDuration.close();
   await retentionQueue.close();
   await agencyBillingQueue.close();
+  await eventDurationQueue.close();
   await pool.end();
   process.exit(0);
 }

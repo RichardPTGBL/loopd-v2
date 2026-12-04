@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./agency-billing-lifecycle": "./src/agency-billing-lifecycle.ts",
+    "./event-duration": "./src/event-duration.ts",
     "./agency-billing-mail": "./src/agency-billing-mail.ts",
     "./db": "./src/db.ts",
     "./objects": "./src/objects.ts",
