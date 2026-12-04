@@ -7,12 +7,17 @@ import {
   agencyBundleUpgradeAmountPenceInclusive,
   isAgencyBillingInterval,
   isAgencyBundleSize,
+  eventActiveDays,
+  isLaterUtcDate,
   isPaidPlan,
   planPrices,
   planRank,
   planUpgradeAmountPenceInclusive,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
+  timeAddonFor,
+  timeAddonUnitAmountPenceInclusive,
+  utcMidnight,
   type AgencyBillingInterval,
   type AgencyBundle,
   type AgencyBundleSize,
@@ -89,6 +94,7 @@ type BillingOptions = {
 
 const checkoutBody = z.object({
   plan: z.enum(["plus", "pro"]),
+  start: z.union([z.literal("now"), z.iso.date()]).default("now"),
 });
 
 const agencyCheckoutBody = z.object({
@@ -121,8 +127,10 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       event_id: string;
       event_level: string;
       owner_uuid: string;
+      event_status: string;
+      event_closed_at: Date | null;
     }>(
-      `select event_uuid, event_id, event_level, owner_uuid
+      `select event_uuid, event_id, event_level, owner_uuid, event_status, event_closed_at
        from event where event_id = $1`,
       [eventId.data],
     );
@@ -133,6 +141,9 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     if (row.owner_uuid !== member.id) {
       return reply.code(403).send({ error: "forbidden" });
     }
+    if (row.event_status === "cancelled" || row.event_closed_at) {
+      return reply.code(409).send({ error: "event_cancelled" });
+    }
     const target = body.data.plan;
     if (planRank(target) <= planRank(row.event_level)) {
       return reply.code(400).send({ error: "plan_not_upgrade", current: row.event_level });
@@ -141,6 +152,10 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
     const amountPence = planUpgradeAmountPenceInclusive(row.event_level, target);
     if (amountPence === null || amountPence <= 0) {
       return reply.code(400).send({ error: "plan_not_upgrade", current: row.event_level });
+    }
+    const startAt = checkoutStartAt(body.data.start);
+    if (startAt === "invalid") {
+      return reply.code(400).send({ error: "start_not_later" });
     }
     const checkoutId = crypto.randomUUID();
     const successUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
@@ -174,9 +189,18 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
 
     await options.pool.query(
       `insert into event_plan_checkout (
-         id, event_uuid, account_id, target_level, stripe_session_id, amount_pence, currency, status
-       ) values ($1, $2, $3, $4, $5, $6, 'gbp', 'open')`,
-      [checkoutId, row.event_uuid, member.id, target, session.id, amountPence],
+         id, event_uuid, account_id, target_level, stripe_session_id, amount_pence, currency, status,
+         event_start_at
+       ) values ($1, $2, $3, $4, $5, $6, 'gbp', 'open', $7)`,
+      [
+        checkoutId,
+        row.event_uuid,
+        member.id,
+        target,
+        session.id,
+        amountPence,
+        startAt === "now" ? null : startAt.toISOString(),
+      ],
     );
 
     return { checkout_url: session.url, session_id: session.id, plan: target, amount_pence: amountPence };
@@ -253,6 +277,85 @@ export function registerBilling(app: FastifyInstance, options: BillingOptions) {
       session_id: session.id,
       amount_pence: amountPence,
       bytes: storageAddon.bytes,
+    };
+  });
+
+  app.post("/events/:event_id/time-addon/checkout", async (request, reply) => {
+    const stripe = options.stripe;
+    if (!stripe) {
+      return reply.code(503).send({ error: "billing_unavailable" });
+    }
+    const member = await requireMember(options, request, reply);
+    if (!member) {
+      return;
+    }
+    const eventId = z.string().length(8).safeParse((request.params as { event_id?: string }).event_id);
+    if (!eventId.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const event = await options.pool.query<{
+      event_uuid: string;
+      event_id: string;
+      event_level: string;
+      owner_uuid: string;
+      event_status: string;
+      event_closed_at: Date | null;
+    }>(
+      `select event_uuid, event_id, event_level, owner_uuid, event_status, event_closed_at
+       from event where event_id = $1`,
+      [eventId.data],
+    );
+    const row = event.rows[0];
+    if (!row) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (row.owner_uuid !== member.id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (row.event_status === "cancelled" || row.event_closed_at) {
+      return reply.code(409).send({ error: "event_cancelled" });
+    }
+    const addon = timeAddonFor(row.event_level);
+    const amountPence = timeAddonUnitAmountPenceInclusive(row.event_level);
+    if (!addon || amountPence === null) {
+      return reply.code(400).send({ error: "addon_not_available", current: row.event_level });
+    }
+
+    const checkoutId = crypto.randomUUID();
+    const successUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=success&time=1&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${options.webUrl}/events/${row.event_id}/upgrade?checkout=cancel`;
+    const session = await stripe.createCheckoutSession({
+      amountPence,
+      productLabel: addon.label,
+      productDescription: `${addon.days} extra days (includes 20% VAT)`,
+      successUrl,
+      cancelUrl,
+      idempotencyKey: `event-time/${row.event_uuid}/${checkoutId}`,
+      clientReferenceId: row.event_uuid,
+      metadata: {
+        product_kind: "time_addon",
+        event_uuid: row.event_uuid,
+        event_id: row.event_id,
+        account_id: member.id,
+        days: String(addon.days),
+      },
+    });
+    if (!session.url) {
+      return reply.code(502).send({ error: "checkout_url_missing" });
+    }
+
+    await options.pool.query(
+      `insert into event_time_addon_checkout (
+         id, event_uuid, account_id, stripe_session_id, amount_pence, days, status
+       ) values ($1, $2, $3, $4, $5, $6, 'open')`,
+      [checkoutId, row.event_uuid, member.id, session.id, amountPence, addon.days],
+    );
+
+    return {
+      checkout_url: session.url,
+      session_id: session.id,
+      amount_pence: amountPence,
+      days: addon.days,
     };
   });
 
@@ -604,6 +707,9 @@ export async function applyCheckoutCompleted(
   if (productKind === "storage_addon") {
     return applyStorageAddonCheckout(pool, sessionId);
   }
+  if (productKind === "time_addon") {
+    return applyTimeAddonCheckout(pool, sessionId);
+  }
   if (productKind === "agency_bundle") {
     return applyAgencyBundleCheckout(pool, sessionId, metadata, session, stripe);
   }
@@ -758,8 +864,9 @@ async function applyEventPlanCheckout(
       event_uuid: string;
       target_level: string;
       status: string;
+      event_start_at: Date | null;
     }>(
-      `select id, event_uuid, target_level, status
+      `select id, event_uuid, target_level, status, event_start_at
        from event_plan_checkout
        where stripe_session_id = $1
        for update`,
@@ -779,17 +886,30 @@ async function applyEventPlanCheckout(
       return "ignored";
     }
 
-    await client.query(
+    const updated = await client.query(
       `update event
-       set event_level = $2, updated_at = now()
+       set event_level = $2,
+           event_start_at = coalesce($3::timestamptz, now()),
+           event_end_at = coalesce($3::timestamptz, now()) + make_interval(days => $4),
+           event_status = case
+             when $3::timestamptz is not null and $3::timestamptz > now() then 'scheduled'
+             else 'active'
+           end,
+           updated_at = now()
        where event_uuid = $1
+         and event_status <> 'cancelled'
+         and event_closed_at is null
          and case
                when $2 = 'pro' then event_level in ('free', 'plus')
                when $2 = 'plus' then event_level = 'free'
                else false
              end`,
-      [row.event_uuid, target],
+      [row.event_uuid, target, row.event_start_at?.toISOString() ?? null, eventActiveDays[target]],
     );
+    if ((updated.rowCount ?? 0) === 0) {
+      await client.query("rollback");
+      return "ignored";
+    }
     await client.query(
       `update event_plan_checkout
        set status = 'completed', completed_at = now()
@@ -855,6 +975,72 @@ async function applyStorageAddonCheckout(
     );
     await client.query(
       `update event_addon_checkout
+       set status = 'completed', completed_at = now()
+       where id = $1`,
+      [row.id],
+    );
+    await client.query("commit");
+    return "applied";
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function applyTimeAddonCheckout(
+  pool: Pool,
+  sessionId: string,
+): Promise<"applied" | "ignored" | "missing"> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const checkout = await client.query<{
+      id: string;
+      event_uuid: string;
+      status: string;
+      days: number;
+    }>(
+      `select id, event_uuid, status, days
+       from event_time_addon_checkout
+       where stripe_session_id = $1
+       for update`,
+      [sessionId],
+    );
+    const row = checkout.rows[0];
+    if (!row) {
+      await client.query("rollback");
+      return "missing";
+    }
+    if (row.status === "completed") {
+      await client.query("commit");
+      return "ignored";
+    }
+
+    const updated = await client.query(
+      `update event
+       set event_end_at = case
+             when event_end_at is not null and event_end_at > now()
+               then event_end_at + make_interval(days => $2)
+             else now() + make_interval(days => $2)
+           end,
+           event_status = case
+             when event_status = 'scheduled' and event_start_at > now() then 'scheduled'
+             else 'active'
+           end,
+           updated_at = now()
+       where event_uuid = $1
+         and event_status <> 'cancelled'
+         and event_closed_at is null`,
+      [row.event_uuid, row.days],
+    );
+    if ((updated.rowCount ?? 0) === 0) {
+      await client.query("rollback");
+      return "ignored";
+    }
+    await client.query(
+      `update event_time_addon_checkout
        set status = 'completed', completed_at = now()
        where id = $1`,
       [row.id],
@@ -1078,6 +1264,22 @@ async function markCheckoutExpired(pool: Pool, session: Record<string, unknown>)
      where stripe_session_id = $1 and status = 'open'`,
     [sessionId],
   );
+  await pool.query(
+    `update event_time_addon_checkout
+     set status = 'expired'
+     where stripe_session_id = $1 and status = 'open'`,
+    [sessionId],
+  );
+}
+
+function checkoutStartAt(start: "now" | string): Date | "now" | "invalid" {
+  if (start === "now") {
+    return "now";
+  }
+  if (!isLaterUtcDate(start)) {
+    return "invalid";
+  }
+  return utcMidnight(start) ?? "invalid";
 }
 
 async function applyAgencyDowngrade(

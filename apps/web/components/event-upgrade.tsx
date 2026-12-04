@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  eventActiveDays,
   planPrices,
   planUnitAmountPenceInclusive,
   planUpgradeAmountPenceInclusive,
   planVatRate,
   storageAddon,
   storageAddonUnitAmountPenceInclusive,
+  timeAddonFor,
+  timeAddonUnitAmountPenceInclusive,
   type PaidPlanName,
 } from "@loopd/domain";
 import { api, type EventItem } from "../lib/api";
@@ -21,17 +24,22 @@ const plans: Array<{
   price: string;
   blurb: string;
 }> = [
-  { id: "free", name: "Free", price: "£0", blurb: "100 items or 1 GB." },
-  { id: "plus", name: "Plus", price: `£${planPrices.plus.amountGbpExVat}`, blurb: "500 items or 10 GB." },
-  { id: "pro", name: "Pro", price: `£${planPrices.pro.amountGbpExVat}`, blurb: "Unlimited items and storage." },
+  { id: "free", name: "Free", price: "£0", blurb: `100 items or 1 GB. Active for ${eventActiveDays.free} days from today.` },
+  { id: "plus", name: "Plus", price: `£${planPrices.plus.amountGbpExVat}`, blurb: `500 items or 10 GB. Active for ${eventActiveDays.plus} days from the start date.` },
+  { id: "pro", name: "Pro", price: `£${planPrices.pro.amountGbpExVat}`, blurb: `Unlimited items and storage. Active for ${eventActiveDays.pro} days from the start date.` },
 ];
 
-type CheckoutBusy = PaidPlanName | "addon" | null;
+type CheckoutBusy = PaidPlanName | "addon" | "time" | null;
 
 export function EventUpgrade({ eventId }: { eventId: string }) {
   const search = useSearchParams();
   const checkoutState = search.get("checkout");
   const [currentLevel, setCurrentLevel] = useState("free");
+  const [eventStatus, setEventStatus] = useState("active");
+  const [eventStart, setEventStart] = useState<string | null>(null);
+  const [eventEnd, setEventEnd] = useState<string | null>(null);
+  const [startMode, setStartMode] = useState<"now" | "later">("now");
+  const [startDate, setStartDate] = useState("");
   const [message, setMessage] = useState("Loading plans");
   const [busy, setBusy] = useState<CheckoutBusy>(null);
   const [error, setError] = useState("");
@@ -41,6 +49,9 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
       try {
         const event = await api<EventItem>(`/events/${eventId}`);
         setCurrentLevel(event.event_level);
+        setEventStatus(event.event_status ?? "active");
+        setEventStart(event.event_start_at ?? null);
+        setEventEnd(event.event_end_at ?? null);
         setMessage("");
       } catch (err) {
         setMessage(sessionMessage(err));
@@ -48,18 +59,40 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
     })();
   }, [eventId, checkoutState]);
 
+  function chosenStart(): string | null {
+    if (startMode === "now") {
+      return "now";
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (!startDate || startDate <= today) {
+      return null;
+    }
+    return startDate;
+  }
+
   async function continueCheckout(plan: PaidPlanName) {
+    const start = chosenStart();
+    if (!start) {
+      setError("Choose a start date after today.");
+      return;
+    }
     setBusy(plan);
     setError("");
     try {
       const body = await api<{ checkout_url: string }>(`/events/${eventId}/checkout`, {
         method: "POST",
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, start }),
       });
       window.location.assign(body.checkout_url);
     } catch (err) {
       const code = err instanceof Error ? err.message : "checkout_failed";
-      setError(code === "plan_not_upgrade" ? "That plan is already active or lower." : code);
+      setError(
+        code === "plan_not_upgrade"
+          ? "That plan is already active or lower."
+          : code === "start_not_later"
+            ? "Choose a start date after today."
+            : code,
+      );
       setBusy(null);
     }
   }
@@ -79,7 +112,25 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
     }
   }
 
+  async function continueTimeCheckout() {
+    setBusy("time");
+    setError("");
+    try {
+      const body = await api<{ checkout_url: string }>(`/events/${eventId}/time-addon/checkout`, {
+        method: "POST",
+      });
+      window.location.assign(body.checkout_url);
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "checkout_failed";
+      setError(code === "event_cancelled" ? "A cancelled event cannot be extended." : code);
+      setBusy(null);
+    }
+  }
+
   const showAddon = currentLevel === "free" || currentLevel === "plus";
+  const timeOffer = timeAddonFor(currentLevel);
+  const timeInclusive = timeAddonUnitAmountPenceInclusive(currentLevel);
+  const canChooseStart = currentLevel !== "pro";
   const addonInclusive = `£${(storageAddonUnitAmountPenceInclusive() / 100).toFixed(2)} incl. VAT`;
 
   return (
@@ -99,6 +150,53 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
           <p className="mt-4 text-sm text-[#666666]">Checkout cancelled. Your plan is unchanged.</p>
         ) : null}
         {message ? <Status message={message} /> : null}
+        {eventStatus === "scheduled" && eventStart ? (
+          <p className="mt-4 text-sm text-[#666666]">
+            Starts {new Date(eventStart).toLocaleDateString()}. Uploads open on that date.
+          </p>
+        ) : null}
+        {eventStatus === "suspended" ? (
+          <p className="mt-4 text-sm text-[#666666]">
+            This event is suspended. A time add-on opens it again until the new end date.
+          </p>
+        ) : null}
+        {eventStatus === "active" && eventEnd ? (
+          <p className="mt-4 text-sm text-[#666666]">Ends {new Date(eventEnd).toLocaleDateString()}.</p>
+        ) : null}
+        {canChooseStart ? (
+          <fieldset className="mt-6 max-w-xl text-sm">
+            <legend className="font-semibold">Start date for Plus or Pro</legend>
+            <p className="mt-1 text-[#666666]">Free always starts today. Plus and Pro can start now or on a later date, and can be paid before they start.</p>
+            <label className="mt-3 flex items-center gap-2">
+              <input
+                type="radio"
+                name="start"
+                checked={startMode === "now"}
+                onChange={() => setStartMode("now")}
+              />
+              Start now
+            </label>
+            <label className="mt-2 flex items-center gap-2">
+              <input
+                type="radio"
+                name="start"
+                checked={startMode === "later"}
+                onChange={() => setStartMode("later")}
+              />
+              Start on a later date
+              <input
+                type="date"
+                value={startDate}
+                min={tomorrowUtc()}
+                onChange={(change) => {
+                  setStartDate(change.target.value);
+                  setStartMode("later");
+                }}
+                className="rounded-md border border-[#e5e5e5] px-2 py-1"
+              />
+            </label>
+          </fieldset>
+        ) : null}
         <ul className="mt-6 grid max-w-3xl gap-4 md:grid-cols-3">
           {plans.map((plan) => {
             const active = currentLevel === plan.id;
@@ -149,6 +247,24 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
             </button>
           </section>
         ) : null}
+        {timeOffer && timeInclusive !== null && eventStatus !== "cancelled" ? (
+          <section className="mt-8 max-w-xl rounded-lg border border-[#e5e5e5] p-4">
+            <h2 className="font-bold">{timeOffer.label}</h2>
+            <p className="mt-1 text-lg">£{timeOffer.amountGbpExVat}</p>
+            <p className="text-xs text-[#666666]">£{(timeInclusive / 100).toFixed(2)} incl. VAT</p>
+            <p className="mt-2 text-sm text-[#666666]">
+              Adds {timeOffer.days} days. Does not change the plan or storage. A suspended event becomes active again.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void continueTimeCheckout()}
+              className="mt-4 rounded-md bg-[#fd0890] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {busy === "time" ? "Starting…" : `Add ${timeOffer.days} days`}
+            </button>
+          </section>
+        ) : null}
         {error ? <p className="mt-4 text-sm text-[#b00020]">{error}</p> : null}
         <Link href={`/events/${eventId}/settings`} className="mt-6 inline-block text-sm font-semibold text-[#fd0890]">
           Back to settings
@@ -156,6 +272,12 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
       </main>
     </Shell>
   );
+}
+
+function tomorrowUtc(): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
 }
 
 function planRankAbove(current: string, target: PaidPlanName): boolean {
