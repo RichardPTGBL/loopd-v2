@@ -10,12 +10,12 @@ variable "entry_ip" {
 
 variable "web_hostname" {
   type        = string
-  description = "Relative or FQDN record name for Loopd web (e.g. app.staging.loopd)."
+  description = "FQDN for Loopd web (Cloudflare provider v5 requires full name, e.g. app.myloopd.com)."
 }
 
 variable "api_hostname" {
   type        = string
-  description = "Relative or FQDN record name for Loopd API (e.g. api.staging.loopd)."
+  description = "FQDN for Loopd API (Cloudflare provider v5 requires full name, e.g. api.myloopd.com)."
 }
 
 variable "proxied" {

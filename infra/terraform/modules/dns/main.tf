@@ -2,12 +2,12 @@ terraform {
   required_providers {
     cloudflare = {
       source  = "cloudflare/cloudflare"
-      version = ">= 4.0.0"
+      version = ">= 5.0.0"
     }
   }
 }
 
-resource "cloudflare_record" "web" {
+resource "cloudflare_dns_record" "web" {
   zone_id = var.zone_id
   name    = var.web_hostname
   type    = "A"
@@ -17,7 +17,7 @@ resource "cloudflare_record" "web" {
   comment = "Loopd web → Authory core entry_ip"
 }
 
-resource "cloudflare_record" "api" {
+resource "cloudflare_dns_record" "api" {
   zone_id = var.zone_id
   name    = var.api_hostname
   type    = "A"

@@ -16,6 +16,7 @@ storybook-static
 !**/terraform.tfvars.example
 infra/kamal/.env
 infra/kamal/secrets
+infra/kamal/.kamal/
 crash.*.log
 
 # macOS AppleDouble

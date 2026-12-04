@@ -27,9 +27,13 @@ module "postgres" {
 module "dns" {
   source = "../../modules/dns"
 
-  zone_id       = var.cloudflare_zone_id
-  entry_ip      = local.core.entry_ip
-  web_hostname  = var.web_hostname
-  api_hostname  = var.api_hostname
-  proxied       = var.dns_proxied
+  zone_id = var.cloudflare_zone_id
+  # Core entry_ip is the shared load balancer. Loopd (and its Valkey accessory)
+  # runs only on the first app server, so other backends answer 404. Point
+  # Loopd hostnames at that server until every backend runs these routes.
+  # Staging keeps these records DNS-only so Let's Encrypt HTTP-01 can reach the host.
+  entry_ip     = local.core.app_server_public_ips[0]
+  web_hostname = var.web_hostname
+  api_hostname = var.api_hostname
+  proxied      = var.dns_proxied
 }
