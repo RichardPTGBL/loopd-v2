@@ -22,6 +22,29 @@ export const agencyBundles: Record<AgencyBundleSize, AgencyBundle> = {
   20: { seats: 20, monthlyGbp: 120, storageBytes: 250 * gb },
 };
 
+/** Ex-VAT monthly contribution of one open agency bundle. Billing-suspended agencies contribute nothing. */
+export function agencyDirectoryMrrGbp(input: {
+  bundleSize: number | null;
+  interval: string | null;
+  stripeSubscriptionId: string | null;
+  suspensionReason: string | null;
+}): number {
+  if (!input.stripeSubscriptionId || input.suspensionReason === "billing") {
+    return 0;
+  }
+  const bundle = input.bundleSize === null ? null : agencyBundleFor(input.bundleSize);
+  if (!bundle) {
+    return 0;
+  }
+  if (input.interval === "monthly") {
+    return bundle.monthlyGbp;
+  }
+  if (input.interval === "annual") {
+    return (bundle.monthlyGbp * agencyAnnualPaidMonths) / agencyAnnualTermMonths;
+  }
+  return 0;
+}
+
 export function agencyBundleFor(size: number): AgencyBundle | null {
   if (size === 5 || size === 10 || size === 20) {
     return agencyBundles[size];
