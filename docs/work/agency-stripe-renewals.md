@@ -2,20 +2,20 @@
 
 ## Outcome
 
-Agency bundles use Stripe Subscriptions. Loopd sends a 7-day renewal reminder, and enforces a fixed past-due suspend → warn → mark → delete lifecycle with a payment-only reactivation path (`E-15g`).
+Agency bundles use Stripe Subscriptions. Loopd sends a 7-day renewal reminder. A failed renewal records past-due, suspends the agency the next day, and leaves it on the system-admin failed-payments queue. Loopd does not delete it automatically (`E-15g`).
 
 ## Acceptance
 
 - [x] Agency purchase Checkout uses `mode: subscription` (monthly / annual Prices); customer + subscription ids stored on `account`
 - [x] Webhooks: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated|deleted`
-- [x] Worker daily job: T-7 renewal email (idempotent); day+1 suspend + email; day 14 / 22 / 28 notices and purge
+- [x] Worker daily job: T-7 renewal email (idempotent); day+1 suspend + email. No automatic close after a failed payment
 - [x] Billing-suspended agency: `GET /account`, sign-out, `POST /agency/billing/reactivate` (Billing Portal); web gate to `/agency/billing`
 - [x] Successful `invoice.paid` clears delinquency and unsuspends cascaded sub-accounts
 - [x] Docs: `E-15g`, open items, status, env webhook notes
 
 ## Tests
 
-`pnpm --filter @loopd/api test` — subscription checkout metadata; payment_failed → next-day suspend; invoice.paid clears; day 14/22/28 with frozen clocks; T-7 idempotent; reactivate while suspended.
+`pnpm --filter @loopd/api test` — subscription checkout metadata; payment_failed → next-day suspend; invoice.paid clears; a suspended agency is still open 28 days later; T-7 idempotent; reactivate while suspended.
 
 ## Owns
 

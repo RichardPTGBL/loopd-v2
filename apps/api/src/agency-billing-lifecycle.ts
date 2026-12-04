@@ -2,40 +2,31 @@ import type { Pool } from "./db";
 import type { AgencyBillingMail } from "./agency-billing-mail";
 import { escapeHtml } from "./agency-billing-mail";
 import type { ObjectStore } from "./objects";
-import { purgeAccountResources } from "./retention";
 
 export type AgencyBillingLifecycleResult = {
   renewalReminders: number;
   suspended: number;
-  day14: number;
-  day22: number;
-  day28: number;
 };
 
 const dayMs = 24 * 60 * 60 * 1000;
 
 export async function runAgencyBillingLifecycle(options: {
   pool: Pool;
-  objectStore: ObjectStore;
   mail: AgencyBillingMail;
   webUrl: string;
   now?: Date;
+  /** Kept so existing callers compile. A failed payment does not purge the agency. */
+  objectStore?: ObjectStore;
   cancelSubscription?: (subscriptionId: string) => Promise<void>;
 }): Promise<AgencyBillingLifecycleResult> {
   const now = options.now ?? new Date();
   const result: AgencyBillingLifecycleResult = {
     renewalReminders: 0,
     suspended: 0,
-    day14: 0,
-    day22: 0,
-    day28: 0,
   };
 
   result.renewalReminders = await sendRenewalReminders(options, now);
   result.suspended = await suspendPastDueAgencies(options, now);
-  result.day14 = await sendDayNotice(options, now, 14, "day14");
-  result.day22 = await markForDeletion(options, now);
-  result.day28 = await purgeDelinquentAgencies(options, now);
   return result;
 }
 
@@ -155,195 +146,11 @@ async function suspendPastDueAgencies(
         html: [
           `<p>Hi ${escapeHtml(row.account_name)},</p>`,
           `<p>Your agency account is suspended because the renewal payment failed.</p>`,
-          `<p>Pay now to reactivate. If payment is not received, the account and all event data will be deleted in 21 days.</p>`,
+          `<p>Pay now to reactivate. The account stays suspended until the payment succeeds.</p>`,
           `<p><a href="${escapeHtml(billingUrl)}">Open payment screen</a></p>`,
         ].join(""),
-        text: `Your Loopd agency account is suspended. Pay within 21 days or the account and all event data will be deleted. ${billingUrl}`,
+        text: `Your Loopd agency account is suspended until the renewal payment succeeds. ${billingUrl}`,
         idempotencyKey: `agency-suspend/${row.id}/${periodKey}`,
-      });
-    }
-    count += 1;
-  }
-  return count;
-}
-
-async function sendDayNotice(
-  options: {
-    pool: Pool;
-    mail: AgencyBillingMail;
-    webUrl: string;
-  },
-  now: Date,
-  days: number,
-  noticeType: "day14",
-): Promise<number> {
-  const windowStart = new Date(now.getTime() - (days + 0.5) * dayMs);
-  const windowEnd = new Date(now.getTime() - (days - 0.5) * dayMs);
-  const rows = await options.pool.query<{
-    id: string;
-    email: string | null;
-    account_name: string;
-    billing_suspended_at: Date;
-  }>(
-    `select id, email, account_name, billing_suspended_at
-     from account
-     where kind = 'agency'
-       and parent_account_id is null
-       and closed_at is null
-       and billing_suspended_at is not null
-       and billing_suspended_at >= $1
-       and billing_suspended_at < $2
-       and billing_delete_marked_at is null`,
-    [windowStart, windowEnd],
-  );
-
-  let count = 0;
-  for (const row of rows.rows) {
-    const periodKey = row.billing_suspended_at.toISOString();
-    const inserted = await tryInsertNotice(options.pool, row.id, noticeType, periodKey);
-    if (!inserted || !row.email) {
-      continue;
-    }
-    const billingUrl = `${options.webUrl}/agency/billing`;
-    await options.mail.send({
-      to: row.email,
-      subject: "Loopd agency account deletion warning",
-      html: [
-        `<p>Hi ${escapeHtml(row.account_name)},</p>`,
-        `<p>Your agency account remains suspended. If payment is not received, the account and all event data will be deleted.</p>`,
-        `<p><a href="${escapeHtml(billingUrl)}">Pay to reactivate</a></p>`,
-      ].join(""),
-      text: `Your Loopd agency account will be deleted with all event data if payment is not received. ${billingUrl}`,
-      idempotencyKey: `agency-${noticeType}/${row.id}/${periodKey}`,
-    });
-    count += 1;
-  }
-  return count;
-}
-
-async function markForDeletion(
-  options: {
-    pool: Pool;
-    mail: AgencyBillingMail;
-    webUrl: string;
-  },
-  now: Date,
-): Promise<number> {
-  const cutoff = new Date(now.getTime() - 22 * dayMs);
-  const rows = await options.pool.query<{
-    id: string;
-    email: string | null;
-    account_name: string;
-    billing_suspended_at: Date;
-  }>(
-    `select id, email, account_name, billing_suspended_at
-     from account
-     where kind = 'agency'
-       and parent_account_id is null
-       and closed_at is null
-       and billing_suspended_at is not null
-       and billing_suspended_at <= $1
-       and billing_delete_marked_at is null`,
-    [cutoff],
-  );
-
-  let count = 0;
-  for (const row of rows.rows) {
-    await options.pool.query(
-      `update account set billing_delete_marked_at = $2, updated_at = now() where id = $1`,
-      [row.id, now],
-    );
-    const periodKey = row.billing_suspended_at.toISOString();
-    const inserted = await tryInsertNotice(options.pool, row.id, "day22", periodKey);
-    if (inserted && row.email) {
-      const billingUrl = `${options.webUrl}/agency/billing`;
-      await options.mail.send({
-        to: row.email,
-        subject: "Your Loopd agency account is marked for deletion",
-        html: [
-          `<p>Hi ${escapeHtml(row.account_name)},</p>`,
-          `<p>Your agency account is marked for deletion. Pay before day 28 from suspension to keep your data.</p>`,
-          `<p><a href="${escapeHtml(billingUrl)}">Pay to reactivate</a></p>`,
-        ].join(""),
-        text: `Your Loopd agency account is marked for deletion. Pay to reactivate: ${billingUrl}`,
-        idempotencyKey: `agency-day22/${row.id}/${periodKey}`,
-      });
-    }
-    count += 1;
-  }
-  return count;
-}
-
-async function purgeDelinquentAgencies(
-  options: {
-    pool: Pool;
-    objectStore: ObjectStore;
-    mail: AgencyBillingMail;
-    cancelSubscription?: (subscriptionId: string) => Promise<void>;
-  },
-  now: Date,
-): Promise<number> {
-  const cutoff = new Date(now.getTime() - 28 * dayMs);
-  const rows = await options.pool.query<{
-    id: string;
-    email: string | null;
-    account_name: string;
-    billing_suspended_at: Date;
-    stripe_subscription_id: string | null;
-  }>(
-    `select id, email, account_name, billing_suspended_at, stripe_subscription_id
-     from account
-     where kind = 'agency'
-       and parent_account_id is null
-       and closed_at is null
-       and billing_suspended_at is not null
-       and billing_suspended_at <= $1`,
-    [cutoff],
-  );
-
-  let count = 0;
-  for (const row of rows.rows) {
-    const periodKey = row.billing_suspended_at.toISOString();
-    const inserted = await tryInsertNotice(options.pool, row.id, "day28", periodKey);
-    if (!inserted) {
-      continue;
-    }
-
-    if (row.stripe_subscription_id && options.cancelSubscription) {
-      try {
-        await options.cancelSubscription(row.stripe_subscription_id);
-      } catch {
-        /* continue purge even if Stripe cancel fails */
-      }
-    }
-
-    const subs = await options.pool.query<{ id: string }>(
-      `select id from account where parent_account_id = $1 and closed_at is null`,
-      [row.id],
-    );
-    for (const sub of subs.rows) {
-      await purgeAccountResources({
-        pool: options.pool,
-        objectStore: options.objectStore,
-        accountId: sub.id,
-      });
-    }
-    await purgeAccountResources({
-      pool: options.pool,
-      objectStore: options.objectStore,
-      accountId: row.id,
-    });
-
-    if (row.email) {
-      await options.mail.send({
-        to: row.email,
-        subject: "Your Loopd agency account has been deleted",
-        html: [
-          `<p>Hi ${escapeHtml(row.account_name)},</p>`,
-          `<p>Your Loopd agency account and associated event data have been deleted after the unpaid renewal period.</p>`,
-        ].join(""),
-        text: "Your Loopd agency account and associated event data have been deleted after the unpaid renewal period.",
-        idempotencyKey: `agency-day28/${row.id}/${periodKey}`,
       });
     }
     count += 1;
@@ -367,30 +174,37 @@ async function tryInsertNotice(
   return result.rowCount === 1;
 }
 
-/** Clear delinquency and unsuspend after successful payment. */
+/** Clear delinquency and unsuspend after successful payment. A voluntary hold stays. */
 export async function clearAgencyBillingDelinquency(
   pool: Pool,
   accountId: string,
 ): Promise<void> {
+  const current = await pool.query<{ suspension_reason: string | null }>(
+    `select suspension_reason from account where id = $1 and parent_account_id is null`,
+    [accountId],
+  );
+  const reason = current.rows[0]?.suspension_reason ?? null;
   await pool.query(
     `update account
      set billing_past_due_at = null,
          billing_suspended_at = null,
          billing_delete_marked_at = null,
-         suspended = false,
-         suspension_reason = null,
+         suspended = case when suspension_reason = 'billing' then false else suspended end,
+         suspension_reason = case when suspension_reason = 'billing' then null else suspension_reason end,
          updated_at = now()
      where id = $1 and parent_account_id is null`,
     [accountId],
   );
-  await pool.query(
-    `update account
-     set suspended = false,
-         suspension_reason = null,
-         updated_at = now()
-     where parent_account_id = $1
-       and suspension_reason = 'parent'
-       and closed_at is null`,
-    [accountId],
-  );
+  if (reason === "billing") {
+    await pool.query(
+      `update account
+       set suspended = false,
+           suspension_reason = null,
+           updated_at = now()
+       where parent_account_id = $1
+         and suspension_reason = 'parent'
+         and closed_at is null`,
+      [accountId],
+    );
+  }
 }

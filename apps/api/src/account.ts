@@ -6,6 +6,7 @@ import { avatarKey, type ObjectStore } from "./objects";
 import { storePhoto } from "./photos";
 import type { LoopdAuth } from "./auth/create-auth";
 import { requestHeaders } from "./auth/cookies";
+import type { StripeBilling } from "./billing";
 import { purgeAccountResources } from "./retention";
 import {
   clearBetterAuthCookie,
@@ -44,6 +45,8 @@ type AccountRow = {
   billing_suspended_at: Date | null;
   billing_delete_marked_at: Date | null;
   stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  system_admin: boolean;
   closed_at: Date | null;
 };
 
@@ -52,6 +55,7 @@ export type AccountOptions = {
   sessionSecret: string;
   objectStore: ObjectStore;
   auth?: LoopdAuth;
+  stripe?: StripeBilling | null;
 };
 
 export function registerAccount(app: FastifyInstance, options: AccountOptions) {
@@ -60,8 +64,13 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     if (!account) {
       return;
     }
-    // Billing-suspended agencies need account payload for the payment-only UI.
-    if (account.suspended && account.suspension_reason !== "billing") {
+    // Billing-suspended agencies need the payment screen. A voluntarily
+    // suspended agency needs the restore screen. Other suspensions stay closed.
+    if (
+      account.suspended &&
+      account.suspension_reason !== "billing" &&
+      !(account.kind === "agency" && account.suspension_reason === "voluntary")
+    ) {
       return reply.code(403).send({
         error: "account_suspended",
         kind: account.kind,
@@ -92,7 +101,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
        returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                  parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                  bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at`,
+                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
@@ -107,7 +116,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
               bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at
+              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at
        from account where id = $1`,
       [accountId],
     );
@@ -328,6 +337,250 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
     }
     return reply.code(204).send();
   });
+
+  app.post("/account/suspend", async (request, reply) => {
+    const account = await requireAccount(options, request, reply, { allowSuspended: true });
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency" || account.parent_account_id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (account.closed_at) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (account.suspended && account.suspension_reason === "billing") {
+      return reply.code(409).send({ error: "billing_suspended" });
+    }
+    if (account.suspended && account.suspension_reason === "voluntary") {
+      return presentAccount(account);
+    }
+    const client = await options.pool.connect();
+    try {
+      await client.query("begin");
+      const updated = await client.query<AccountRow>(
+        `update account
+         set suspended = true, suspension_reason = 'voluntary', updated_at = now()
+         where id = $1 and closed_at is null and kind = 'agency'
+         returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+                   parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+                   bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
+        [account.id],
+      );
+      await client.query(
+        `update account
+         set suspended = true, suspension_reason = 'parent', updated_at = now()
+         where parent_account_id = $1 and closed_at is null and suspended = false`,
+        [account.id],
+      );
+      await client.query("commit");
+      return presentAccount(updated.rows[0]);
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/account/restore", async (request, reply) => {
+    const account = await requireAccount(options, request, reply, { allowSuspended: true });
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency" || account.parent_account_id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (!account.suspended || account.suspension_reason !== "voluntary") {
+      return reply.code(409).send({ error: "not_suspended" });
+    }
+    const client = await options.pool.connect();
+    try {
+      await client.query("begin");
+      const updated = await client.query<AccountRow>(
+        `update account
+         set suspended = false, suspension_reason = null, updated_at = now()
+         where id = $1 and suspension_reason = 'voluntary'
+         returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+                   parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+                   bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at`,
+        [account.id],
+      );
+      await client.query(
+        `update account
+         set suspended = false, suspension_reason = null, updated_at = now()
+         where parent_account_id = $1 and closed_at is null and suspension_reason = 'parent'`,
+        [account.id],
+      );
+      await client.query("commit");
+      return presentAccount(updated.rows[0]);
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post("/account/close", async (request, reply) => {
+    const account = await requireAccount(options, request, reply, { allowSuspended: true });
+    if (!account) {
+      return;
+    }
+    if (account.kind !== "agency" || account.parent_account_id) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const closed = await closeAgencyAccount(options, account);
+    if (closed === "not_found") {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    if (closed === "stripe_cancel_failed") {
+      return reply.code(502).send({ error: "stripe_cancel_failed" });
+    }
+    if (options.auth) {
+      try {
+        await options.auth.api.signOut({
+          headers: requestHeaders(request.headers.cookie),
+        });
+      } catch {
+        /* already signed out of Better Auth */
+      }
+    }
+    return reply
+      .header("set-cookie", [clearSessionCookie(), ...clearBetterAuthCookie()])
+      .code(204)
+      .send();
+  });
+
+  app.get("/admin/failed-payments", async (request, reply) => {
+    const admin = await requireSystemAdmin(options, request, reply);
+    if (!admin) {
+      return;
+    }
+    const rows = await options.pool.query<{
+      id: string;
+      account_name: string;
+      email: string | null;
+      suspended: boolean;
+      suspension_reason: string | null;
+      billing_past_due_at: Date | null;
+      billing_suspended_at: Date | null;
+    }>(
+      `select id, account_name, email, suspended, suspension_reason,
+              billing_past_due_at, billing_suspended_at
+       from account
+       where kind = 'agency'
+         and parent_account_id is null
+         and closed_at is null
+         and billing_past_due_at is not null
+       order by billing_past_due_at`,
+    );
+    return { items: rows.rows };
+  });
+
+  app.post("/admin/failed-payments/:accountId/close", async (request, reply) => {
+    const admin = await requireSystemAdmin(options, request, reply);
+    if (!admin) {
+      return;
+    }
+    const params = z.object({ accountId: z.uuid() }).safeParse(request.params);
+    if (!params.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    const found = await options.pool.query<AccountRow>(
+      `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
+              parent_account_id, bundle_size, bundle_interval, bundle_period_start,
+              bundle_period_end, suspended, suspension_reason, billing_past_due_at,
+              billing_suspended_at, billing_delete_marked_at, stripe_customer_id,
+              stripe_subscription_id, system_admin, closed_at
+       from account
+       where id = $1 and kind = 'agency' and parent_account_id is null
+         and closed_at is null and billing_past_due_at is not null`,
+      [params.data.accountId],
+    );
+    const target = found.rows[0];
+    if (!target) {
+      return reply.code(404).send({ error: "not_found" });
+    }
+    const closed = await closeAgencyAccount(options, target);
+    if (closed === "stripe_cancel_failed") {
+      return reply.code(502).send({ error: "stripe_cancel_failed" });
+    }
+    return reply.code(204).send();
+  });
+}
+
+async function closeAgencyAccount(
+  options: AccountOptions,
+  account: AccountRow,
+): Promise<"closed" | "not_found" | "stripe_cancel_failed"> {
+  if (account.closed_at) {
+    return "not_found";
+  }
+  if (account.stripe_subscription_id && options.stripe) {
+    try {
+      await options.stripe.cancelSubscriptionAtPeriodEnd(account.stripe_subscription_id);
+    } catch {
+      return "stripe_cancel_failed";
+    }
+  }
+  const periodExpired =
+    account.suspension_reason === "billing" ||
+    (account.bundle_period_end !== null && account.bundle_period_end.getTime() <= Date.now());
+  const client = await options.pool.connect();
+  try {
+    await client.query("begin");
+    await client.query(
+      `update account
+       set parent_account_id = null,
+           suspended = case
+             when closed_at is not null then suspended
+             when suspended and suspension_reason is null then true
+             when $2::boolean then suspended
+             else false
+           end,
+           suspension_reason = case
+             when closed_at is not null then suspension_reason
+             when suspended and suspension_reason is null then suspension_reason
+             when $2::boolean then suspension_reason
+             else null
+           end,
+           updated_at = now()
+       where parent_account_id = $1`,
+      [account.id, periodExpired],
+    );
+    const updated = await client.query(
+      `update account
+       set closed_at = now(), suspended = true, updated_at = now()
+       where id = $1 and closed_at is null`,
+      [account.id],
+    );
+    await client.query("commit");
+    return updated.rowCount === 1 ? "closed" : "not_found";
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function requireSystemAdmin(
+  options: AccountOptions,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<AccountRow | null> {
+  const account = await requireAccount(options, request, reply);
+  if (!account) {
+    return null;
+  }
+  if (!account.system_admin) {
+    await reply.code(403).send({ error: "forbidden" });
+    return null;
+  }
+  return account;
 }
 
 async function setSubAccountSuspended(
@@ -383,13 +636,17 @@ async function requireAccount(
     `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
             parent_account_id, bundle_size, bundle_interval, bundle_period_start,
             bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, closed_at
+            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, system_admin, closed_at
      from account where id = $1`,
     [accountId],
   );
   const account = found.rows[0];
   if (!account) {
     await reply.code(403).send({ error: "token_invalid" });
+    return null;
+  }
+  if (account.closed_at) {
+    await reply.code(403).send({ error: "account_closed" });
     return null;
   }
   if (account.suspended && !flags.allowSuspended) {
@@ -448,5 +705,6 @@ function presentAccount(account: AccountRow) {
     billing_suspended_at: account.billing_suspended_at,
     billing_delete_marked_at: account.billing_delete_marked_at,
     avatar_path: account.avatar_key ? "/account/avatar" : null,
+    system_admin: account.system_admin === true,
   };
 }

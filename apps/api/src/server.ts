@@ -56,6 +56,7 @@ export async function createServer(options: ServerOptions = {}) {
     "",
   );
   const objectStore = options.objectStore ?? createMemoryStore();
+  const stripe = options.stripe === undefined ? createStripeBillingFromEnv() : options.stripe;
   const authMessaging = options.authMessaging ?? createAuthMessagingFromEnv();
   const auth = createAuth({
     pool,
@@ -145,6 +146,7 @@ export async function createServer(options: ServerOptions = {}) {
     sessionSecret,
     objectStore,
     auth,
+    stripe,
   });
   registerGuest(app, {
     pool,
@@ -159,7 +161,7 @@ export async function createServer(options: ServerOptions = {}) {
     sessionSecret,
     auth,
     webUrl,
-    stripe: options.stripe === undefined ? createStripeBillingFromEnv() : options.stripe,
+    stripe,
     agencyBundles: options.agencyBundles,
   });
   if (!options.pool) {

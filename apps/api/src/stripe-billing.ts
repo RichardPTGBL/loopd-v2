@@ -129,6 +129,10 @@ export function createStripeBillingFromEnv(
       await stripe.subscriptions.cancel(subscriptionId);
     },
 
+    async cancelSubscriptionAtPeriodEnd(subscriptionId) {
+      await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: true });
+    },
+
     async refundSubscriptionCredit(input) {
       const invoices = await stripe.invoices.list({
         subscription: input.subscriptionId,
