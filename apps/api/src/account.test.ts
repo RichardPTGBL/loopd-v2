@@ -360,11 +360,9 @@ test("closing an agency releases sub-accounts and cancels Stripe at period end",
     pool,
     sessionSecret,
     objectStore: createMemoryStore(),
-    stripe: {
-      async cancelSubscriptionAtPeriodEnd() {
-        throw new Error("stripe down");
-      },
-    } as StripeBilling,
+    stripe: periodEndStripe(async () => {
+      throw new Error("stripe down");
+    }),
   });
   const blocked = await failing.inject({
     method: "POST",
@@ -384,11 +382,9 @@ test("closing an agency releases sub-accounts and cancels Stripe at period end",
     pool,
     sessionSecret,
     objectStore: createMemoryStore(),
-    stripe: {
-      async cancelSubscriptionAtPeriodEnd(id: string) {
-        cancelled.push(id);
-      },
-    } as StripeBilling,
+    stripe: periodEndStripe(async (id) => {
+      cancelled.push(id);
+    }),
   });
   const closed = await app.inject({
     method: "POST",
@@ -489,11 +485,9 @@ test("a system admin lists failed payments and closes the agency", async () => {
     pool,
     sessionSecret,
     objectStore: createMemoryStore(),
-    stripe: {
-      async cancelSubscriptionAtPeriodEnd(id: string) {
-        cancelled.push(id);
-      },
-    } as StripeBilling,
+    stripe: periodEndStripe(async (id) => {
+      cancelled.push(id);
+    }),
   });
   const denied = await app.inject({
     method: "GET",
@@ -538,4 +532,31 @@ test("a system admin lists failed payments and closes the agency", async () => {
 
 function cookie(accountId: string): string {
   return `loopd_account=${signSession(accountId, sessionSecret)}`;
+}
+
+function periodEndStripe(
+  cancelSubscriptionAtPeriodEnd: (subscriptionId: string) => Promise<void>,
+): StripeBilling {
+  return {
+    async ensureCustomer(input) {
+      return { id: input.existingCustomerId ?? "cus_test" };
+    },
+    async createCheckoutSession() {
+      return { id: "cs_test", url: "https://checkout.stripe.test/cs_test" };
+    },
+    async createBillingPortalSession(input) {
+      return { url: `https://billing.stripe.test/${input.customerId}` };
+    },
+    async updateSubscriptionPrice(input) {
+      return { subscriptionId: input.subscriptionId, priceId: "price_test" };
+    },
+    async refundSubscriptionCredit() {
+      return { refundId: "re_test" };
+    },
+    async cancelSubscription() {},
+    cancelSubscriptionAtPeriodEnd,
+    constructWebhookEvent() {
+      return { id: "evt_test", type: "test", data: { object: {} } };
+    },
+  };
 }
