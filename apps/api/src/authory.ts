@@ -64,6 +64,7 @@ type ContractOptions = {
   pool: Pool;
   sessionSecret: string;
   publicApiUrl: string;
+  webUrl: string;
   objectStore?: ObjectStore;
   auth?: LoopdAuth;
 };
@@ -89,11 +90,11 @@ export function registerAuthoryContract(app: FastifyInstance, options: ContractO
       auth: options.auth,
     });
     if (!accountId) {
-      return reply.code(400).send(errorBody("login_required", "A Loopd session is required"));
+      return redirectToSignIn(reply, options, request);
     }
     const account = await loadAccount(options.pool, accountId);
     if (!account) {
-      return reply.code(400).send(errorBody("login_required", "A Loopd session is required"));
+      return redirectToSignIn(reply, options, request);
     }
     if (account.suspended) {
       return reply.code(403).send(errorBody("account_suspended"));
@@ -546,6 +547,13 @@ function canonicalScope(scope: string): string | null {
 
 function errorBody(error: string, error_description?: string) {
   return error_description ? { error, error_description } : { error };
+}
+
+function redirectToSignIn(reply: FastifyReply, options: ContractOptions, request: FastifyRequest) {
+  const authorizeUrl = new URL(request.url, `${options.publicApiUrl}/`);
+  const signIn = new URL("/sign-in", `${options.webUrl}/`);
+  signIn.searchParams.set("next", authorizeUrl.toString());
+  return reply.code(302).header("location", signIn.toString()).send();
 }
 
 function redirect(reply: FastifyReply, redirectUri: string, params: Record<string, string>) {

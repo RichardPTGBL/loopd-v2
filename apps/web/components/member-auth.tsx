@@ -17,7 +17,9 @@ export function MemberAuth({
   nextPath?: string;
 }) {
   const router = useRouter();
-  const safeNext = nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/events";
+  const safeNext =
+    authorizeReturn(nextPath) ??
+    (nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/events");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [givenName, setGivenName] = useState("");
@@ -77,7 +79,12 @@ export function MemberAuth({
                 method: "POST",
                 body: JSON.stringify({ email, password }),
               });
-              router.push(safeNext === "/events" && session.home === "/admin" ? "/admin" : safeNext);
+              const destination = safeNext === "/events" && session.home === "/admin" ? "/admin" : safeNext;
+              if (destination.startsWith("/")) {
+                router.push(destination);
+              } else {
+                window.location.assign(destination);
+              }
             } catch (error) {
               const status = (error as { status?: number }).status;
               const text = error instanceof Error ? error.message : "request_failed";
@@ -211,4 +218,19 @@ export function MemberAuth({
       </p>
     </main>
   );
+}
+
+function authorizeReturn(nextPath: string): string | undefined {
+  try {
+    const target = new URL(nextPath);
+    if (target.pathname !== "/oauth/authorize" || target.username || target.password) {
+      return undefined;
+    }
+    const host = target.hostname;
+    const local = target.protocol === "http:" && (host === "127.0.0.1" || host === "localhost");
+    const loopd = target.protocol === "https:" && (host === "myloopd.com" || host.endsWith(".myloopd.com"));
+    return local || loopd ? target.toString() : undefined;
+  } catch {
+    return undefined;
+  }
 }
