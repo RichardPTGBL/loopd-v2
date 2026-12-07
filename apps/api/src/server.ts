@@ -127,6 +127,7 @@ export async function createServer(options: ServerOptions = {}) {
     pool,
     sessionSecret,
     publicApiUrl,
+    webUrl,
     objectStore,
     auth,
   });

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { LoopdAuth } from "./auth/create-auth";
+import { sharedCookieDomain } from "./auth/cookie-domain";
 import { requestHeaders } from "./auth/cookies";
 
 const legacyCookieName = "loopd_account";
@@ -100,7 +101,12 @@ export function clearSessionCookie(): string {
 }
 
 export function clearBetterAuthCookie(): string[] {
-  const expired = "HttpOnly; Path=/; SameSite=Lax; Max-Age=0";
+  const domain = sharedCookieDomain(
+    process.env.WEB_URL ?? "",
+    process.env.PUBLIC_API_URL || process.env.BETTER_AUTH_URL || "",
+  );
+  const scope = domain ? `; Domain=${domain}` : "";
+  const expired = `HttpOnly; Path=/; SameSite=Lax; Max-Age=0${scope}`;
   return [
     `${betterAuthCookieName}=; ${expired}`,
     `__Secure-${betterAuthCookieName}=; ${expired}; Secure`,
