@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { emailOTP, magicLink, phoneNumber } from "better-auth/plugins";
 import type { Pool } from "../db";
+import { sharedCookieDomain } from "./cookie-domain";
 import { resolveAuthEnv, type AuthEnv } from "./env";
 import { newId } from "./id";
 import { escapeHtml, type AuthMessaging } from "./messaging";
@@ -20,6 +21,7 @@ export type CreateAuthOptions = {
 export function createAuth(options: CreateAuthOptions) {
   const env = resolveAuthEnv(process.env, options.env ?? {});
   const secure = env.betterAuthUrl.startsWith("https://");
+  const cookieDomain = sharedCookieDomain(env.webUrl, env.betterAuthUrl);
 
   return betterAuth({
     database: options.pool,
@@ -30,6 +32,7 @@ export function createAuth(options: CreateAuthOptions) {
       database: {
         generateId: () => newId(),
       },
+      crossSubDomainCookies: cookieDomain ? { enabled: true, domain: cookieDomain } : undefined,
       cookies: {
         session_token: {
           name: "loopd.session",

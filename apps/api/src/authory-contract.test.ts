@@ -204,14 +204,24 @@ test("authorization code grant lists events and media, then revoke closes the gr
   await app.close();
 });
 
-test("authorize rejects a missing session and an unregistered redirect", async () => {
-  const app = await createServer({ pool, sessionSecret });
+test("authorize sends a browser with no session to Loopd sign-in", async () => {
+  const app = await createServer({
+    pool,
+    sessionSecret,
+    webUrl: "http://127.0.0.1:3000",
+    publicApiUrl: "http://127.0.0.1:3001",
+  });
   const missing = await app.inject({
     method: "GET",
     url: `/oauth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=events.read%20media.read&state=s`,
   });
-  assert.equal(missing.statusCode, 400);
-  assert.equal(missing.json().error, "login_required");
+  assert.equal(missing.statusCode, 302);
+  const location = String(missing.headers.location);
+  const next = new URL(location).searchParams.get("next");
+  assert.equal(new URL(location).origin, "http://127.0.0.1:3000");
+  assert.equal(new URL(location).pathname, "/sign-in");
+  assert.equal(next?.startsWith("http://127.0.0.1:3001/oauth/authorize?"), true);
+  assert.match(next ?? "", /state=s/);
 
   const badRedirect = await app.inject({
     method: "GET",

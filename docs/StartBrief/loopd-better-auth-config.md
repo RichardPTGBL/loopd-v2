@@ -150,7 +150,7 @@ phoneNumber({
 | --- | --- |
 | Session lifetime | Better Auth default **7 days**, refreshed when older than **1 day** (`updateAge`). Not overridden. |
 | Cookie name | Authory: `authory.session`. Loopd: `loopd.session` (`advanced.cookies.session_token.name`). |
-| Cookie attributes | `httpOnly`, `sameSite: lax`, `path: /`, `secure` when `BETTER_AUTH_URL` is https. |
+| Cookie attributes | `httpOnly`, `sameSite: lax`, `path: /`, `secure` when `BETTER_AUTH_URL` is https. `Domain=.myloopd.com` when the web and API hosts are different subdomains of that parent, so a sign-in on the web host is sent to authorize on the API host. Localhost stays host-only. |
 | Sign-out | `POST /auth/sign-out` → `signOut`; 204. |
 | Current session | `GET /auth/session` returns `{ user, account, session, accounts[] }`, after an access check on the active account. Loopd keeps `activeAccountId` on the session the same way Authory does. |
 | Other services | Sync (Hocuspocus) builds the same `createAuth` and only calls `auth.api.getSession` on the WebSocket upgrade headers, so the cookie works for both api and sync when they share `BETTER_AUTH_SECRET` and the database. |
