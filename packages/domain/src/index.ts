@@ -42,6 +42,7 @@ export {
   agencyAnnualPaidMonths,
   agencyAnnualTermMonths,
   agencyBundleFor,
+  agencyBundlePriceGbp,
   agencyDirectoryMrrGbp,
   agencyBundles,
   agencyBundleDowngradeRefundPenceInclusive,

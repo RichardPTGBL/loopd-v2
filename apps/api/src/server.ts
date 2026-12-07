@@ -4,6 +4,7 @@ import multipart from "@fastify/multipart";
 import { z } from "zod";
 import { registerAccount } from "./account";
 import { registerAdminDirectory } from "./admin-directory";
+import { registerAgencyDirectory } from "./agency-directory";
 import { createAuth } from "./auth/create-auth";
 import { createAuthMessagingFromEnv, type AuthMessaging } from "./auth/messaging";
 import { registerAuthRoutes } from "./auth/routes";
@@ -152,6 +153,15 @@ export async function createServer(options: ServerOptions = {}) {
     webUrl,
   });
   registerAdminDirectory(app, {
+    pool,
+    sessionSecret,
+    objectStore,
+    auth,
+    stripe,
+    messaging: authMessaging,
+    webUrl,
+  });
+  registerAgencyDirectory(app, {
     pool,
     sessionSecret,
     objectStore,
