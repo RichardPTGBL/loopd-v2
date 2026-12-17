@@ -1,11 +1,10 @@
 "use client";
 
-import { cloneElement, useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@loopd/ui/components/button";
-import { Checkbox } from "@loopd/ui/components/checkbox";
+import { CheckField, Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
-import { Label } from "@loopd/ui/components/label";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { errorText } from "../lib/error-text";
@@ -109,7 +108,8 @@ function GuestSignInBody({
               <Input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} />
             </Field>
             {fields.map((field) => (
-              <Field key={field.id} label={field.title} hint={field.prompt}>
+              <div key={field.id} className="flex flex-col gap-2">
+              <Field label={field.title} hint={field.prompt}>
                 {field.type === "list" ? (
                   <NativeSelect
                     required={field.required}
@@ -137,6 +137,7 @@ function GuestSignInBody({
                     onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
                   />
                 )}
+              </Field>
                 {field.type === "list" && field.allow_other ? (
                   <Input
                     aria-label={translate("guest.otherFor", { title: field.title })}
@@ -145,10 +146,10 @@ function GuestSignInBody({
                     onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
                   />
                 ) : null}
-              </Field>
+              </div>
             ))}
             {event.guest_require_consent ? (
-              <Check label={
+              <CheckField className="items-start text-sm" labelClassName="font-normal" checkboxClassName="mt-0.5" label={
                 <>
                   {event.guest_consent_message}
                   {event.guest_terms_link ? (
@@ -162,7 +163,7 @@ function GuestSignInBody({
                 </>
               } checked={consent} onChange={setConsent} />
             ) : null}
-            <Check label={translate("guest.marketing")} checked={marketing} onChange={setMarketing} />
+            <CheckField className="items-start text-sm" labelClassName="font-normal" checkboxClassName="mt-0.5" label={translate("guest.marketing")} checked={marketing} onChange={setMarketing} />
             <Button type="submit" size="lg" className="mt-2 w-full">
               {event.welcome_submit}
             </Button>
@@ -170,32 +171,5 @@ function GuestSignInBody({
         ) : null}
       </div>
     </main>
-  );
-}
-
-/** Label, optional hint and a control; the label is wired to the first control by id. */
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  const id = useId();
-  const items = Array.isArray(children) ? children : [children];
-  const [control, ...rest] = items as React.ReactElement<{ id?: string }>[];
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
-      {control ? cloneElement(control, { id }) : null}
-      {rest}
-    </div>
-  );
-}
-
-function Check({ label, checked, onChange }: { label: React.ReactNode; checked: boolean; onChange: (value: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="flex items-start gap-3 text-sm">
-      <Checkbox id={id} checked={checked} onCheckedChange={(value) => onChange(value)} className="mt-0.5" />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
   );
 }

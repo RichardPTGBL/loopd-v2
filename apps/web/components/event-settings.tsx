@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
-import { Checkbox } from "@loopd/ui/components/checkbox";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
-import { Field } from "@loopd/ui/components/field";
+import { CheckField, Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { Label } from "@loopd/ui/components/label";
 import { LockedControl } from "@loopd/ui/components/locked-control";
@@ -225,7 +224,7 @@ function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (v
       <Field label={translate("settings.submitLabel")}>
         <Input required value={submitLabel} onChange={(input) => setSubmitLabel(input.target.value)} />
       </Field>
-      <Check label={translate("settings.requireConsent")} checked={requireConsent} onChange={setRequireConsent} />
+      <CheckField label={translate("settings.requireConsent")} checked={requireConsent} onChange={setRequireConsent} />
       <Field label={translate("settings.consentMessage")}>
         <Textarea
           rows={3}
@@ -258,7 +257,7 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
       <Field label={translate("settings.colour")}>
         <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-12 w-20 cursor-pointer rounded-lg border border-field-edge bg-input p-1" />
       </Field>
-      <Check label={translate("settings.darkerShade")} checked={shade} onChange={setShade} />
+      <CheckField label={translate("settings.darkerShade")} checked={shade} onChange={setShade} />
       <Locked plan="pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
         {translate("settings.removeBranding")}
       </Locked>
@@ -417,10 +416,10 @@ function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (valu
       <Field label={translate("settings.blur")}>
         <Input type="number" min={0} max={100} value={blur} onChange={(input) => setBlur(Number(input.target.value))} />
       </Field>
-      <Check label={translate("settings.videoSound")} checked={sound} onChange={setSound} />
-      <Check label={translate("settings.captions")} checked={captions} onChange={setCaptions} />
-      <Check label={translate("settings.sideImages")} checked={sideImages} onChange={setSideImages} />
-      <Check label={translate("settings.qrCode")} checked={qr} onChange={setQr} />
+      <CheckField label={translate("settings.videoSound")} checked={sound} onChange={setSound} />
+      <CheckField label={translate("settings.captions")} checked={captions} onChange={setCaptions} />
+      <CheckField label={translate("settings.sideImages")} checked={sideImages} onChange={setSideImages} />
+      <CheckField label={translate("settings.qrCode")} checked={qr} onChange={setQr} />
       <Save />
     </form>
   );
@@ -463,12 +462,12 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
       }, onMessage, translate)}
     >
       <Locked plan="plus" open={plus} href={`/events/${event.event_id}/upgrade`}>
-        <Check label={translate("settings.photos")} checked={photos} onChange={setPhotos} disabled={!plus} />
-        <Check label={translate("settings.videos")} checked={videos} onChange={setVideos} disabled={!plus} />
-        <Check label={translate("settings.textPosts")} checked={textPosts} onChange={setTextPosts} disabled={!plus} />
+        <CheckField label={translate("settings.photos")} checked={photos} onChange={setPhotos} disabled={!plus} />
+        <CheckField label={translate("settings.videos")} checked={videos} onChange={setVideos} disabled={!plus} />
+        <CheckField label={translate("settings.textPosts")} checked={textPosts} onChange={setTextPosts} disabled={!plus} />
       </Locked>
       <Locked plan="pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
-        <Check label={translate("settings.approveUploads")} checked={approval} onChange={setApproval} disabled={!pro} />
+        <CheckField label={translate("settings.approveUploads")} checked={approval} onChange={setApproval} disabled={!pro} />
         <Field label={translate("settings.albumPermissions")}>
           <NativeSelect value={rights} disabled={!pro} onChange={(input) => setRights(input.target.value)}>
             <option value="1">{translate("settings.viewUpload")}</option>
@@ -476,9 +475,9 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
             <option value="3">{translate("settings.uploadOnly")}</option>
           </NativeSelect>
         </Field>
-        <Check label={translate("settings.guestDownload")} checked={download} onChange={setDownload} disabled={!pro} />
+        <CheckField label={translate("settings.guestDownload")} checked={download} onChange={setDownload} disabled={!pro} />
       </Locked>
-      <Check label={translate("settings.publicUpload")} checked={publicUpload} onChange={setPublicUpload} />
+      <CheckField label={translate("settings.publicUpload")} checked={publicUpload} onChange={setPublicUpload} />
       <GuestFieldsEditor fields={fields} onChange={setFields} plus={plus} eventId={event.event_id} />
       <Save />
     </form>
@@ -572,7 +571,7 @@ function GuestFieldsEditor({
                 />
               </Field>
             ) : null}
-            <Check
+            <CheckField
               label={translate("settings.required")}
               checked={Boolean(field.required)}
               disabled={!plus}
@@ -581,7 +580,7 @@ function GuestFieldsEditor({
               }
             />
             {field.type === "list" ? (
-              <Check
+              <CheckField
                 label={translate("settings.allowOther")}
                 checked={Boolean(field.allow_other)}
                 disabled={!plus}
@@ -834,28 +833,6 @@ async function save(
 type Translate = ReturnType<typeof useLocale>["translate"];
 
 const formClass = "glass flex max-w-lg flex-col gap-4 rounded-2xl p-6";
-
-function Check({
-  label,
-  checked,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (value: boolean) => void;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center gap-3">
-      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(value) => onChange(value)} />
-      <Label htmlFor={id} className="font-semibold">
-        {label}
-      </Label>
-    </div>
-  );
-}
 
 function Locked({ plan, open, href, children }: { plan: "plus" | "pro"; open: boolean; href: string; children: React.ReactNode }) {
   const { translate } = useLocale();

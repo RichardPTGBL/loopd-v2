@@ -1,5 +1,6 @@
 import preview from "../../.storybook/preview";
-import { Field } from "./field";
+import { useState } from "react";
+import { CheckField, Field } from "./field";
 import { Input } from "./input";
 import { NativeSelect } from "./native-select";
 
@@ -28,4 +29,13 @@ export const WithHintAndSelect = meta.story({
       </NativeSelect>
     </Field>
   ),
+});
+
+function CheckFieldDemo() {
+  const [checked, setChecked] = useState(true);
+  return <CheckField label="Show captions" checked={checked} onChange={setChecked} />;
+}
+
+export const WithCheckbox = meta.story({
+  render: () => <CheckFieldDemo />,
 });
