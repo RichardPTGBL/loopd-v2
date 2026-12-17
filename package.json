@@ -11,8 +11,12 @@
     "dev:worker": "pnpm --filter @loopd/worker dev",
     "storybook": "pnpm --filter @loopd/ui storybook",
     "test": "pnpm --filter @loopd/api test",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "turbo run typecheck",
     "seed:s367": "pnpm --filter @loopd/api seed:s367",
-    "seed:admin": "pnpm --filter @loopd/api seed:admin"
+    "seed:admin": "pnpm --filter @loopd/api seed:admin",
+    "build-storybook": "turbo run build-storybook --filter=@loopd/ui"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.16"
   }
 }
