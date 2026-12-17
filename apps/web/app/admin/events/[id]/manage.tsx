@@ -65,7 +65,7 @@ export function EventManage({ id }: { id: string }) {
           open={confirming}
           onOpenChange={setConfirming}
           title={translate("admin.cancelEvent")}
-          description={`Cancel ${event?.event_name ?? ""}?`}
+          description={translate("admin.cancelEventConfirm", { name: event?.event_name ?? "" })}
           confirmLabel={translate("admin.cancelEvent")}
           cancelLabel={translate("common.cancel")}
           onConfirm={() => act(`/admin/events/${id}/cancel`)}

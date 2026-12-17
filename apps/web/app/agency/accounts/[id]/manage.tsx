@@ -91,8 +91,8 @@ export function AccountView({ id }: { id: string }) {
                   {event.event_status}
                   {" · "}
                   {event.storage_bytes} bytes
-                  {event.event_end_at ? ` · ends ${event.event_end_at}` : ""}
-                  {event.event_closed_at ? ` · closed ${event.event_closed_at}` : ""}
+                  {event.event_end_at ? ` · ${translate("common.endsInline", { date: event.event_end_at })}` : ""}
+                  {event.event_closed_at ? ` · ${translate("common.closedInline", { date: event.event_closed_at })}` : ""}
                 </li>
               ))}
             </ul>
@@ -107,7 +107,7 @@ export function AccountView({ id }: { id: string }) {
           open={confirmingClose}
           onOpenChange={setConfirmingClose}
           title={translate("agency.close")}
-          description={`Close ${detail?.account.account_name ?? ""}?`}
+          description={translate("admin.closeConfirm", { name: detail?.account.account_name ?? "" })}
           confirmLabel={translate("agency.close")}
           cancelLabel={translate("common.cancel")}
           onConfirm={() => act(`/account/sub-accounts/${id}/close`)}

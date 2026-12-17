@@ -40,9 +40,15 @@ function ShellFrame({
   eventId?: string;
   children: React.ReactNode;
 }) {
+  const { translate } = useLocale();
   return (
     <BillingSuspendedGate>
-      <AppShell brand="Loopd" sidebar={<SideNav eventId={eventId} />} openMenuLabel="Open menu" closeMenuLabel="Close menu">
+      <AppShell
+        brand="Loopd"
+        sidebar={<SideNav eventId={eventId} />}
+        openMenuLabel={translate("nav.openMenu")}
+        closeMenuLabel={translate("nav.closeMenu")}
+      >
         {children}
       </AppShell>
     </BillingSuspendedGate>
@@ -177,6 +183,7 @@ export function Status({ message }: { message: string }) {
 }
 
 function LocalSessionButton() {
+  const { translate } = useLocale();
   const [error, setError] = useState("");
   return (
     <form
@@ -186,14 +193,14 @@ function LocalSessionButton() {
         setError("");
         void fetch("/api/dev/session", { method: "POST" }).then((response) => {
           if (!response.ok) {
-            setError("The local session is not available.");
+            setError(translate("shell.localUnavailable"));
             return;
           }
           window.location.reload();
         });
       }}
     >
-      <Button type="submit">Continue on this computer</Button>
+      <Button type="submit">{translate("shell.continueLocal")}</Button>
       {error ? <p className="mt-2 text-sm text-muted-foreground">{error}</p> : null}
     </form>
   );

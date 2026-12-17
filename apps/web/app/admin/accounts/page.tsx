@@ -109,7 +109,7 @@ function Directory() {
                 {item.event_status}
                 {" · "}
                 {item.storage_bytes} bytes
-                {item.event_closed_at ? ` · closed ${item.event_closed_at}` : ""}
+                {item.event_closed_at ? ` · ${translate("common.closedInline", { date: item.event_closed_at })}` : ""}
               </p>
             ) : (
               <p className="mt-1 text-muted-foreground">No events</p>

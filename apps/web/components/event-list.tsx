@@ -169,7 +169,7 @@ function EventListBody() {
         </div>
       </main>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent closeLabel={translate("common.close")}>
           <form
             className="flex flex-col gap-4"
             onSubmit={(event) => {

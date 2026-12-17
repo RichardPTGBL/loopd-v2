@@ -82,7 +82,7 @@ export function AccountManage({ id }: { id: string }) {
           open={confirming}
           onOpenChange={setConfirming}
           title={translate("admin.close")}
-          description={`Close ${detail?.account.account_name ?? ""}?`}
+          description={translate("admin.closeConfirm", { name: detail?.account.account_name ?? "" })}
           confirmLabel={translate("admin.close")}
           cancelLabel={translate("common.cancel")}
           onConfirm={() => act(`/admin/accounts/${id}/close`)}

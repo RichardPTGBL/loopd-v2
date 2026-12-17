@@ -8,7 +8,12 @@ const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger
 const DialogClose = DialogPrimitive.Close
 
-function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
+function DialogContent({
+  className,
+  children,
+  closeLabel = "Close",
+  ...props
+}: DialogPrimitive.Popup.Props & { closeLabel?: string }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-primary/10 backdrop-blur-sm transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
@@ -22,7 +27,7 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
       >
         {children}
         <DialogPrimitive.Close
-          render={<Button variant="ghost" size="icon-sm" className="absolute end-4 top-4" aria-label="Close" />}
+          render={<Button variant="ghost" size="icon-sm" className="absolute end-4 top-4" aria-label={closeLabel} />}
         >
           <XIcon />
         </DialogPrimitive.Close>

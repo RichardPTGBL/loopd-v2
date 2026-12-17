@@ -68,7 +68,7 @@ function FailedPaymentsBody() {
           if (!open) setClosing(null);
         }}
         title={translate("admin.closeAgency")}
-        description={`Close ${closing?.account_name ?? ""}?`}
+        description={translate("admin.closeConfirm", { name: closing?.account_name ?? "" })}
         confirmLabel={translate("admin.closeAgency")}
         cancelLabel={translate("common.cancel")}
         onConfirm={() => {

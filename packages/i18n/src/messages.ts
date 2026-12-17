@@ -429,7 +429,16 @@ export type MessageKey =
   | "settings.inviteNotConfigured"
   | "settings.inviteSaved"
   | "settings.requires"
-  | "settings.requiresPlan";
+  | "settings.requiresPlan"
+  | "common.close"
+  | "nav.openMenu"
+  | "nav.closeMenu"
+  | "shell.continueLocal"
+  | "shell.localUnavailable"
+  | "admin.closeConfirm"
+  | "admin.cancelEventConfirm"
+  | "common.endsInline"
+  | "common.closedInline";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -866,6 +875,15 @@ const en: Catalog = {
   "settings.inviteSaved": "Invite saved. Email {email}. SMS {sms}.",
   "settings.requires": "Requires {plan}",
   "settings.requiresPlan": "Requires the {plan} plan.",
+  "common.close": "Close",
+  "nav.openMenu": "Open menu",
+  "nav.closeMenu": "Close menu",
+  "shell.continueLocal": "Continue on this computer",
+  "shell.localUnavailable": "The local session is not available.",
+  "admin.closeConfirm": "Close {name}?",
+  "admin.cancelEventConfirm": "Cancel {name}?",
+  "common.endsInline": "ends {date}",
+  "common.closedInline": "closed {date}",
 };
 
 const de: Catalog = {
