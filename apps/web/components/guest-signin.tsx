@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { cloneElement, useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@loopd/ui/components/button";
+import { Checkbox } from "@loopd/ui/components/checkbox";
+import { Input } from "@loopd/ui/components/input";
+import { Label } from "@loopd/ui/components/label";
+import { NativeSelect } from "@loopd/ui/components/native-select";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { publicApi, readGuestSession, writeGuestSession, type PublicEvent } from "../lib/guest";
 
@@ -28,7 +33,7 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
   }, [eventId, router]);
 
   if (!ready) {
-    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10">Loading</main>;
+    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
   }
 
   return (
@@ -60,118 +65,137 @@ function GuestSignInBody({
   return (
     <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
       <LanguageSwitcher />
-      <h1 className="mt-6 text-3xl font-extrabold">{event?.welcome_title ?? translate("guest.signInTitle")}</h1>
-      <p className="mt-2 text-[#666666]">{translate("guest.signinHint")}</p>
-      {message ? <p className="mt-4 text-sm text-[#666666]">{message}</p> : null}
-      {event ? (
-        <form
-          className="mt-8"
-          onSubmit={(submit) => {
-            submit.preventDefault();
-            const custom_data: Record<string, string | number> = {};
-            for (const field of fields) {
-              const raw = answers[field.id];
-              if (raw === undefined || raw === "") {
-                continue;
+      <div className="glass mt-4 rounded-2xl p-6">
+        <h1 className="text-3xl font-extrabold">{event?.welcome_title ?? translate("guest.signInTitle")}</h1>
+        <p className="mt-2 text-muted-foreground">{translate("guest.signinHint")}</p>
+        {message ? <p role="status" className="mt-4 text-sm text-muted-foreground">{message}</p> : null}
+        {event ? (
+          <form
+            className="mt-6 flex flex-col gap-4"
+            onSubmit={(submit) => {
+              submit.preventDefault();
+              const custom_data: Record<string, string | number> = {};
+              for (const field of fields) {
+                const raw = answers[field.id];
+                if (raw === undefined || raw === "") {
+                  continue;
+                }
+                custom_data[field.id] = field.type === "number" ? Number(raw) : raw;
               }
-              custom_data[field.id] = field.type === "number" ? Number(raw) : raw;
-            }
-            void publicApi<{ id: string; event_id: string; name: string; email: string }>("/guest/signin", {
-              method: "POST",
-              body: JSON.stringify({
-                event_id: eventId,
-                name,
-                email,
-                marketing_opt_in: marketing,
-                consent: event.guest_require_consent ? consent : true,
-                custom_data,
-              }),
-            })
-              .then((session) => {
-                writeGuestSession(session);
-                router.push(`/events/${eventId}/add-media`);
+              void publicApi<{ id: string; event_id: string; name: string; email: string }>("/guest/signin", {
+                method: "POST",
+                body: JSON.stringify({
+                  event_id: eventId,
+                  name,
+                  email,
+                  marketing_opt_in: marketing,
+                  consent: event.guest_require_consent ? consent : true,
+                  custom_data,
+                }),
               })
-              .catch((error: unknown) => {
-                setMessage(error instanceof Error ? error.message : "Could not sign in");
-              });
-          }}
-        >
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("guest.name")}
-            <input required value={name} onChange={(input) => setName(input.target.value)} className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3" />
-          </label>
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("guest.email")}
-            <input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3" />
-          </label>
-          {fields.map((field) => (
-            <label key={field.id} className="mt-4 block text-sm font-semibold">
-              {field.title}
-              {field.prompt ? <span className="mt-1 block font-normal text-[#666666]">{field.prompt}</span> : null}
-              {field.type === "list" ? (
-                <select
-                  required={field.required}
-                  value={answers[field.id] ?? ""}
-                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
-                  className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-                >
-                  <option value="">Choose</option>
-                  {(field.list_options ?? []).map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  required={field.required}
-                  type={field.type === "number" ? "number" : field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"}
-                  min={field.min}
-                  max={field.max}
-                  step={field.step}
-                  minLength={field.min_length}
-                  maxLength={field.max_length}
-                  pattern={field.pattern}
-                  value={answers[field.id] ?? ""}
-                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
-                  className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-                />
-              )}
-              {field.type === "list" && field.allow_other ? (
-                <input
-                  placeholder="Other"
-                  value={answers[field.id] && !(field.list_options ?? []).includes(answers[field.id]) ? answers[field.id] : ""}
-                  onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
-                  className="mt-2 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-                />
-              ) : null}
-            </label>
-          ))}
-          {event.guest_require_consent ? (
-            <label className="mt-4 flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={consent} onChange={(input) => setConsent(input.target.checked)} className="mt-1" />
-              <span>
-                {event.guest_consent_message}
-                {event.guest_terms_link ? (
-                  <>
-                    {" "}
-                    <a href={event.guest_terms_link} className="font-semibold text-[#fd0890]">
-                      {translate("guest.terms")}
-                    </a>
-                  </>
+                .then((session) => {
+                  writeGuestSession(session);
+                  router.push(`/events/${eventId}/add-media`);
+                })
+                .catch((error: unknown) => {
+                  setMessage(error instanceof Error ? error.message : "Could not sign in");
+                });
+            }}
+          >
+            <Field label={translate("guest.name")}>
+              <Input required value={name} onChange={(input) => setName(input.target.value)} />
+            </Field>
+            <Field label={translate("guest.email")}>
+              <Input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} />
+            </Field>
+            {fields.map((field) => (
+              <Field key={field.id} label={field.title} hint={field.prompt}>
+                {field.type === "list" ? (
+                  <NativeSelect
+                    required={field.required}
+                    value={answers[field.id] ?? ""}
+                    onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  >
+                    <option value="">Choose</option>
+                    {(field.list_options ?? []).map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                ) : (
+                  <Input
+                    required={field.required}
+                    type={field.type === "number" ? "number" : field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"}
+                    min={field.min}
+                    max={field.max}
+                    step={field.step}
+                    minLength={field.min_length}
+                    maxLength={field.max_length}
+                    pattern={field.pattern}
+                    value={answers[field.id] ?? ""}
+                    onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  />
+                )}
+                {field.type === "list" && field.allow_other ? (
+                  <Input
+                    aria-label={`${field.title}: other`}
+                    placeholder="Other"
+                    value={answers[field.id] && !(field.list_options ?? []).includes(answers[field.id]) ? answers[field.id] : ""}
+                    onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                  />
                 ) : null}
-              </span>
-            </label>
-          ) : null}
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={marketing} onChange={(input) => setMarketing(input.target.checked)} />
-            {translate("guest.marketing")}
-          </label>
-          <button type="submit" className="mt-6 h-12 w-full rounded-md bg-[#3D38F5] font-semibold text-white">
-            {event.welcome_submit}
-          </button>
-        </form>
-      ) : null}
+              </Field>
+            ))}
+            {event.guest_require_consent ? (
+              <Check label={
+                <>
+                  {event.guest_consent_message}
+                  {event.guest_terms_link ? (
+                    <>
+                      {" "}
+                      <a href={event.guest_terms_link} className="font-semibold text-primary underline underline-offset-4">
+                        {translate("guest.terms")}
+                      </a>
+                    </>
+                  ) : null}
+                </>
+              } checked={consent} onChange={setConsent} />
+            ) : null}
+            <Check label={translate("guest.marketing")} checked={marketing} onChange={setMarketing} />
+            <Button type="submit" size="lg" className="mt-2 w-full">
+              {event.welcome_submit}
+            </Button>
+          </form>
+        ) : null}
+      </div>
     </main>
+  );
+}
+
+/** Label, optional hint and a control; the label is wired to the first control by id. */
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
+  const items = Array.isArray(children) ? children : [children];
+  const [control, ...rest] = items as React.ReactElement<{ id?: string }>[];
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {control ? cloneElement(control, { id }) : null}
+      {rest}
+    </div>
+  );
+}
+
+function Check({ label, checked, onChange }: { label: React.ReactNode; checked: boolean; onChange: (value: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <Checkbox id={id} checked={checked} onCheckedChange={(value) => onChange(value)} className="mt-0.5" />
+      <Label htmlFor={id} className="font-normal">
+        {label}
+      </Label>
+    </div>
   );
 }
