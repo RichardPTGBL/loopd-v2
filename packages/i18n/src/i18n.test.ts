@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { documentDirection, isRtl, normalizeLocale, t } from "./index";
+import { documentDirection, hasMessage, isRtl, localeCodes, normalizeLocale, t, type MessageKey } from "./index";
+import { catalogs } from "./messages";
 
 test("t returns catalog translations and falls back to English for unknown locales", () => {
   assert.equal(t("en", "nav.events"), "My Events");
@@ -20,4 +21,18 @@ test("RTL helpers recognise Arabic only", () => {
   assert.equal(documentDirection("de"), "ltr");
   assert.equal(normalizeLocale("nope"), "en");
   assert.equal(normalizeLocale("ar"), "ar");
+});
+
+test("hasMessage recognises keys", () => {
+  assert.equal(hasMessage("error.not_found"), true);
+  assert.equal(hasMessage("error.nope"), false);
+});
+
+test("every locale keeps the same placeholders as English", () => {
+  const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  for (const code of localeCodes) {
+    for (const key of Object.keys(catalogs.en) as MessageKey[]) {
+      assert.equal(placeholders(catalogs[code][key]), placeholders(catalogs.en[key]), `${code} ${key}`);
+    }
+  }
 });

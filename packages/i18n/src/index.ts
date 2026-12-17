@@ -9,5 +9,5 @@ export {
 export type { Locale } from "@loopd/domain";
 
 export { documentDirection, isRtl, normalizeLocale } from "./locale";
-export { languageLabels, t } from "./messages";
+export { hasMessage, languageLabels, t } from "./messages";
 export type { MessageKey } from "./messages";

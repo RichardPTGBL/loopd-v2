@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppShell, NavItem, NavSection } from "@loopd/ui/components/app-shell";
 import { Button } from "@loopd/ui/components/button";
+import { errorText } from "../lib/error-text";
 import { api } from "../lib/api";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import type { MessageKey } from "@loopd/i18n";
@@ -161,15 +162,16 @@ export function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export function Status({ message }: { message: string }) {
+  const { translate } = useLocale();
   if (!message) {
     return null;
   }
   return (
     <div>
       <div role="status">
-        <Notice>{message}</Notice>
+        <Notice>{errorText(translate, message)}</Notice>
       </div>
-      {message.startsWith("Sign-in is not available yet") ? <LocalSessionButton /> : null}
+      {message === "signed_out" ? <LocalSessionButton /> : null}
     </div>
   );
 }
@@ -201,7 +203,7 @@ export function sessionMessage(error: unknown): string {
   const status = typeof error === "object" && error && "status" in error ? error.status : 0;
   const code = error instanceof Error ? error.message : "";
   if (status === 401) {
-    return "Sign-in is not available yet. These screens need a Loopd session.";
+    return "signed_out";
   }
   if (status === 403 && code === "account_suspended") {
     return "account_suspended";
@@ -209,7 +211,7 @@ export function sessionMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
-  return "Something went wrong.";
+  return "request_failed";
 }
 
 export function SignOutButton({ onError }: { onError?: (message: string) => void }) {

@@ -74,7 +74,74 @@ export type MessageKey =
   | "guest.notFound"
   | "guest.uploadTitle"
   | "guest.signInTitle"
-  | "account.suspended";
+  | "account.suspended"
+  | "error.access_denied"
+  | "error.account_closed"
+  | "error.account_suspended"
+  | "error.addon_not_available"
+  | "error.agency_storage_cap"
+  | "error.already_admin"
+  | "error.auth_error"
+  | "error.billing_customer_missing"
+  | "error.billing_subscription_missing"
+  | "error.billing_suspended"
+  | "error.billing_unavailable"
+  | "error.bundle_full"
+  | "error.cannot_accept_own_event"
+  | "error.checkout_failed"
+  | "error.checkout_url_missing"
+  | "error.consent_required"
+  | "error.downgrade_limits_exceeded"
+  | "error.duration_elapsed"
+  | "error.email_mismatch"
+  | "error.email_not_verified"
+  | "error.email_taken"
+  | "error.event_cancelled"
+  | "error.event_not_accepting_uploads"
+  | "error.folder_exists"
+  | "error.forbidden"
+  | "error.internal_error"
+  | "error.interval_change_not_supported"
+  | "error.invalid_amount"
+  | "error.invalid_bundle"
+  | "error.invalid_credentials"
+  | "error.invalid_image"
+  | "error.invalid_request"
+  | "error.invalid_scope"
+  | "error.invalid_signature"
+  | "error.invite_not_pending"
+  | "error.invite_revoked"
+  | "error.item_cap"
+  | "error.missing_signature"
+  | "error.no_authorization"
+  | "error.not_active"
+  | "error.not_billing_suspended"
+  | "error.not_found"
+  | "error.not_stored"
+  | "error.not_suspended"
+  | "error.period_ended"
+  | "error.period_missing"
+  | "error.photo_not_allowed"
+  | "error.plan_not_upgrade"
+  | "error.plan_required"
+  | "error.plan_unchanged"
+  | "error.rate_limited"
+  | "error.raw_body_required"
+  | "error.refund_failed"
+  | "error.request_failed"
+  | "error.resend_down"
+  | "error.signed_out"
+  | "error.start_not_later"
+  | "error.storage_cap"
+  | "error.stripe_cancel_failed"
+  | "error.subscription_update_failed"
+  | "error.text_not_allowed"
+  | "error.token_invalid"
+  | "error.upload_failed"
+  | "error.video_not_allowed"
+  | "error.video_processing_unavailable"
+  | "error.video_too_large"
+  | "error.generic";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -156,6 +223,73 @@ const en: Catalog = {
   "guest.uploadTitle": "Add media",
   "guest.signInTitle": "Sign in",
   "account.suspended": "Your account is suspended. Contact your agency, or sign out.",
+  "error.access_denied": "You do not have access to this.",
+  "error.account_closed": "This account is closed.",
+  "error.account_suspended": "Your account is suspended. Contact your agency, or sign out.",
+  "error.addon_not_available": "Storage add-on is only for Free or Plus events.",
+  "error.agency_storage_cap": "The agency storage limit has been reached.",
+  "error.already_admin": "That person is already an admin.",
+  "error.auth_error": "Sign-in failed. Try again.",
+  "error.billing_customer_missing": "No billing account is set up yet.",
+  "error.billing_subscription_missing": "No active subscription was found.",
+  "error.billing_suspended": "Billing is suspended. Update your payment to continue.",
+  "error.billing_unavailable": "Billing is not available right now. Try again later.",
+  "error.bundle_full": "All seats in this bundle are in use.",
+  "error.cannot_accept_own_event": "You own this event, so there is nothing to accept.",
+  "error.checkout_failed": "Checkout could not be started. Try again.",
+  "error.checkout_url_missing": "Checkout could not be started. Try again.",
+  "error.consent_required": "Please accept the terms to continue.",
+  "error.downgrade_limits_exceeded": "This event is over the limits of the lower plan, so it cannot be downgraded.",
+  "error.duration_elapsed": "This event has already ended.",
+  "error.email_mismatch": "Sign in with the email address the invite was sent to.",
+  "error.email_not_verified": "Verify your email before signing in.",
+  "error.email_taken": "That email is already registered.",
+  "error.event_cancelled": "This event was cancelled.",
+  "error.event_not_accepting_uploads": "This event is not accepting uploads.",
+  "error.folder_exists": "A folder with that name already exists.",
+  "error.forbidden": "You are not allowed to do that.",
+  "error.internal_error": "Something went wrong on our side. Try again.",
+  "error.interval_change_not_supported": "Switching between monthly and annual billing is not supported here.",
+  "error.invalid_amount": "That amount is not valid.",
+  "error.invalid_bundle": "That bundle is not valid.",
+  "error.invalid_credentials": "Email or password is wrong.",
+  "error.invalid_image": "That image could not be read.",
+  "error.invalid_request": "That request was not valid. Check the details and try again.",
+  "error.invalid_scope": "That permission is not valid.",
+  "error.invalid_signature": "The request signature was not valid.",
+  "error.invite_not_pending": "This invite is no longer pending.",
+  "error.invite_revoked": "This invite was revoked.",
+  "error.item_cap": "This event has reached its limit of photos and videos.",
+  "error.missing_signature": "The request signature is missing.",
+  "error.no_authorization": "Sign in to continue.",
+  "error.not_active": "This is not active right now.",
+  "error.not_billing_suspended": "This agency is not suspended for billing.",
+  "error.not_found": "That was not found.",
+  "error.not_stored": "That file was not stored. Try again.",
+  "error.not_suspended": "This is not suspended.",
+  "error.period_ended": "The billing period has ended.",
+  "error.period_missing": "The billing period is missing.",
+  "error.photo_not_allowed": "Photos are not allowed for this event.",
+  "error.plan_not_upgrade": "That plan is already active or lower.",
+  "error.plan_required": "A higher plan is required for this.",
+  "error.plan_unchanged": "The plan has not changed.",
+  "error.rate_limited": "Too many requests. Wait a moment and try again.",
+  "error.raw_body_required": "The request body is required.",
+  "error.refund_failed": "The refund could not be processed.",
+  "error.request_failed": "The request failed. Try again.",
+  "error.resend_down": "Email sending is unavailable right now. Try again later.",
+  "error.signed_out": "Sign-in is not available yet. These screens need a Loopd session.",
+  "error.start_not_later": "Choose a start date after today.",
+  "error.storage_cap": "This event has reached its storage limit.",
+  "error.stripe_cancel_failed": "The subscription could not be cancelled.",
+  "error.subscription_update_failed": "The subscription could not be updated.",
+  "error.text_not_allowed": "Text posts are not allowed for this event.",
+  "error.token_invalid": "Your session has expired. Sign in again.",
+  "error.upload_failed": "Upload failed. Try again.",
+  "error.video_not_allowed": "Videos are not allowed for this event.",
+  "error.video_processing_unavailable": "Video processing is unavailable right now. Try again later.",
+  "error.video_too_large": "That video is too large.",
+  "error.generic": "Something went wrong ({code}).",
 };
 
 const de: Catalog = {
@@ -744,7 +878,7 @@ const tr: Catalog = {
   "account.suspended": "Hesabınız askıya alındı. Ajansınızla iletişime geçin veya çıkış yapın.",
 };
 
-const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };
+export const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };
 
 export const languageLabels: Record<Locale, string> = {
   en: "English",
@@ -771,4 +905,9 @@ export function t(
     return template;
   }
   return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(vars[name] ?? `{${name}}`));
+}
+
+/** True when `key` is a known message key. */
+export function hasMessage(key: string): key is MessageKey {
+  return key in en;
 }

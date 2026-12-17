@@ -33,7 +33,7 @@ export default function AcceptAdminInvitePage() {
                 .then(() => setDone(true))
                 .catch((error: unknown) => {
                   const text = sessionMessage(error);
-                  if (text === "Sign-in is not available yet. These screens need a Loopd session.") {
+                  if (text === "signed_out") {
                     window.location.href = "/sign-in?next=/admin/invite";
                     return;
                   }
