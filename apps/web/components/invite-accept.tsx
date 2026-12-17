@@ -57,6 +57,15 @@ export function InviteAccept({ inviteId }: { inviteId: string }) {
     );
   }
 
+  if (!invite && message) {
+    return (
+      <Frame>
+        <h1 className="text-2xl font-bold">Invite</h1>
+        <p role="status" className="text-sm text-muted-foreground">{message}</p>
+      </Frame>
+    );
+  }
+
   if (!invite) {
     return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
   }
