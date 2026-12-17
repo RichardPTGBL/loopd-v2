@@ -1,17 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./mock-api";
-import { locales, screens, viewports } from "./screens";
+import { screens, variants, viewports } from "./screens";
 
 const axeSource = require.resolve("axe-core/axe.min.js");
 
 for (const screen of screens) {
   for (const viewport of viewports) {
-    for (const locale of locales) {
-      test(`${screen.name} ${viewport.name} ${locale}`, async ({ page }) => {
+    for (const { locale, theme } of variants) {
+      const suffix = theme === "dark" ? `${locale}-dark` : locale;
+      test(`${screen.name} ${viewport.name} ${suffix}`, async ({ page }) => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.addInitScript(
-          ([key, value]) => localStorage.setItem(key, value),
-          ["loopd_visitor_locale", locale],
+          ([language, mode]) => {
+            localStorage.setItem("loopd_visitor_locale", language);
+            localStorage.setItem("loopd_theme", mode);
+          },
+          [locale, theme],
         );
         await mockApi(page, screen.kind, locale);
         await page.goto(screen.path);
@@ -24,7 +28,7 @@ for (const screen of screens) {
 
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         if (process.env.VISUAL === "off") return;
-        await expect(page).toHaveScreenshot(`${screen.name}-${viewport.name}-${locale}.png`, { fullPage: true });
+        await expect(page).toHaveScreenshot(`${screen.name}-${viewport.name}-${suffix}.png`, { fullPage: true });
       });
     }
   }

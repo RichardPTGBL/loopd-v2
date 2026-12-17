@@ -8,8 +8,10 @@ import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { NativeSelect } from "@loopd/ui/components/native-select";
+import { Switch } from "@loopd/ui/components/switch";
 import { api, mediaUrl } from "../lib/api";
 import { useLocale } from "../lib/locale";
+import { useTheme } from "../lib/theme";
 import { sessionMessage, Shell, Status } from "./shell";
 
 type AccountProfile = {
@@ -32,6 +34,7 @@ export function ProfileForm() {
 
 function ProfileBody() {
   const { translate, applyLocale } = useLocale();
+  const { theme, setTheme } = useTheme();
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [givenName, setGivenName] = useState("");
   const [familyName, setFamilyName] = useState("");
@@ -93,6 +96,18 @@ function ProfileBody() {
               ))}
             </NativeSelect>
           </Field>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-bold">{translate("theme.label")}</p>
+            <div className="flex items-center gap-3 text-sm font-semibold">
+              <span>{translate("theme.light")}</span>
+              <Switch
+                aria-label={translate("theme.darkSwitch")}
+                checked={theme === "dark"}
+                onCheckedChange={(dark) => setTheme(dark ? "dark" : "light")}
+              />
+              <span>{translate("theme.dark")}</span>
+            </div>
+          </div>
           <div className="flex flex-col gap-2">
             <p className="text-sm font-bold">{translate("profile.avatar")}</p>
             <div className="flex items-center gap-4">

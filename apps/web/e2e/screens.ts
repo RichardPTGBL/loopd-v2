@@ -19,4 +19,9 @@ export const viewports = [
   { name: "mobile", width: 390, height: 844 },
 ];
 
-export const locales = ["en", "ar"] as const;
+/** Light theme in English and Arabic, plus dark in English. */
+export const variants = [
+  { locale: "en", theme: "light" },
+  { locale: "ar", theme: "light" },
+  { locale: "en", theme: "dark" },
+] as const;

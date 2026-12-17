@@ -440,7 +440,11 @@ export type MessageKey =
   | "common.endsInline"
   | "common.closedInline"
   | "nav.accountHeading"
-  | "nav.eventsHeading";
+  | "nav.eventsHeading"
+  | "theme.label"
+  | "theme.light"
+  | "theme.dark"
+  | "theme.darkSwitch";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -888,6 +892,10 @@ const en: Catalog = {
   "common.closedInline": "closed {date}",
   "nav.accountHeading": "Account",
   "nav.eventsHeading": "Events",
+  "theme.label": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.darkSwitch": "Dark theme",
 };
 
 const de: Catalog = {
@@ -1332,6 +1340,10 @@ const de: Catalog = {
   "agency.closeSelfConfirm": "Diese Agentur schließen? Unterkonten werden zu eigenen Loopd-Konten und behalten ihre Veranstaltungen. Ein von dir gesperrtes oder nach Ende des offenen Zeitraums gesperrtes Unterkonto bleibt gesperrt. Das Abonnement endet zum Ende des Zeitraums, ohne Erstattung.",
   "nav.accountHeading": "Konto",
   "nav.eventsHeading": "Veranstaltungen",
+  "theme.label": "Design",
+  "theme.light": "Hell",
+  "theme.dark": "Dunkel",
+  "theme.darkSwitch": "Dunkles Design",
 };
 
 const ar: Catalog = {
@@ -1776,6 +1788,10 @@ const ar: Catalog = {
   "agency.closeSelfConfirm": "إغلاق هذه الوكالة؟ تصبح الحسابات الفرعية حسابات Loopd مستقلة وتحتفظ بفعالياتها. الحساب الذي علّقته، أو الذي عُلّق بعد انتهاء الفترة المفتوحة، يبقى معلّقًا. ينتهي الاشتراك في نهاية الفترة دون استرداد.",
   "nav.accountHeading": "الحساب",
   "nav.eventsHeading": "الفعاليات",
+  "theme.label": "السمة",
+  "theme.light": "فاتح",
+  "theme.dark": "داكن",
+  "theme.darkSwitch": "السمة الداكنة",
 };
 
 const fr: Catalog = {
@@ -2222,6 +2238,10 @@ const fr: Catalog = {
   "agency.closeSelfConfirm": "Fermer cette agence ? Les sous-comptes deviennent leurs propres comptes Loopd et conservent leurs événements. Un sous-compte que vous avez suspendu, ou suspendu après la fin de la période ouverte, reste suspendu. L'abonnement se termine à la fin de la période, sans remboursement.",
   "nav.accountHeading": "Compte",
   "nav.eventsHeading": "Événements",
+  "theme.label": "Thème",
+  "theme.light": "Clair",
+  "theme.dark": "Sombre",
+  "theme.darkSwitch": "Thème sombre",
 };
 
 const es: Catalog = {
@@ -2668,6 +2688,10 @@ const es: Catalog = {
   "agency.closeSelfConfirm": "¿Cerrar esta agencia? Las subcuentas pasan a ser cuentas propias de Loopd y conservan sus eventos. Las que suspendiste, o las suspendidas tras terminar el periodo abierto, siguen suspendidas. La suscripción termina al final del periodo, sin reembolso.",
   "nav.accountHeading": "Cuenta",
   "nav.eventsHeading": "Eventos",
+  "theme.label": "Tema",
+  "theme.light": "Claro",
+  "theme.dark": "Oscuro",
+  "theme.darkSwitch": "Tema oscuro",
 };
 
 const ru: Catalog = {
@@ -3114,6 +3138,10 @@ const ru: Catalog = {
   "agency.closeSelfConfirm": "Закрыть это агентство? Субаккаунты становятся отдельными аккаунтами Loopd и сохраняют свои события. Субаккаунт, который вы приостановили или который был приостановлен после окончания открытого периода, остаётся приостановленным. Подписка заканчивается в конце периода без возврата средств.",
   "nav.accountHeading": "Аккаунт",
   "nav.eventsHeading": "События",
+  "theme.label": "Тема",
+  "theme.light": "Светлая",
+  "theme.dark": "Тёмная",
+  "theme.darkSwitch": "Тёмная тема",
 };
 
 const vi: Catalog = {
@@ -3560,6 +3588,10 @@ const vi: Catalog = {
   "agency.closeSelfConfirm": "Đóng đại lý này? Các tài khoản con trở thành tài khoản Loopd riêng và giữ lại sự kiện của mình. Tài khoản con do bạn tạm ngưng, hoặc bị tạm ngưng sau khi kỳ mở kết thúc, vẫn ở trạng thái tạm ngưng. Gói đăng ký kết thúc vào cuối kỳ, không hoàn tiền.",
   "nav.accountHeading": "Tài khoản",
   "nav.eventsHeading": "Sự kiện",
+  "theme.label": "Giao diện",
+  "theme.light": "Sáng",
+  "theme.dark": "Tối",
+  "theme.darkSwitch": "Giao diện tối",
 };
 
 const it: Catalog = {
@@ -4006,6 +4038,10 @@ const it: Catalog = {
   "agency.closeSelfConfirm": "Chiudere questa agenzia? I sottoaccount diventano account Loopd indipendenti e mantengono i loro eventi. Quelli sospesi da te, o sospesi dopo la fine del periodo aperto, restano sospesi. L'abbonamento termina alla fine del periodo, senza rimborso.",
   "nav.accountHeading": "Account",
   "nav.eventsHeading": "Eventi",
+  "theme.label": "Tema",
+  "theme.light": "Chiaro",
+  "theme.dark": "Scuro",
+  "theme.darkSwitch": "Tema scuro",
 };
 
 const hi: Catalog = {
@@ -4452,6 +4488,10 @@ const hi: Catalog = {
   "agency.closeSelfConfirm": "इस एजेंसी को बंद करें? सब-अकाउंट अपने खुद के Loopd खाते बन जाते हैं और अपने इवेंट रखते हैं। जिसे आपने निलंबित किया, या जो खुली अवधि समाप्त होने के बाद निलंबित हुआ, वह निलंबित ही रहता है। सदस्यता अवधि के अंत में बिना रिफंड के समाप्त हो जाती है।",
   "nav.accountHeading": "खाता",
   "nav.eventsHeading": "इवेंट",
+  "theme.label": "थीम",
+  "theme.light": "हल्का",
+  "theme.dark": "गहरा",
+  "theme.darkSwitch": "गहरी थीम",
 };
 
 const pl: Catalog = {
@@ -4898,6 +4938,10 @@ const pl: Catalog = {
   "agency.closeSelfConfirm": "Zamknąć tę agencję? Subkonta stają się własnymi kontami Loopd i zachowują swoje wydarzenia. Subkonto zawieszone przez Ciebie lub po zakończeniu okresu otwartego pozostaje zawieszone. Subskrypcja kończy się z końcem okresu, bez zwrotu.",
   "nav.accountHeading": "Konto",
   "nav.eventsHeading": "Wydarzenia",
+  "theme.label": "Motyw",
+  "theme.light": "Jasny",
+  "theme.dark": "Ciemny",
+  "theme.darkSwitch": "Ciemny motyw",
 };
 
 const tr: Catalog = {
@@ -5344,6 +5388,10 @@ const tr: Catalog = {
   "agency.closeSelfConfirm": "Bu ajans kapatılsın mı? Alt hesaplar kendi Loopd hesapları olur ve etkinliklerini korur. Sizin askıya aldığınız veya açık dönem bittikten sonra askıya alınan hesap askıda kalır. Abonelik dönem sonunda iade olmadan sona erer.",
   "nav.accountHeading": "Hesap",
   "nav.eventsHeading": "Etkinlikler",
+  "theme.label": "Tema",
+  "theme.light": "Açık",
+  "theme.dark": "Koyu",
+  "theme.darkSwitch": "Koyu tema",
 };
 
 export const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };
