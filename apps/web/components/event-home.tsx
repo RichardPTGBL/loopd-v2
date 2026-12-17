@@ -7,12 +7,25 @@ import { Badge } from "@loopd/ui/components/badge";
 import { buttonVariants } from "@loopd/ui/components/button";
 import { PlanBadge } from "@loopd/ui/components/plan-badge";
 import { api, type EventItem, type MediaItem } from "../lib/api";
+import { formatDate } from "../lib/format";
+import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, Status } from "./shell";
 
 export function EventHome({ eventId }: { eventId: string }) {
+  return (
+    <Shell eventId={eventId}>
+      <EventHomeBody eventId={eventId} />
+    </Shell>
+  );
+}
+
+const planKeys = { free: "events.freePlan", plus: "events.plusPlan", pro: "events.proPlan" } as const;
+
+function EventHomeBody({ eventId }: { eventId: string }) {
+  const { translate, locale } = useLocale();
   const [event, setEvent] = useState<EventItem | null>(null);
   const [count, setCount] = useState(0);
-  const [message, setMessage] = useState("Loading event");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     void (async () => {
@@ -32,55 +45,54 @@ export function EventHome({ eventId }: { eventId: string }) {
 
   const level = event?.event_level;
   return (
-    <Shell eventId={eventId}>
-      <main className="px-5 py-8 ps-6 md:ps-12">
+    <main className="px-5 py-8 ps-6 md:ps-12">
         <div className="mx-auto max-w-3xl">
           <Link href="/events" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-            Back
-          </Link>
+            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />            {translate("common.back")}
+</Link>
         </div>
         <section className="glass-strong mx-auto mt-4 flex max-w-3xl flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center">
-          <p className="text-sm text-muted-foreground">Made with Loopd</p>
-          <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? "Event"}</h1>
+          <p className="text-sm text-muted-foreground">{translate("guest.madeWith")}</p>
+          <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? translate("home.fallbackName")}</h1>
           {event && (level === "free" || level === "plus" || level === "pro") ? (
             <PlanBadge level={level} className="uppercase tracking-wide">
-              {event.event_level} plan
+              {translate(planKeys[level])}
             </PlanBadge>
           ) : null}
           {event?.event_status === "scheduled" && event.event_start_at ? (
-            <p className="text-sm text-muted-foreground">Starts {new Date(event.event_start_at).toLocaleDateString()}</p>
+            <p className="text-sm text-muted-foreground">{translate("common.starts", { date: formatDate(locale, event.event_start_at) })}</p>
           ) : null}
           {event?.event_status === "active" && event.event_end_at ? (
-            <p className="text-sm text-muted-foreground">Ends {new Date(event.event_end_at).toLocaleDateString()}</p>
+            <p className="text-sm text-muted-foreground">{translate("common.ends", { date: formatDate(locale, event.event_end_at) })}</p>
           ) : null}
-          {event?.event_status === "suspended" ? <Badge variant="attention">Suspended</Badge> : null}
+          {event?.event_status === "suspended" ? <Badge variant="attention">{translate("agency.suspended")}</Badge> : null}
           <Link href={`/events/${eventId}/upload`} className={buttonVariants({ size: "lg" }) + " mt-4"}>
             <Plus aria-hidden="true" />
-            Add To Album
+            {translate("home.addToAlbum")}
           </Link>
-          <p className="text-sm text-muted-foreground">{count} photos & videos</p>
+          <p className="text-sm text-muted-foreground">{translate("home.mediaCount", { count })}</p>
         </section>
         <div className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-3">
           <Link href={`/events/${eventId}/photos`} className={buttonVariants({ variant: "secondary" })}>
-            Photos & Videos
+            {translate("nav.photos")}
           </Link>
           <Link href={`/events/${eventId}/settings`} className={buttonVariants({ variant: "secondary" })}>
-            Settings
+            {translate("nav.settings")}
           </Link>
           <Link href={`/events/${eventId}/upgrade`} className={buttonVariants({ variant: "secondary" })}>
-            Plans
+            {translate("nav.plans")}
           </Link>
           <Link href={`/events/${eventId}/wall`} className={buttonVariants({ variant: "secondary" })}>
-            Photo wall
+            {translate("nav.wall")}
           </Link>
           <a href={`/api/guest/${eventId}/csv`} className={buttonVariants({ variant: "secondary" })}>
             <Download aria-hidden="true" />
-            Download guest CSV
+            {translate("home.downloadCsv")}
           </a>
         </div>
-        {message ? <div className="mx-auto mt-6 max-w-3xl"><Status message={message} /></div> : null}
-      </main>
-    </Shell>
+        {!event && !message ? (
+          <p className="mx-auto mt-6 max-w-3xl text-sm text-muted-foreground">{translate("home.loading")}</p>
+        ) : null}
+        {message ? <div className="mx-auto mt-6 max-w-3xl"><Status message={message} /></div> : null}      </main>
   );
 }

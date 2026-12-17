@@ -73,7 +73,7 @@ function ProfileBody() {
               .then((saved) => {
                 setProfile(saved);
                 applyLocale(normalizeLocale(saved.locale));
-                setMessage("Saved");
+                setMessage(translate("common.saved"));
               })
               .catch((error: unknown) => setMessage(sessionMessage(error)));
           }}
@@ -97,7 +97,7 @@ function ProfileBody() {
             <p className="text-sm font-bold">{translate("profile.avatar")}</p>
             <div className="flex items-center gap-4">
               <Avatar className="size-20">
-                {avatarPath ? <AvatarImage src={mediaUrl(avatarPath)} alt="Avatar" /> : null}
+                {avatarPath ? <AvatarImage src={mediaUrl(avatarPath)} alt={translate("profile.avatar")} /> : null}
                 <AvatarFallback aria-hidden="true" className="text-xl font-bold">
                   {initials(givenName, familyName)}
                 </AvatarFallback>
@@ -118,7 +118,7 @@ function ProfileBody() {
                 void api<{ avatar_path: string }>("/account/avatar", { method: "POST", body })
                   .then((saved) => {
                     setAvatarPath(saved.avatar_path);
-                    setMessage("Avatar uploaded");
+                    setMessage(translate("profile.avatarUploaded"));
                   })
                   .catch((error: unknown) => setMessage(sessionMessage(error)));
               }}

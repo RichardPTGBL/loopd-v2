@@ -177,7 +177,92 @@ export type MessageKey =
   | "invite.accepting"
   | "admin.inviteTitle"
   | "admin.inviteHint"
-  | "admin.open";
+  | "admin.open"
+  | "common.back"
+  | "common.name"
+  | "common.date"
+  | "common.delete"
+  | "common.notSet"
+  | "common.cancelled"
+  | "common.saved"
+  | "common.starts"
+  | "common.ends"
+  | "events.dateLabel"
+  | "events.created"
+  | "events.view"
+  | "events.delete"
+  | "events.deleteConfirm"
+  | "home.loading"
+  | "home.fallbackName"
+  | "home.addToAlbum"
+  | "home.mediaCount"
+  | "home.downloadCsv"
+  | "billing.title"
+  | "billing.suspended"
+  | "billing.deleteMarked"
+  | "billing.reactivated"
+  | "billing.opening"
+  | "billing.update"
+  | "profile.avatarUploaded"
+  | "status.active"
+  | "status.scheduled"
+  | "status.suspended"
+  | "status.cancelled"
+  | "status.closed"
+  | "bundle.title"
+  | "bundle.pricingNote"
+  | "bundle.annual"
+  | "bundle.monthly"
+  | "bundle.seats"
+  | "bundle.priceAnnual"
+  | "bundle.priceMonthly"
+  | "bundle.storage"
+  | "bundle.storageShared"
+  | "bundle.upgrade"
+  | "bundle.downgrade"
+  | "bundle.checkout"
+  | "bundle.starting"
+  | "agency.downgraded"
+  | "agency.downgradedRefund"
+  | "agency.unexpectedCheckout"
+  | "agency.cannotDowngrade"
+  | "agency.seatsInUse"
+  | "agency.storageUsed"
+  | "agency.planUnchanged"
+  | "agency.closeSubConfirm"
+  | "agency.subClosed"
+  | "agency.subCreated"
+  | "agency.renews"
+  | "agency.paymentReceived"
+  | "agency.checkoutCancelled"
+  | "directory.storage"
+  | "directory.price"
+  | "directory.priceYear"
+  | "directory.priceMonth"
+  | "directory.search"
+  | "directory.status"
+  | "directory.any"
+  | "directory.sort"
+  | "directory.sortAccount"
+  | "directory.sortEvent"
+  | "directory.sortEnd"
+  | "directory.apply"
+  | "directory.noEvents"
+  | "directory.ends"
+  | "directory.closed"
+  | "directory.bytes"
+  | "directory.agencies"
+  | "directory.standalone"
+  | "signup.title"
+  | "signup.intro"
+  | "signup.checking"
+  | "signup.signedInAs"
+  | "signup.paid"
+  | "signup.openDashboard"
+  | "signup.bookmark"
+  | "signup.emailTakenSignIn"
+  | "signup.codeRequired"
+  | "signup.home";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -362,6 +447,91 @@ const en: Catalog = {
   "admin.inviteTitle": "Admin invite",
   "admin.inviteHint": "Sign in with the invited email, then accept. A new address signs up and verifies email first.",
   "admin.open": "Open admin",
+  "common.back": "Back",
+  "common.name": "Name",
+  "common.date": "Date",
+  "common.delete": "Delete",
+  "common.notSet": "Not set",
+  "common.cancelled": "Cancelled",
+  "common.saved": "Saved",
+  "common.starts": "Starts {date}",
+  "common.ends": "Ends {date}",
+  "events.dateLabel": "Event Date {date}",
+  "events.created": "Created on {date}",
+  "events.view": "View Event",
+  "events.delete": "Delete Event",
+  "events.deleteConfirm": "Delete {name}? This cannot be undone.",
+  "home.loading": "Loading event",
+  "home.fallbackName": "Event",
+  "home.addToAlbum": "Add To Album",
+  "home.mediaCount": "{count} photos & videos",
+  "home.downloadCsv": "Download guest CSV",
+  "billing.title": "Payment required",
+  "billing.suspended": "Your agency account is suspended because the renewal payment failed. Update your payment method to reactivate. If payment is not received, the account and all event data will be deleted.",
+  "billing.deleteMarked": "This account is marked for deletion. Pay as soon as possible to keep your data.",
+  "billing.reactivated": "If Stripe confirmed payment, refresh after a moment for access to restore.",
+  "billing.opening": "Opening…",
+  "billing.update": "Update payment method",
+  "profile.avatarUploaded": "Avatar uploaded",
+  "status.active": "active",
+  "status.scheduled": "scheduled",
+  "status.suspended": "suspended",
+  "status.cancelled": "cancelled",
+  "status.closed": "closed",
+  "bundle.title": "Agency bundle",
+  "bundle.pricingNote": "Prices are before VAT at {vat} percent. Annual is 12 months for the price of {months}. Upgrades and downgrades apply immediately when usage fits the target plan; the current partial month counts as a full month. Annual upgrades charge (and downgrades refund) the seat-price delta for remaining months. Monthly downgrades have no refund.",
+  "bundle.annual": "Annual",
+  "bundle.monthly": "Monthly",
+  "bundle.seats": "{size} seats",
+  "bundle.priceAnnual": "£{price}/yr ({free} months free) · £{inclusive} incl. VAT",
+  "bundle.priceMonthly": "£{price}/mo · £{inclusive} incl. VAT",
+  "bundle.storage": "{gb} GB",
+  "bundle.storageShared": "{gb} GB shared storage",
+  "bundle.upgrade": "Upgrade and pay",
+  "bundle.downgrade": "Downgrade",
+  "bundle.checkout": "Continue to Checkout",
+  "bundle.starting": "Starting…",
+  "agency.downgraded": "Downgraded to {size} seats.",
+  "agency.downgradedRefund": "Downgraded to {size} seats. A refund of £{amount} (incl. VAT) is on the way.",
+  "agency.unexpectedCheckout": "Unexpected checkout response.",
+  "agency.cannotDowngrade": "You cannot downgrade until sub-accounts and storage are at or below the target plan.",
+  "agency.seatsInUse": "Seats in use: {used} (max {max}).",
+  "agency.storageUsed": "Storage used: {used} GB (max {max} GB).",
+  "agency.planUnchanged": "That is already your current plan.",
+  "agency.closeSubConfirm": "Close {name}?",
+  "agency.subClosed": "Sub-account closed",
+  "agency.subCreated": "Sub-account created",
+  "agency.renews": "renews {date}",
+  "agency.paymentReceived": "Payment received. Bundle updates when Stripe confirms the webhook.",
+  "agency.checkoutCancelled": "Checkout cancelled. Your bundle is unchanged.",
+  "directory.storage": "Storage {used} of {cap}",
+  "directory.price": "Bundle price {price}",
+  "directory.priceYear": "£{price}/yr ex VAT",
+  "directory.priceMonth": "£{price}/mo ex VAT",
+  "directory.search": "Search",
+  "directory.status": "Status",
+  "directory.any": "Any",
+  "directory.sort": "Sort",
+  "directory.sortAccount": "Account name",
+  "directory.sortEvent": "Event name",
+  "directory.sortEnd": "Event end date",
+  "directory.apply": "Apply",
+  "directory.noEvents": "No events",
+  "directory.ends": "ends {date}",
+  "directory.closed": "closed {date}",
+  "directory.bytes": "{value} bytes",
+  "directory.agencies": "Agencies",
+  "directory.standalone": "Standalone",
+  "signup.title": "Agency signup",
+  "signup.intro": "Choose a seat bundle and billing period, create your agency account, then continue to Stripe Checkout. Annual is 12 months for the price of {months}. Prices are before VAT at {vat} percent.",
+  "signup.checking": "Checking session…",
+  "signup.signedInAs": "Signed in as {name}. Continue opens Stripe Checkout for the {size}-seat bundle.",
+  "signup.paid": "Already paid?",
+  "signup.openDashboard": "Open agency dashboard",
+  "signup.bookmark": "After email verification you will return here to pay for the selected bundle. Bookmark {path} if you close this tab.",
+  "signup.emailTakenSignIn": "That email is already registered. Sign in instead.",
+  "signup.codeRequired": "You need a valid invite code to access this page. Contact Loopd support if you were expecting a link.",
+  "signup.home": "Return to homepage",
 };
 
 const de: Catalog = {

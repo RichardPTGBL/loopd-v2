@@ -7,6 +7,8 @@ import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { api } from "../lib/api";
+import { formatDate, statusText } from "../lib/format";
+import { useLocale } from "../lib/locale";
 import { sessionMessage, Status } from "./shell";
 
 type DirectoryRow = {
@@ -31,7 +33,8 @@ type Directory = {
 };
 
 export function AgencyDirectory({ revision }: { revision: number }) {
-  const [directory, setDirectory] = useState<Directory | null>(null);
+  const { translate, locale } = useLocale();
+const [directory, setDirectory] = useState<Directory | null>(null);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
@@ -63,15 +66,15 @@ export function AgencyDirectory({ revision }: { revision: number }) {
     directory?.bundle_price_gbp == null
       ? null
       : directory.billing_interval === "annual"
-        ? `£${directory.bundle_price_gbp}/yr ex VAT`
-        : `£${directory.bundle_price_gbp}/mo ex VAT`;
+        ? translate("directory.priceYear", { price: directory.bundle_price_gbp })
+        : translate("directory.priceMonth", { price: directory.bundle_price_gbp });
 
   return (
     <section className="mt-8 flex max-w-3xl flex-col gap-4">
       {directory ? (
         <p className="text-sm font-semibold">
-          Storage {formatBytes(directory.storage_bytes)} of {formatBytes(directory.storage_cap_bytes)}
-          {price ? ` · Bundle price ${price}` : ""}
+          {translate("directory.storage", { used: formatBytes(directory.storage_bytes, translate), cap: formatBytes(directory.storage_cap_bytes, translate) })}
+          {price ? ` · ${translate("directory.price", { price })}` : ""}
         </p>
       ) : null}
       <form
@@ -81,25 +84,25 @@ export function AgencyDirectory({ revision }: { revision: number }) {
           load();
         }}
       >
-        <Field label="Search">
+        <Field label={translate("directory.search")}>
           <Input value={query} onChange={(change) => setQuery(change.target.value)} />
         </Field>
-        <Field label="Status">
+        <Field label={translate("directory.status")}>
           <NativeSelect value={status} onChange={(change) => setStatus(change.target.value)}>
-            <option value="">Any</option>
-            <option value="active">active</option>
-            <option value="suspended">suspended</option>
-            <option value="cancelled">cancelled</option>
+            <option value="">{translate("directory.any")}</option>
+            <option value="active">{translate("status.active")}</option>
+            <option value="suspended">{translate("status.suspended")}</option>
+            <option value="cancelled">{translate("status.cancelled")}</option>
           </NativeSelect>
         </Field>
-        <Field label="Sort">
+        <Field label={translate("directory.sort")}>
           <NativeSelect value={sort} onChange={(change) => setSort(change.target.value)}>
-            <option value="account_name">Account name</option>
-            <option value="event_name">Event name</option>
-            <option value="event_end_at">Event end date</option>
+            <option value="account_name">{translate("directory.sortAccount")}</option>
+            <option value="event_name">{translate("directory.sortEvent")}</option>
+            <option value="event_end_at">{translate("directory.sortEnd")}</option>
           </NativeSelect>
         </Field>
-        <Button type="submit">Apply</Button>
+        <Button type="submit">{translate("directory.apply")}</Button>
       </form>
       <ul className="flex flex-col gap-3">
         {directory?.items.map((item) => (
@@ -111,14 +114,14 @@ export function AgencyDirectory({ revision }: { revision: number }) {
               <p className="mt-1">
                 <span className="font-semibold">{item.event_name}</span>
                 {" · "}
-                {item.event_status}
+                {statusText(translate, item.event_status ?? "")}
                 {" · "}
-                {formatBytes(item.storage_bytes)}
-                {item.event_end_at ? ` · ends ${formatDate(item.event_end_at)}` : ""}
-                {item.event_closed_at ? ` · closed ${formatDate(item.event_closed_at)}` : ""}
+                {formatBytes(item.storage_bytes, translate)}
+                {item.event_end_at ? ` · ${translate("directory.ends", { date: formatDate(locale, item.event_end_at) })}` : ""}
+                {item.event_closed_at ? ` · ${translate("directory.closed", { date: formatDate(locale, item.event_closed_at) })}` : ""}
               </p>
             ) : (
-              <p className="mt-1 text-muted-foreground">No events</p>
+              <p className="mt-1 text-muted-foreground">{translate("directory.noEvents")}</p>
             )}
           </li>
         ))}
@@ -128,21 +131,13 @@ export function AgencyDirectory({ revision }: { revision: number }) {
   );
 }
 
-function formatBytes(value: string): string {
+function formatBytes(value: string, translate: ReturnType<typeof useLocale>["translate"]): string {
   const bytes = Number(value);
   if (!Number.isFinite(bytes)) {
     return value;
   }
   if (bytes >= 1_000_000_000) {
-    return `${bytes / 1_000_000_000} GB`;
+    return translate("bundle.storage", { gb: bytes / 1_000_000_000 });
   }
-  return `${bytes} bytes`;
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-  return date.toLocaleDateString();
+  return translate("directory.bytes", { value: bytes });
 }

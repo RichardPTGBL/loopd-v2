@@ -12,6 +12,8 @@ import { Input } from "@loopd/ui/components/input";
 import { Label } from "@loopd/ui/components/label";
 import type { PlanLevel } from "@loopd/ui/components/plan-badge";
 import { api, type EventItem } from "../lib/api";
+import { errorText } from "../lib/error-text";
+import { formatDate } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, SignOutButton, Status } from "./shell";
 
@@ -23,25 +25,27 @@ export function EventList() {
   );
 }
 
-function durationLabel(event: EventItem): string {
+type Translate = ReturnType<typeof useLocale>["translate"];
+
+function durationLabel(event: EventItem, translate: Translate, locale: string): string {
   if (event.event_status === "scheduled" && event.event_start_at) {
-    return `Starts ${new Date(event.event_start_at).toLocaleDateString()}`;
+    return translate("common.starts", { date: formatDate(locale, event.event_start_at) });
   }
   if (event.event_status === "suspended") {
-    return "Suspended";
+    return translate("agency.suspended");
   }
   if (event.event_status === "cancelled") {
-    return "Cancelled";
+    return translate("common.cancelled");
   }
   if (event.event_end_at) {
-    return `Ends ${new Date(event.event_end_at).toLocaleDateString()}`;
+    return translate("common.ends", { date: formatDate(locale, event.event_end_at) });
   }
   return "";
 }
 
 function EventListBody() {
   const router = useRouter();
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
@@ -140,7 +144,7 @@ function EventListBody() {
           <EmptyState
             className="max-w-[1200px]"
             icon={<CalendarPlus />}
-            title={message}
+            title={errorText(translate, message)}
             action={<Button onClick={() => setOpen(true)}>{translate("events.create")}</Button>}
           />
         ) : null}
@@ -152,12 +156,12 @@ function EventListBody() {
                   name={event.event_name}
                   level={(["free", "plus", "pro"].includes(event.event_level) ? event.event_level : "free") as PlanLevel}
                   planLabel={planLabel(event.event_level)}
-                  dateLabel={`Event Date ${event.event_date ?? "Not set"}`}
-                  durationLabel={durationLabel(event)}
-                  createdLabel={`Created on ${new Date(event.created_at).toLocaleDateString()}`}
-                  openLabel="View Event"
+                  dateLabel={translate("events.dateLabel", { date: event.event_date ?? translate("common.notSet") })}
+                  durationLabel={durationLabel(event, translate, locale)}
+                  createdLabel={translate("events.created", { date: formatDate(locale, event.created_at) })}
+                  openLabel={translate("events.view")}
                   onOpen={() => router.push(`/events/${event.event_id}/home`)}
-                  deleteLabel="Delete Event"
+                  deleteLabel={translate("events.delete")}
                   onDelete={event.role === "owner" ? () => setPendingDelete(event) : undefined}
                 />
               ))
@@ -175,11 +179,11 @@ function EventListBody() {
           >
             <DialogTitle>{translate("events.create")}</DialogTitle>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="event-name">Name</Label>
+              <Label htmlFor="event-name">{translate("common.name")}</Label>
               <Input id="event-name" required value={name} onChange={(event) => setName(event.target.value)} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="event-date">Date</Label>
+              <Label htmlFor="event-date">{translate("common.date")}</Label>
               <Input id="event-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             </div>
             <DialogFooter>
@@ -194,9 +198,9 @@ function EventListBody() {
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(next) => !next && setPendingDelete(null)}
-        title="Delete Event"
-        description={`Delete ${pendingDelete?.event_name ?? ""}? This cannot be undone.`}
-        confirmLabel="Delete"
+        title={translate("events.delete")}
+        description={translate("events.deleteConfirm", { name: pendingDelete?.event_name ?? "" })}
+        confirmLabel={translate("common.delete")}
         cancelLabel={translate("common.cancel")}
         onConfirm={() => pendingDelete && void remove(pendingDelete)}
       />

@@ -65,24 +65,22 @@ function AgencyBillingBody() {
     <main className="mx-auto max-w-lg px-5 py-12">
       <p className="font-display text-lg font-extrabold tracking-tight">Loopd</p>
       <div className="glass mt-6 flex flex-col gap-4 rounded-3xl p-8">
-        <h1 className="text-3xl font-extrabold">Payment required</h1>
+        <h1 className="text-3xl font-extrabold">{translate("billing.title")}</h1>
         <p className="text-base text-muted-foreground">
-          Your agency account is suspended because the renewal payment failed. Update your payment
-          method to reactivate. If payment is not received, the account and all event data will be
-          deleted.
+          {translate("billing.suspended")}
         </p>
         {account?.billing_delete_marked_at ? (
           <p className="text-sm font-semibold text-destructive">
-            This account is marked for deletion. Pay as soon as possible to keep your data.
+            {translate("billing.deleteMarked")}
           </p>
         ) : null}
         {search.get("reactivated") === "1" ? (
           <p className="text-sm text-muted-foreground">
-            If Stripe confirmed payment, refresh after a moment for access to restore.
+            {translate("billing.reactivated")}
           </p>
         ) : null}
         <Button type="button" disabled={busy || !account} onClick={() => void openPortal()} className="self-start">
-          {busy ? "Opening…" : "Update payment method"}
+          {busy ? translate("billing.opening") : translate("billing.update")}
         </Button>
         <div><SignOutButton onError={setMessage} /></div>
         <Status message={message} />

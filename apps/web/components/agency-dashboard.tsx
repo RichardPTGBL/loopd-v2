@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { api } from "../lib/api";
+import { formatDate } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { AgencyDirectory } from "./agency-directory";
 import { sessionMessage, Shell, Status } from "./shell";
@@ -50,7 +51,7 @@ export function AgencyDashboard() {
 }
 
 function AgencyBody() {
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const search = useSearchParams();
   const checkoutState = search.get("checkout");
   const [list, setList] = useState<SubAccountList | null>(null);
@@ -117,14 +118,14 @@ function AgencyBody() {
         const refund = body.refund_pence ?? 0;
         setMessage(
           refund > 0
-            ? `Downgraded to ${bundleSize} seats. A refund of £${(refund / 100).toFixed(2)} (incl. VAT) is on the way.`
-            : `Downgraded to ${bundleSize} seats.`,
+            ? translate("agency.downgradedRefund", { size: bundleSize, amount: (refund / 100).toFixed(2) })
+            : translate("agency.downgraded", { size: bundleSize }),
         );
         await load();
         setCheckoutBusy(false);
         return;
       }
-      setMessage("Unexpected checkout response.");
+      setMessage(translate("agency.unexpectedCheckout"));
       setCheckoutBusy(false);
     } catch (error: unknown) {
       const code = error instanceof Error ? error.message : "";
@@ -140,17 +141,15 @@ function AgencyBody() {
             : {};
         const seats =
           details.used_seats !== undefined && details.seat_cap !== undefined
-            ? ` Seats in use: ${details.used_seats} (max ${details.seat_cap}).`
+            ? translate("agency.seatsInUse", { used: details.used_seats, max: details.seat_cap })
             : "";
         const storage =
           details.used_storage_bytes !== undefined && details.storage_cap_bytes !== undefined
-            ? ` Storage used: ${Math.ceil(details.used_storage_bytes / 1_000_000_000)} GB (max ${Math.floor(details.storage_cap_bytes / 1_000_000_000)} GB).`
+            ? translate("agency.storageUsed", { used: Math.ceil(details.used_storage_bytes / 1_000_000_000), max: Math.floor(details.storage_cap_bytes / 1_000_000_000) })
             : "";
-        setMessage(
-          `You cannot downgrade until sub-accounts and storage are at or below the target plan.${seats}${storage}`,
-        );
+        setMessage([translate("agency.cannotDowngrade"), seats, storage].filter(Boolean).join(" "));
       } else if (code === "plan_unchanged") {
-        setMessage("That is already your current plan.");
+        setMessage(translate("agency.planUnchanged"));
       } else {
         setMessage(sessionMessage(error));
       }
@@ -192,7 +191,7 @@ function AgencyBody() {
     const item = current?.kind === "close-sub" ? current.item : null;
     return {
       title: translate("agency.close"),
-      description: `Close ${item?.account_name ?? ""}?`,
+      description: translate("agency.closeSubConfirm", { name: item?.account_name ?? "" }),
       label: translate("agency.close"),
       variant: "destructive" as const,
       run: () => {
@@ -201,7 +200,7 @@ function AgencyBody() {
         }
         void api(`/account/sub-accounts/${item.id}/close`, { method: "POST" })
           .then(() => {
-            setMessage("Sub-account closed");
+            setMessage(translate("agency.subClosed"));
             return load();
           })
           .catch((error: unknown) => setMessage(sessionMessage(error)));
@@ -222,29 +221,25 @@ function AgencyBody() {
       {list ? (
         <p className="mt-4 text-sm font-semibold">
           {translate("agency.seats", { used: list.used, seats: list.seats })}
-          {list.billing_interval ? ` · ${list.billing_interval}` : ""}
+          {list.billing_interval ? ` · ${translate(list.billing_interval === "annual" ? "bundle.annual" : "bundle.monthly").toLowerCase()}` : ""}
           {list.bundle_period_end
-            ? ` · renews ${new Date(list.bundle_period_end).toLocaleDateString()}`
+            ? ` · ${translate("agency.renews", { date: formatDate(locale, list.bundle_period_end) })}`
             : ""}
         </p>
       ) : null}
       <AgencyDirectory revision={directoryRevision} />
       {checkoutState === "success" ? (
         <p role="status" className="glass mt-4 max-w-lg rounded-xl px-4 py-3 text-sm font-semibold">
-          Payment received. Bundle updates when Stripe confirms the webhook.
+          {translate("agency.paymentReceived")}
         </p>
       ) : null}
       {checkoutState === "cancel" ? (
-        <p role="status" className="glass mt-4 max-w-lg rounded-xl px-4 py-3 text-sm">Checkout cancelled. Your bundle is unchanged.</p>
+        <p role="status" className="glass mt-4 max-w-lg rounded-xl px-4 py-3 text-sm">{translate("agency.checkoutCancelled")}</p>
       ) : null}
       <Card className="mt-8 max-w-lg gap-3 p-6">
-        <h2 className="font-bold">Agency bundle</h2>
+        <h2 className="font-bold">{translate("bundle.title")}</h2>
         <p className="text-sm text-muted-foreground">
-          Prices are before VAT at {Math.round(planVatRate * 100)} percent. Annual is 12 months for the
-          price of {agencyAnnualPaidMonths}. Upgrades and downgrades apply immediately when usage fits
-          the target plan; the current partial month counts as a full month. Annual upgrades charge
-          (and downgrades refund) the seat-price delta for remaining months. Monthly downgrades have
-          no refund.
+          {translate("bundle.pricingNote", { vat: Math.round(planVatRate * 100), months: agencyAnnualPaidMonths })}
         </p>
         <fieldset className="mt-2 flex flex-wrap gap-4">
           {(["annual", "monthly"] as const).map((interval) => (
@@ -256,7 +251,7 @@ function AgencyBody() {
                 checked={billingInterval === interval}
                 onChange={() => setBillingInterval(interval)}
               />
-              <span className="font-semibold capitalize">{interval}</span>
+              <span className="font-semibold">{translate(interval === "annual" ? "bundle.annual" : "bundle.monthly")}</span>
             </label>
           ))}
         </fieldset>
@@ -276,13 +271,13 @@ function AgencyBody() {
                   className={radioClass + " mt-0.5"}
                 />
                 <span>
-                  <span className="font-semibold">{size} seats</span>
+                  <span className="font-semibold">{translate("bundle.seats", { size })}</span>
                   <span className="block text-muted-foreground">
                     {billingInterval === "annual"
-                      ? `£${bundle.monthlyGbp * agencyAnnualPaidMonths}/yr (2 months free) · £${inclusive} incl. VAT`
-                      : `£${bundle.monthlyGbp}/mo · £${inclusive} incl. VAT`}
+                      ? translate("bundle.priceAnnual", { price: bundle.monthlyGbp * agencyAnnualPaidMonths, free: 12 - agencyAnnualPaidMonths, inclusive })
+                      : translate("bundle.priceMonthly", { price: bundle.monthlyGbp, inclusive })}
                     {" · "}
-                    {bundle.storageBytes / 1_000_000_000} GB
+                    {translate("bundle.storage", { gb: bundle.storageBytes / 1_000_000_000 })}
                   </span>
                 </span>
               </label>
@@ -291,12 +286,12 @@ function AgencyBody() {
         </fieldset>
         <Button type="button" disabled={checkoutBusy} onClick={() => void continueBundleCheckout()} className="mt-2 self-start">
           {checkoutBusy
-            ? "Working…"
+            ? translate("common.working")
             : isUpgrade
-              ? "Upgrade and pay"
+              ? translate("bundle.upgrade")
               : isDowngrade
-                ? "Downgrade"
-                : "Continue to Checkout"}
+                ? translate("bundle.downgrade")
+                : translate("bundle.checkout")}
         </Button>
       </Card>
       <Card className="mt-8 max-w-lg gap-3 p-6">
@@ -322,7 +317,7 @@ function AgencyBody() {
           })
             .then(() => {
               setName("");
-              setMessage("Sub-account created");
+              setMessage(translate("agency.subCreated"));
               return load();
             })
             .catch((error: unknown) => {

@@ -11,11 +11,13 @@ import {
   type AgencyBillingInterval,
   type AgencyBundleSize,
 } from "@loopd/domain";
-import { Button } from "@loopd/ui/components/button";
+import { Button, buttonVariants } from "@loopd/ui/components/button";
 import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { cn } from "@loopd/ui/lib/utils";
 import { api } from "../lib/api";
+import { errorText } from "../lib/error-text";
+import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { sessionMessage } from "./shell";
 
 type AccountSnapshot = {
@@ -26,16 +28,48 @@ type AccountSnapshot = {
 
 const bundleSizes = [5, 10, 20] as const satisfies readonly AgencyBundleSize[];
 
-export function AgencySignup({
-  code,
-  initialBundle,
-  initialInterval,
-}: {
+type SignupProps = {
   code: string;
   initialBundle: AgencyBundleSize;
   initialInterval: AgencyBillingInterval;
-}) {
+};
+
+export function AgencySignup(props: SignupProps) {
+  return (
+    <LocaleProvider mode="visitor">
+      <AgencySignupBody {...props} />
+    </LocaleProvider>
+  );
+}
+
+export function AgencySignupCodeRequired() {
+  return (
+    <LocaleProvider mode="visitor">
+      <CodeRequiredBody />
+    </LocaleProvider>
+  );
+}
+
+function CodeRequiredBody() {
+  const { translate } = useLocale();
+  return (
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-5 py-12">
+      <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
+      <div className="glass flex flex-col gap-4 rounded-2xl p-6">
+        <h1 className="text-2xl font-bold">{translate("signup.title")}</h1>
+        <p className="text-sm text-muted-foreground">{translate("signup.codeRequired")}</p>
+        <Link href="/" className={buttonVariants({ className: "self-start" })}>
+          {translate("signup.home")}
+        </Link>
+        <LanguageSwitcher />
+      </div>
+    </main>
+  );
+}
+
+function AgencySignupBody({ code, initialBundle, initialInterval }: SignupProps) {
   const router = useRouter();
+  const { translate } = useLocale();
   const returnPath = useMemo(() => {
     const params = new URLSearchParams({
       code,
@@ -99,16 +133,15 @@ export function AgencySignup({
       setMessage(sessionMessage(error));
       setCheckoutBusy(false);
     }
-  }
+  }  const [signedBefore, signedAfter] = translate("signup.signedInAs", { name: "\u0001", size: bundleSize }).split("\u0001");
+  const [bookmarkBefore, bookmarkAfter] = translate("signup.bookmark", { path: "\u0001" }).split("\u0001");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 px-5 py-12">
       <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
-      <h1 className="mt-2 text-2xl font-bold">Agency signup</h1>
+      <h1 className="mt-2 text-2xl font-bold">{translate("signup.title")}</h1>
       <p className="text-sm text-muted-foreground">
-        Choose a seat bundle and billing period, create your agency account, then continue to Stripe
-        Checkout. Annual is 12 months for the price of {agencyAnnualPaidMonths}. Prices are before VAT
-        at {Math.round(planVatRate * 100)} percent.
+        {translate("signup.intro", { months: agencyAnnualPaidMonths, vat: Math.round(planVatRate * 100) })}
       </p>
 
       <fieldset className="mt-4 flex flex-wrap gap-6">
@@ -124,7 +157,7 @@ export function AgencySignup({
                 replaceQuery(bundleSize, interval);
               }}
             />
-            <span className="font-semibold capitalize">{interval}</span>
+            <span className="font-semibold">{translate(interval === "annual" ? "bundle.annual" : "bundle.monthly")}</span>
           </label>
         ))}
       </fieldset>
@@ -155,13 +188,13 @@ export function AgencySignup({
                 }}
               />
               <span>
-                <span className="font-semibold">{size} seats</span>
+                <span className="font-semibold">{translate("bundle.seats", { size })}</span>
                 <span className="mt-0.5 block text-sm text-muted-foreground">
                   {billingInterval === "annual"
-                    ? `£${bundle.monthlyGbp * agencyAnnualPaidMonths}/yr (2 months free) · £${inclusive} incl. VAT`
-                    : `£${bundle.monthlyGbp}/mo · £${inclusive} incl. VAT`}
+                    ? translate("bundle.priceAnnual", { price: bundle.monthlyGbp * agencyAnnualPaidMonths, free: 12 - agencyAnnualPaidMonths, inclusive })
+                    : translate("bundle.priceMonthly", { price: bundle.monthlyGbp, inclusive })}
                   {" · "}
-                  {bundle.storageBytes / 1_000_000_000} GB shared storage
+                  {translate("bundle.storageShared", { gb: bundle.storageBytes / 1_000_000_000 })}
                 </span>
               </span>
             </label>
@@ -169,34 +202,30 @@ export function AgencySignup({
         })}
       </section>
 
-      {message ? <p role="status" className="text-sm font-semibold">{message}</p> : null}
+      {message ? <p role="status" className="text-sm font-semibold">{errorText(translate, message)}</p> : null}
 
       {account === undefined ? (
-        <p className="text-sm text-muted-foreground">Checking session…</p>
+        <p className="text-sm text-muted-foreground">{translate("signup.checking")}</p>
       ) : account ? (
         <section className="glass flex flex-col gap-4 rounded-2xl p-6">
           <p className="text-sm text-muted-foreground">
-            Signed in as <span className="font-semibold text-foreground">{account.account_name}</span>.
-            Continue opens Stripe Checkout for the {bundleSize}-seat bundle.
+            {signedBefore}<span className="font-semibold text-foreground">{account.account_name}</span>{signedAfter}
           </p>
           <Button type="button" size="lg" disabled={checkoutBusy} onClick={() => void continueCheckout()} className="w-full">
-            {checkoutBusy ? "Starting…" : "Continue to Checkout"}
+            {checkoutBusy ? translate("bundle.starting") : translate("bundle.checkout")}
           </Button>
           <p className="text-sm text-muted-foreground">
-            Already paid?{" "}
-            <Link href="/agency" className="font-semibold text-primary underline underline-offset-4">
-              Open agency dashboard
-            </Link>
+            {translate("signup.paid")}{" "}
+            <Link href="/agency" className="font-semibold text-primary underline underline-offset-4">              {translate("signup.openDashboard")}
+</Link>
           </p>
         </section>
       ) : (
         <section className="glass flex flex-col gap-4 rounded-2xl p-6">
           <div className="flex gap-2">
-            <Button type="button" size="sm" variant={mode === "sign-up" ? "default" : "ghost"} aria-pressed={mode === "sign-up"} onClick={() => setMode("sign-up")}>
-              Create account
+            <Button type="button" size="sm" variant={mode === "sign-up" ? "default" : "ghost"} aria-pressed={mode === "sign-up"} onClick={() => setMode("sign-up")}>              {translate("common.createAccount")}
             </Button>
-            <Button type="button" size="sm" variant={mode === "sign-in" ? "default" : "ghost"} aria-pressed={mode === "sign-in"} onClick={() => setMode("sign-in")}>
-              Sign in
+            <Button type="button" size="sm" variant={mode === "sign-in" ? "default" : "ghost"} aria-pressed={mode === "sign-in"} onClick={() => setMode("sign-in")}>              {translate("common.signIn")}
             </Button>
           </div>
           <form
@@ -232,19 +261,19 @@ export function AgencySignup({
                   const status = (error as { status?: number }).status;
                   const text = error instanceof Error ? error.message : "request_failed";
                   if (text === "email_not_verified" || status === 403) {
-                    setMessage("Verify your email before signing in.");
+                    setMessage("email_not_verified");
                     router.push(
                       `/verify-email?email=${encodeURIComponent(email)}&next=${encodeURIComponent(signedInPath)}`,
                     );
                     return;
                   }
                   if (text === "email_taken") {
-                    setMessage("That email is already registered. Sign in instead.");
+                    setMessage(translate("signup.emailTakenSignIn"));
                     setMode("sign-in");
                     return;
                   }
                   if (text === "invalid_credentials") {
-                    setMessage("Email or password is wrong.");
+                    setMessage("invalid_credentials");
                     return;
                   }
                   setMessage(text);
@@ -256,18 +285,18 @@ export function AgencySignup({
           >
             {mode === "sign-up" ? (
               <>
-                <Field label="Given name">
+                <Field label={translate("profile.givenName")}>
                   <Input value={givenName} onChange={(change) => setGivenName(change.target.value)} required autoComplete="given-name" />
                 </Field>
-                <Field label="Family name">
+                <Field label={translate("profile.familyName")}>
                   <Input value={familyName} onChange={(change) => setFamilyName(change.target.value)} required autoComplete="family-name" />
                 </Field>
               </>
             ) : null}
-            <Field label="Email">
+            <Field label={translate("common.email")}>
               <Input type="email" value={email} onChange={(change) => setEmail(change.target.value)} required autoComplete="email" />
             </Field>
-            <Field label="Password">
+            <Field label={translate("common.password")}>
               <Input
                 type="password"
                 value={password}
@@ -279,15 +308,15 @@ export function AgencySignup({
               />
             </Field>
             <Button type="submit" size="lg" disabled={busy} className="w-full">
-              {busy ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}
+              {busy ? translate("common.working") : mode === "sign-up" ? translate("common.createAccount") : translate("common.signIn")}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            After email verification you will return here to pay for the selected bundle. Bookmark{" "}
-            <span className="break-all">{returnPath}</span> if you close this tab.
+            {bookmarkBefore}<span className="break-all">{returnPath}</span>{bookmarkAfter}
           </p>
         </section>
       )}
+      <LanguageSwitcher />
     </main>
   );
 }

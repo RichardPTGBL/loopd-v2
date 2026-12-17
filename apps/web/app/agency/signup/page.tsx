@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import {
   isAgencyBillingInterval,
@@ -7,8 +6,7 @@ import {
   type AgencyBillingInterval,
   type AgencyBundleSize,
 } from "@loopd/domain";
-import { buttonVariants } from "@loopd/ui/components/button";
-import { AgencySignup } from "../../../components/agency-signup";
+import { AgencySignup, AgencySignupCodeRequired } from "../../../components/agency-signup";
 
 export default function AgencySignupPage({
   searchParams,
@@ -44,23 +42,5 @@ async function AgencySignupGate({
       initialBundle={initialBundle}
       initialInterval={initialInterval}
     />
-  );
-}
-
-function AgencySignupCodeRequired() {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-5 py-12">
-      <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
-      <div className="glass flex flex-col gap-4 rounded-2xl p-6">
-        <h1 className="text-2xl font-bold">Agency signup</h1>
-        <p className="text-sm text-muted-foreground">
-          You need a valid invite code to access this page. Contact Loopd support if you were expecting a
-          link.
-        </p>
-        <Link href="/" className={buttonVariants({ className: "self-start" })}>
-          Return to homepage
-        </Link>
-      </div>
-    </main>
   );
 }
