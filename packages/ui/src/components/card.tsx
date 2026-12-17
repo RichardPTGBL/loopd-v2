@@ -22,8 +22,9 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="card-header" className={cn("flex flex-col gap-1.5", className)} {...props} />
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
-  return <h3 data-slot="card-title" className={cn("text-xl leading-tight font-bold", className)} {...props} />
+/** Heading level is chosen by the caller so the page outline stays in order; h3 by default. */
+function CardTitle({ as: Tag = "h3", className, ...props }: React.ComponentProps<"h3"> & { as?: "h2" | "h3" | "h4" }) {
+  return <Tag data-slot="card-title" className={cn("text-xl leading-tight font-bold", className)} {...props} />
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"p">) {

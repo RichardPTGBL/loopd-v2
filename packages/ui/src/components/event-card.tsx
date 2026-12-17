@@ -1,3 +1,4 @@
+import { ArrowRight, Trash2 } from "lucide-react"
 import type * as React from "react"
 import { Button } from "./button"
 import { Card, CardContent, CardHeader, CardTitle } from "./card"
@@ -23,11 +24,11 @@ function EventCard(props: EventCardProps) {
   return (
     <Card interactive data-slot="event-card">
       <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <CardTitle className="min-w-0 break-words">{name}</CardTitle>
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle as="h2" className="min-w-0 break-words">{name}</CardTitle>
           {onDelete ? (
-            <Button variant="ghost" size="sm" className="text-destructive" onClick={onDelete}>
-              {deleteLabel}
+            <Button variant="ghost" size="icon-sm" className="-me-2 -mt-1 shrink-0 text-destructive" aria-label={deleteLabel} title={deleteLabel} onClick={onDelete}>
+              <Trash2 aria-hidden="true" />
             </Button>
           ) : null}
         </div>
@@ -38,8 +39,9 @@ function EventCard(props: EventCardProps) {
         {durationLabel ? <p className="text-muted-foreground">{durationLabel}</p> : null}
         <p>{createdLabel}</p>
       </CardContent>
-      <Button variant="secondary" size="sm" className="self-start" onClick={onOpen}>
+      <Button variant="secondary" size="sm" className="mt-auto self-start" onClick={onOpen}>
         {openLabel}
+        <ArrowRight className="rtl:-scale-x-100" aria-hidden="true" />
       </Button>
     </Card>
   )

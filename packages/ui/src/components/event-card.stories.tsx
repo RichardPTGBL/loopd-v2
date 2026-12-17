@@ -81,3 +81,15 @@ export const DeleteConfirm = meta.story({
     />
   ),
 });
+
+export const InGrid = meta.story({
+  decorators: [(Story) => <Story />],
+  parameters: { layout: "padded" },
+  render: (args) => (
+    <div className="grid max-w-[1200px] grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <EventCard {...args} />
+      <EventCard {...args} name="Office summer party" level="free" planLabel="Free plan" onDelete={undefined} durationLabel="" />
+      <EventCard {...args} name="The Hendricks-Okonkwo family reunion and 50th anniversary garden party weekend" level="plus" planLabel="Plus plan" />
+    </div>
+  ),
+});

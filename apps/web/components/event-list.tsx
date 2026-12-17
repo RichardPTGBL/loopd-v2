@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CalendarPlus } from "lucide-react";
+import { Button } from "@loopd/ui/components/button";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@loopd/ui/components/dialog";
+import { EmptyState } from "@loopd/ui/components/empty-state";
+import { EventCard, EventCardSkeleton } from "@loopd/ui/components/event-card";
+import { Input } from "@loopd/ui/components/input";
+import { Label } from "@loopd/ui/components/label";
+import type { PlanLevel } from "@loopd/ui/components/plan-badge";
 import { api, type EventItem } from "../lib/api";
 import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, SignOutButton, Status } from "./shell";
@@ -34,6 +43,7 @@ function EventListBody() {
   const router = useRouter();
   const { translate } = useLocale();
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -44,6 +54,7 @@ function EventListBody() {
     try {
       const body = await api<{ items: EventItem[] }>("/events");
       setEvents(body.items);
+      setLoaded(true);
       setMessage(body.items.length === 0 ? translate("events.empty") : "");
     } catch (error) {
       const code = sessionMessage(error);
@@ -51,6 +62,7 @@ function EventListBody() {
         router.replace("/sign-in");
         return;
       }
+      setLoaded(true);
       setMessage(code === "account_suspended" ? translate("account.suspended") : code);
     }
   }
@@ -86,115 +98,86 @@ function EventListBody() {
     }
   }
 
+  const empty = loaded && events.length === 0 && message === translate("events.empty");
+  const planLabel = (level: string) =>
+    level === "pro" ? translate("events.proPlan") : level === "plus" ? translate("events.plusPlan") : translate("events.freePlan");
+
   return (
     <>
-      <main className="px-5 py-8 ps-6 md:ps-[45px]">
-        <header className="mb-6 max-w-[1200px]">
-          <h1 className="text-[28px] leading-[39px] font-extrabold">{translate("events.title")}</h1>
-          <p className="mt-2 text-base text-[#666666]">{translate("events.subtitle")}</p>
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="mt-6 h-12 rounded-md border border-[#e5e5e5] px-4 text-[15px] font-semibold"
-          >
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <header className="mb-8 max-w-[1200px]">
+          <h1 className="text-3xl font-extrabold">{translate("events.title")}</h1>
+          <p className="mt-2 text-base text-muted-foreground">{translate("events.subtitle")}</p>
+          <Button className="mt-6" onClick={() => setOpen(true)}>
             {translate("events.create")}
-          </button>
+          </Button>
         </header>
-        {message ? <Status message={message} /> : null}
+        {message && !empty ? <Status message={message} /> : null}
         {message === translate("account.suspended") ? <SignOutButton onError={setMessage} /> : null}
+        {empty ? (
+          <EmptyState
+            className="max-w-[1200px]"
+            icon={<CalendarPlus />}
+            title={message}
+            action={<Button onClick={() => setOpen(true)}>{translate("events.create")}</Button>}
+          />
+        ) : null}
         <div className="grid max-w-[1200px] grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {events.map((event) => (
-            <article key={event.event_id} className="rounded-lg border border-[#e5e5e5] p-6 shadow-sm">
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold">{event.event_name}</h2>
-                  <span className="mt-1 inline-block rounded bg-[#f5f5f5] px-2 py-1 text-xs text-[#666666]">
-                    {event.event_level === "pro"
-                      ? translate("events.proPlan")
-                      : event.event_level === "plus"
-                        ? translate("events.plusPlan")
-                        : translate("events.freePlan")}
-                  </span>
-                </div>
-                {event.role === "owner" ? (
-                  <button type="button" className="text-sm font-semibold text-red-500" onClick={() => setPendingDelete(event)}>
-                    Delete Event
-                  </button>
-                ) : null}
-              </div>
-              <p className="text-sm">Event Date {event.event_date ?? "Not set"}</p>
-              <p className="mt-1 text-sm text-[#666666]">{durationLabel(event)}</p>
-              <p className="mt-2 text-sm">Created on {new Date(event.created_at).toLocaleDateString()}</p>
-              <button
-                type="button"
-                className="mt-6 text-sm font-semibold text-[#fd0890]"
-                onClick={() => router.push(`/events/${event.event_id}/home`)}
-              >
-                View Event →
-              </button>
-            </article>
-          ))}
+          {loaded
+            ? events.map((event) => (
+                <EventCard
+                  key={event.event_id}
+                  name={event.event_name}
+                  level={(["free", "plus", "pro"].includes(event.event_level) ? event.event_level : "free") as PlanLevel}
+                  planLabel={planLabel(event.event_level)}
+                  dateLabel={`Event Date ${event.event_date ?? "Not set"}`}
+                  durationLabel={durationLabel(event)}
+                  createdLabel={`Created on ${new Date(event.created_at).toLocaleDateString()}`}
+                  openLabel="View Event"
+                  onOpen={() => router.push(`/events/${event.event_id}/home`)}
+                  deleteLabel="Delete Event"
+                  onDelete={event.role === "owner" ? () => setPendingDelete(event) : undefined}
+                />
+              ))
+            : [0, 1, 2].map((key) => <EventCardSkeleton key={key} />)}
         </div>
       </main>
-      {open ? (
-        <form
-          className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void createEvent();
-          }}
-        >
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
-            <h2 className="text-lg font-bold">{translate("events.create")}</h2>
-            <label className="mt-4 block text-sm font-semibold">
-              Name
-              <input
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-              />
-            </label>
-            <label className="mt-4 block text-sm font-semibold">
-              Date
-              <input
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-              />
-            </label>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold">
-                {translate("common.cancel")}
-              </button>
-              <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
-                {translate("events.create")}
-              </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createEvent();
+            }}
+          >
+            <DialogTitle>{translate("events.create")}</DialogTitle>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="event-name">Name</Label>
+              <Input id="event-name" required value={name} onChange={(event) => setName(event.target.value)} />
             </div>
-          </div>
-        </form>
-      ) : null}
-      {pendingDelete ? (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
-            <h2 className="text-lg font-bold">Delete Event</h2>
-            <p className="mt-2 text-sm text-[#666666]">Delete {pendingDelete.event_name}? This cannot be undone.</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setPendingDelete(null)} className="text-sm font-semibold">
-                {translate("common.cancel")}
-              </button>
-              <button
-                type="button"
-                className="rounded-md bg-red-500 px-4 py-2 text-sm font-semibold text-white"
-                onClick={() => void remove(pendingDelete)}
-              >
-                Delete
-              </button>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="event-date">Date</Label>
+              <Input id="event-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
             </div>
-          </div>
-        </div>
-      ) : null}
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                {translate("common.cancel")}
+              </Button>
+              <Button type="submit">{translate("events.create")}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(next) => !next && setPendingDelete(null)}
+        title="Delete Event"
+        description={`Delete ${pendingDelete?.event_name ?? ""}? This cannot be undone.`}
+        confirmLabel="Delete"
+        cancelLabel={translate("common.cancel")}
+        onConfirm={() => pendingDelete && void remove(pendingDelete)}
+      />
     </>
   );
 }
