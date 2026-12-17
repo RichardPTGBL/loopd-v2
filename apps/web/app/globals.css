@@ -1,7 +1,7 @@
 @import "@loopd/ui/styles.css";
 @source "..";
+@source "../../../packages/ui/src";
 
 @theme inline {
-  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
 }

@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Montserrat, Noto_Sans_Arabic } from "next/font/google";
+import { Manrope, Noto_Sans_Arabic, Sora } from "next/font/google";
 import "./globals.css";
 
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-montserrat",
-});
-
-const notoArabic = Noto_Sans_Arabic({
-  subsets: ["arabic"],
-  variable: "--font-noto-arabic",
-});
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+const sora = Sora({ subsets: ["latin"], variable: "--font-sora" });
+const notoArabic = Noto_Sans_Arabic({ subsets: ["arabic"], variable: "--font-noto-arabic" });
 
 export const metadata: Metadata = {
   title: "Loopd",
@@ -19,8 +13,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${montserrat.variable} ${notoArabic.variable} h-full`}>
-      <body className="min-h-full font-sans [dir=rtl]:font-[family-name:var(--font-noto-arabic)]">{children}</body>
+    <html lang="en" className={`${manrope.variable} ${sora.variable} ${notoArabic.variable} h-full`}>
+      <body className="min-h-full font-sans">{children}</body>
     </html>
   );
 }
