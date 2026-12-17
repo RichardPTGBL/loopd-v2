@@ -14,13 +14,15 @@ import { Skeleton } from "@loopd/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@loopd/ui/components/tabs";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { api, mediaUrl, type MediaItem } from "../lib/api";
+import { errorText } from "../lib/error-text";
+import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, Status } from "./shell";
 
 const groups = [
-  ["published", "Published"],
-  ["needs_approval", "Needs approval"],
-  ["hidden", "Hidden"],
-  ["deleted", "Deleted"],
+  ["published", "media.published"],
+  ["needs_approval", "media.needsApproval"],
+  ["hidden", "media.hidden"],
+  ["deleted", "media.deleted"],
 ] as const;
 
 type Group = (typeof groups)[number][0];
@@ -32,12 +34,23 @@ function tileKind(item: MediaItem): "photo" | "video" | "text" | "other" {
   return item.content_type.includes("video") ? "video" : "other";
 }
 
-function tileLabel(item: MediaItem): string {
-  return item.content_type === "text_post" ? item.note || "Text post" : (item.filename ?? item.content_type);
+type Translate = ReturnType<typeof useLocale>["translate"];
+
+function tileLabel(item: MediaItem, translate: Translate): string {
+  return item.content_type === "text_post" ? item.note || translate("media.textPost") : (item.filename ?? item.content_type);
 }
 
 export function MediaGrid({ eventId }: { eventId: string }) {
-  const [items, setItems] = useState<MediaItem[]>([]);
+  return (
+    <Shell eventId={eventId}>
+      <MediaGridBody eventId={eventId} />
+    </Shell>
+  );
+}
+
+function MediaGridBody({ eventId }: { eventId: string }) {
+  const { translate } = useLocale();
+const [items, setItems] = useState<MediaItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
   const [folder, setFolder] = useState("");
@@ -55,7 +68,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
     setItems(media.items);
     setCaptionsEnabled(media.captions);
     setFolders(folderList.items);
-    setMessage(media.items.length === 0 ? "No media yet" : "");
+    setMessage(media.items.length === 0 ? translate("media.empty") : "");
   }
 
   useEffect(() => {
@@ -69,8 +82,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
         if (cancelled) return;
         setItems(media.items);
         setCaptionsEnabled(media.captions);
-        setFolders(folderList.items);
-        setMessage(media.items.length === 0 ? "No media yet" : "");
+        setFolders(folderList.items);        setMessage(media.items.length === 0 ? translate("media.empty") : "");
       } catch (error) {
         if (cancelled) return;
         setMessage(sessionMessage(error));
@@ -103,7 +115,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
         body: JSON.stringify({ event_id: eventId, ...patch }),
       });
       await load();
-      setMessage(patch.approve_all ? "Waiting items approved" : "Updated");
+      setMessage(patch.approve_all ? translate("media.approvedWaiting") : translate("media.updated"));
     } catch (error) {
       setMessage(sessionMessage(error));
     }
@@ -113,7 +125,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
     try {
       await api("/file", { method: "PUT", body: JSON.stringify({ id, note: caption }) });
       await load();
-      setMessage("Caption saved");
+      setMessage(translate("media.captionSaved"));
     } catch (error) {
       setMessage(sessionMessage(error));
     }
@@ -121,14 +133,12 @@ export function MediaGrid({ eventId }: { eventId: string }) {
 
   const active = items.find((item) => item.id === selected) ?? null;
   const waiting = items.some((item) => item.group === "needs_approval");
-  const noMedia = loaded && items.length === 0 && message === "No media yet";
-
-  return (
-    <Shell eventId={eventId}>
+  const noMedia = loaded && items.length === 0 && message === translate("media.empty");  return (
+    <>
       <main className="px-5 py-8 ps-6 md:ps-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-3xl font-extrabold">Photos & Videos</h1>
-          {waiting ? <Button onClick={() => setConfirm("approve_all")}>Approve all waiting</Button> : null}
+          <h1 className="text-3xl font-extrabold">{translate("nav.photos")}</h1>
+          {waiting ? <Button onClick={() => setConfirm("approve_all")}>{translate("media.approveAll")}</Button> : null}
         </div>
         <Tabs
           className="mt-6"
@@ -139,9 +149,8 @@ export function MediaGrid({ eventId }: { eventId: string }) {
           }}
         >
           <TabsList className="flex-wrap">
-            {groups.map(([id, label]) => (
-              <TabsTrigger key={id} value={id}>
-                {label}
+            {groups.map(([id, labelKey]) => (
+              <TabsTrigger key={id} value={id}>                {translate(labelKey)}
                 <span className="ms-2 opacity-80">
                   {items.filter((item) => item.group === id && (!folder || item.folder === folder)).length}
                 </span>
@@ -150,9 +159,9 @@ export function MediaGrid({ eventId }: { eventId: string }) {
           </TabsList>
         </Tabs>
         <div className="mt-4 flex max-w-xs flex-col gap-2">
-          <Label htmlFor="media-folder">Folder</Label>
+          <Label htmlFor="media-folder">{translate("media.folder")}</Label>
           <NativeSelect id="media-folder" value={folder} onChange={(event) => setFolder(event.target.value)}>
-            <option value="">All folders</option>
+            <option value="">{translate("media.allFolders")}</option>
             {folders.map((item) => (
               <option key={item.id} value={item.name}>
                 {item.name}
@@ -169,7 +178,7 @@ export function MediaGrid({ eventId }: { eventId: string }) {
               ))}
             </TileGrid>
           ) : noMedia ? (
-            <EmptyState icon={<ImageOff />} title={message} description="Photos and videos from guests appear here." />
+            <EmptyState icon={<ImageOff />} title={errorText(translate, message)} description={translate("media.emptyHint")} />
           ) : (
             <TileGrid>
               {visible.map((item) => (
@@ -178,8 +187,8 @@ export function MediaGrid({ eventId }: { eventId: string }) {
                   kind={tileKind(item)}
                   src={mediaUrl(item.thumbnail_path ?? item.content_path)}
                   fallbackSrc={mediaUrl(item.content_path)}
-                  alt={tileKind(item) === "photo" ? (item.filename ?? "Photo") : tileLabel(item)}
-                  label={tileLabel(item)}
+                  alt={tileKind(item) === "photo" ? (item.filename ?? translate("media.photo")) : tileLabel(item, translate)}
+                  label={tileLabel(item, translate)}
                   selected={selected === item.id}
                   onSelect={() => setSelected(item.id)}
                 />
@@ -201,23 +210,22 @@ export function MediaGrid({ eventId }: { eventId: string }) {
       <ConfirmDialog
         open={confirm === "approve_all"}
         onOpenChange={(next) => !next && setConfirm(null)}
-        title="Approve all waiting"
-        description="Every item waiting for approval will be published."
-        confirmLabel="Approve all"
-        cancelLabel="Cancel"
+        title={translate("media.approveAll")}
+        description={translate("media.approveAllConfirm")}
+        confirmLabel={translate("media.approveAllButton")}
+        cancelLabel={translate("common.cancel")}
         confirmVariant="default"
         onConfirm={() => void setStatus({ approve_all: true })}
       />
       <ConfirmDialog
         open={confirm === "delete"}
         onOpenChange={(next) => !next && setConfirm(null)}
-        title="Delete media"
-        description={`Delete ${active ? tileLabel(active) : "this item"}? You can restore it from the Deleted tab.`}
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title={translate("media.deleteTitle")}
+        description={translate("media.deleteConfirm", { name: active ? tileLabel(active, translate) : translate("media.thisItem") })}
+        confirmLabel={translate("common.delete")}
+        cancelLabel={translate("common.cancel")}
         onConfirm={() => active && void setStatus({ ids: [active.id], deleted: 1 })}
-      />
-    </Shell>
+      />    </>
   );
 }
 
@@ -234,48 +242,47 @@ function SelectedMedia({
   onDelete: () => void;
   onSaveCaption: (caption: string) => void;
 }) {
+  const { translate } = useLocale();
   const [caption, setCaption] = useState(item.note ?? "");
   return (
     <Card className="mt-8 max-w-lg">
       <div>
-        <CardTitle as="h2">Selected media</CardTitle>
+        <CardTitle as="h2">{translate("media.selected")}</CardTitle>
         <p className="mt-1 text-sm text-muted-foreground">{item.filename ?? item.content_type}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {item.group === "needs_approval" ? (
-          <Button size="sm" onClick={() => onStatus({ approved: 1 })}>Approve</Button>
+          <Button size="sm" onClick={() => onStatus({ approved: 1 })}>{translate("media.approve")}</Button>
         ) : null}
         {item.group !== "hidden" && item.group !== "deleted" ? (
-          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 0 })}>Hide</Button>
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 0 })}>{translate("media.hide")}</Button>
         ) : null}
         {item.group === "hidden" ? (
-          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 1 })}>Show</Button>
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 1 })}>{translate("media.show")}</Button>
         ) : null}
         {item.group !== "deleted" ? (
-          <Button size="sm" variant="destructive" onClick={onDelete}>Delete</Button>
+          <Button size="sm" variant="destructive" onClick={onDelete}>{translate("common.delete")}</Button>
         ) : (
-          <Button size="sm" variant="secondary" onClick={() => onStatus({ deleted: 0, asset_visible: 1, approved: 1 })}>
-            Restore
-          </Button>
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ deleted: 0, asset_visible: 1, approved: 1 })}>            {translate("media.restore")}
+</Button>
         )}
         <a
           href={mediaUrl(item.content_path)}
           download={item.filename ?? undefined}
           className={buttonVariants({ variant: "secondary", size: "sm" })}
-        >
-          Download
-        </a>
+        >          {translate("media.download")}
+</a>
       </div>
       {captionsEnabled ? (
         <>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="media-caption">Caption</Label>
+            <Label htmlFor="media-caption">{translate("media.caption")}</Label>
             <Textarea id="media-caption" dir="auto" value={caption} onChange={(event) => setCaption(event.target.value)} />
           </div>
-          <Button size="sm" className="self-start" onClick={() => onSaveCaption(caption)}>Save caption</Button>
+          <Button size="sm" className="self-start" onClick={() => onSaveCaption(caption)}>{translate("media.saveCaption")}</Button>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">Captions are off for this event.</p>
+        <p className="text-sm text-muted-foreground">{translate("media.captionsOff")}</p>
       )}
     </Card>
   );

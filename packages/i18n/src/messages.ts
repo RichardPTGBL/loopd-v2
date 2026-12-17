@@ -262,7 +262,59 @@ export type MessageKey =
   | "signup.bookmark"
   | "signup.emailTakenSignIn"
   | "signup.codeRequired"
-  | "signup.home";
+  | "signup.home"
+  | "guest.choose"
+  | "guest.other"
+  | "guest.otherFor"
+  | "guest.backToWelcome"
+  | "guest.signedInAs"
+  | "guest.publicUpload"
+  | "guest.viewOnly"
+  | "guest.uploaded"
+  | "guest.pickPhoto"
+  | "guest.pickPhotoHint"
+  | "guest.textPost"
+  | "guest.addTextPost"
+  | "upload.title"
+  | "upload.subtitle"
+  | "upload.pick"
+  | "upload.pickHint"
+  | "upload.textPlaceholder"
+  | "upload.addTextPost"
+  | "wall.loading"
+  | "wall.empty"
+  | "wall.notFound"
+  | "wall.textPost"
+  | "wall.text"
+  | "wall.photo"
+  | "media.published"
+  | "media.needsApproval"
+  | "media.hidden"
+  | "media.deleted"
+  | "media.empty"
+  | "media.emptyHint"
+  | "media.approvedWaiting"
+  | "media.updated"
+  | "media.captionSaved"
+  | "media.approveAll"
+  | "media.approveAllConfirm"
+  | "media.approveAllButton"
+  | "media.deleteTitle"
+  | "media.deleteConfirm"
+  | "media.thisItem"
+  | "media.folder"
+  | "media.allFolders"
+  | "media.selected"
+  | "media.approve"
+  | "media.hide"
+  | "media.show"
+  | "media.restore"
+  | "media.download"
+  | "media.caption"
+  | "media.saveCaption"
+  | "media.captionsOff"
+  | "media.photo"
+  | "media.textPost";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -532,6 +584,58 @@ const en: Catalog = {
   "signup.emailTakenSignIn": "That email is already registered. Sign in instead.",
   "signup.codeRequired": "You need a valid invite code to access this page. Contact Loopd support if you were expecting a link.",
   "signup.home": "Return to homepage",
+  "guest.choose": "Choose",
+  "guest.other": "Other",
+  "guest.otherFor": "{title}: other",
+  "guest.backToWelcome": "Back to welcome",
+  "guest.signedInAs": "Signed in as {name}",
+  "guest.publicUpload": "Public upload",
+  "guest.viewOnly": "This album is view only.",
+  "guest.uploaded": "Uploaded",
+  "guest.pickPhoto": "Pick a photo",
+  "guest.pickPhotoHint": "Tap to choose a photo, or drop it here.",
+  "guest.textPost": "Text post",
+  "guest.addTextPost": "Add text post",
+  "upload.title": "Add to album",
+  "upload.subtitle": "Pick photos or videos, or add a text post.",
+  "upload.pick": "Pick media",
+  "upload.pickHint": "Click to choose a photo or video, or drop it here.",
+  "upload.textPlaceholder": "What's on your mind?",
+  "upload.addTextPost": "Add Text Post",
+  "wall.loading": "Loading the wall",
+  "wall.empty": "No media yet",
+  "wall.notFound": "This wall was not found.",
+  "wall.textPost": "Text post",
+  "wall.text": "Text",
+  "wall.photo": "Photo",
+  "media.published": "Published",
+  "media.needsApproval": "Needs approval",
+  "media.hidden": "Hidden",
+  "media.deleted": "Deleted",
+  "media.empty": "No media yet",
+  "media.emptyHint": "Photos and videos from guests appear here.",
+  "media.approvedWaiting": "Waiting items approved",
+  "media.updated": "Updated",
+  "media.captionSaved": "Caption saved",
+  "media.approveAll": "Approve all waiting",
+  "media.approveAllConfirm": "Every item waiting for approval will be published.",
+  "media.approveAllButton": "Approve all",
+  "media.deleteTitle": "Delete media",
+  "media.deleteConfirm": "Delete {name}? You can restore it from the Deleted tab.",
+  "media.thisItem": "this item",
+  "media.folder": "Folder",
+  "media.allFolders": "All folders",
+  "media.selected": "Selected media",
+  "media.approve": "Approve",
+  "media.hide": "Hide",
+  "media.show": "Show",
+  "media.restore": "Restore",
+  "media.download": "Download",
+  "media.caption": "Caption",
+  "media.saveCaption": "Save caption",
+  "media.captionsOff": "Captions are off for this event.",
+  "media.photo": "Photo",
+  "media.textPost": "Text post",
 };
 
 const de: Catalog = {

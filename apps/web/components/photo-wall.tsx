@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizeLocale, t, type MessageKey } from "@loopd/i18n";
 import { publicApi, type GuestMedia, type PublicEvent } from "../lib/guest";
 
 const WALL_TYPES = new Set(["photo", "video", "text_post"]);
@@ -28,7 +29,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
   const [items, setItems] = useState<GuestMedia[]>([]);
   const [index, setIndex] = useState(0);
   const [cycle, setCycle] = useState(0);
-  const [message, setMessage] = useState("Loading the wall");
+  const [message, setMessage] = useState<MessageKey | "">("wall.loading");
   const [loadedText, setLoadedText] = useState<{ id: string; body: string } | null>(null);
 
   const advance = useCallback(() => {
@@ -46,13 +47,14 @@ export function PhotoWall({ eventId }: { eventId: string }) {
         const playlist = media.items.filter((item) => WALL_TYPES.has(item.content_type));
         setEvent(found);
         setItems(playlist);
-        setMessage(playlist.length === 0 ? "No media yet" : "");
+        setMessage(playlist.length === 0 ? "wall.empty" : "");
       } catch {
-        setMessage("This wall was not found.");
+        setMessage("wall.notFound");
       }
     })();
   }, [eventId]);
 
+  const tr = (key: MessageKey) => t(normalizeLocale(event?.locale), key);
   const current = items[index];
   const previous = items.length > 1 ? items[(index - 1 + items.length) % items.length] : null;
   const next = items.length > 1 ? items[(index + 1) % items.length] : null;
@@ -68,11 +70,11 @@ export function PhotoWall({ eventId }: { eventId: string }) {
         const response = await fetch(mediaUrl(current.content_path));
         const text = response.ok ? await response.text() : "";
         if (!cancelled) {
-          setLoadedText({ id, body: text.trim() || "Text post" });
+          setLoadedText({ id, body: text.trim() });
         }
       } catch {
         if (!cancelled) {
-          setLoadedText({ id, body: "Text post" });
+          setLoadedText({ id, body: "" });
         }
       }
     })();
@@ -112,13 +114,13 @@ export function PhotoWall({ eventId }: { eventId: string }) {
       <div aria-hidden className="absolute inset-0 bg-black" style={{ opacity: 1 - opacity * 0.85 }} />
 
       <div className="relative z-10 flex w-full max-w-7xl items-center justify-center gap-4 px-4">
-        {showSides && previous ? <SideThumb item={previous} /> : null}
+        {showSides && previous ? <SideThumb item={previous} label={tr("wall.text")} /> : null}
 
         <div className="relative flex max-h-screen min-h-[40vh] w-full max-w-5xl flex-col items-center justify-center">
           {current?.content_type === "photo" ? (
             <img
               src={mediaUrl(current.thumbnail_path ?? current.content_path)}
-              alt={current.filename ?? "Photo"}
+              alt={current.filename ?? tr("wall.photo")}
               className="max-h-[85vh] max-w-full object-contain"
               style={{ opacity }}
               onError={(image) => {
@@ -140,7 +142,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
 
           {current?.content_type === "text_post" ? (
             <p className="glass-strong max-w-xl rounded-3xl px-8 py-6 text-center text-3xl font-bold" style={{ opacity }}>
-              {textBody || "Text post"}
+              {textBody || tr("wall.textPost")}
             </p>
           ) : null}
 
@@ -149,12 +151,12 @@ export function PhotoWall({ eventId }: { eventId: string }) {
           ) : null}
         </div>
 
-        {showSides && next ? <SideThumb item={next} /> : null}
+        {showSides && next ? <SideThumb item={next} label={tr("wall.text")} /> : null}
       </div>
 
-      {message ? <p className="glass absolute bottom-8 z-10 rounded-full px-4 py-1.5 text-sm">{message}</p> : null}
+      {message ? <p className="glass absolute bottom-8 z-10 rounded-full px-4 py-1.5 text-sm">{tr(message)}</p> : null}
       {event && !event.remove_branding ? (
-        <p className="glass absolute top-6 z-10 rounded-full px-4 py-1.5 text-sm text-muted-foreground">Made with Loopd</p>
+        <p className="glass absolute top-6 z-10 rounded-full px-4 py-1.5 text-sm text-muted-foreground">{tr("guest.madeWith")}</p>
       ) : null}
     </main>
   );
@@ -212,7 +214,7 @@ function WallVideo({
   );
 }
 
-function SideThumb({ item }: { item: GuestMedia }) {
+function SideThumb({ item, label }: { item: GuestMedia; label: string }) {
   const src =
     item.content_type === "text_post" ? null : mediaUrl(item.thumbnail_path ?? item.content_path);
 
@@ -230,8 +232,7 @@ function SideThumb({ item }: { item: GuestMedia }) {
           }}
         />
       ) : (
-        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
-          Text
+        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">          {label}
         </div>
       )}
     </div>

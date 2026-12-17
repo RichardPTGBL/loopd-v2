@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { buttonVariants } from "@loopd/ui/components/button";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
+import { PageLoading } from "./page-loading";
 import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
 
 export function GuestWelcome({ eventId }: { eventId: string }) {
@@ -22,15 +23,13 @@ export function GuestWelcome({ eventId }: { eventId: string }) {
         setMessage("missing");
         setReady(true);
       });
-  }, [eventId]);
-
-  if (!ready) {
-    return <main className="mx-auto flex min-h-screen max-w-lg items-center px-5 py-10 text-muted-foreground">Loading</main>;
-  }
-
-  return (
+  }, [eventId]);  return (
     <LocaleProvider mode="guest" eventId={eventId} initialLocale={event?.locale ?? "en"}>
-      <GuestWelcomeBody eventId={eventId} event={event} message={message} />
+      {ready ? (
+        <GuestWelcomeBody eventId={eventId} event={event} message={message} />
+      ) : (
+        <PageLoading className="mx-auto flex min-h-screen max-w-lg items-center px-5 py-10 text-muted-foreground" />
+      )}
     </LocaleProvider>
   );
 }
@@ -54,7 +53,7 @@ function GuestWelcomeBody({
       <div className="glass-strong rounded-3xl bg-background/95 p-6">
         <LanguageSwitcher />
         <p className="mt-6 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{translate("guest.welcome")}</p>
-        <h1 className="mt-2 text-3xl font-extrabold">{event?.welcome_title ?? "Event"}</h1>
+        <h1 className="mt-2 text-3xl font-extrabold">{event?.welcome_title ?? translate("home.fallbackName")}</h1>
         <p className="mt-3 text-base text-muted-foreground">{event?.welcome_description}</p>
         {message ? <p className="mt-4 text-sm text-muted-foreground">{translate("guest.notFound")}</p> : null}
         {event ? (

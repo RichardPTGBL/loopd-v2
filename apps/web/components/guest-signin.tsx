@@ -8,6 +8,8 @@ import { Input } from "@loopd/ui/components/input";
 import { Label } from "@loopd/ui/components/label";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
+import { errorText } from "../lib/error-text";
+import { PageLoading } from "./page-loading";
 import { publicApi, readGuestSession, writeGuestSession, type PublicEvent } from "../lib/guest";
 
 export function GuestSignIn({ eventId }: { eventId: string }) {
@@ -30,15 +32,13 @@ export function GuestSignIn({ eventId }: { eventId: string }) {
         setMissing(true);
         setReady(true);
       });
-  }, [eventId, router]);
-
-  if (!ready) {
-    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
-  }
-
-  return (
+  }, [eventId, router]);  return (
     <LocaleProvider mode="guest" eventId={eventId} initialLocale={event?.locale ?? "en"}>
-      <GuestSignInBody eventId={eventId} event={event} missing={missing} />
+      {ready ? (
+        <GuestSignInBody eventId={eventId} event={event} missing={missing} />
+      ) : (
+        <PageLoading className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground" />
+      )}
     </LocaleProvider>
   );
 }
@@ -68,7 +68,7 @@ function GuestSignInBody({
       <div className="glass mt-4 rounded-2xl p-6">
         <h1 className="text-3xl font-extrabold">{event?.welcome_title ?? translate("guest.signInTitle")}</h1>
         <p className="mt-2 text-muted-foreground">{translate("guest.signinHint")}</p>
-        {message ? <p role="status" className="mt-4 text-sm text-muted-foreground">{message}</p> : null}
+        {message ? <p role="status" className="mt-4 text-sm text-muted-foreground">{errorText(translate, message)}</p> : null}
         {event ? (
           <form
             className="mt-6 flex flex-col gap-4"
@@ -98,7 +98,7 @@ function GuestSignInBody({
                   router.push(`/events/${eventId}/add-media`);
                 })
                 .catch((error: unknown) => {
-                  setMessage(error instanceof Error ? error.message : "Could not sign in");
+                  setMessage(error instanceof Error ? error.message : "request_failed");
                 });
             }}
           >
@@ -116,7 +116,7 @@ function GuestSignInBody({
                     value={answers[field.id] ?? ""}
                     onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
                   >
-                    <option value="">Choose</option>
+                    <option value="">{translate("guest.choose")}</option>
                     {(field.list_options ?? []).map((option) => (
                       <option key={option} value={option}>
                         {option}
@@ -139,8 +139,8 @@ function GuestSignInBody({
                 )}
                 {field.type === "list" && field.allow_other ? (
                   <Input
-                    aria-label={`${field.title}: other`}
-                    placeholder="Other"
+                    aria-label={translate("guest.otherFor", { title: field.title })}
+                    placeholder={translate("guest.other")}
                     value={answers[field.id] && !(field.list_options ?? []).includes(answers[field.id]) ? answers[field.id] : ""}
                     onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
                   />

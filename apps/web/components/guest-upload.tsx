@@ -8,6 +8,8 @@ import { Label } from "@loopd/ui/components/label";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
+import { errorText } from "../lib/error-text";
+import { PageLoading } from "./page-loading";
 import { postWithProgress } from "../lib/upload";
 import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
 
@@ -37,15 +39,13 @@ export function GuestUpload({ eventId }: { eventId: string }) {
         setMissing(true);
         setReady(true);
       });
-  }, [eventId, router]);
-
-  if (!ready) {
-    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
-  }
-
-  return (
+  }, [eventId, router]);  return (
     <LocaleProvider mode="guest" eventId={eventId} initialLocale={event?.locale ?? "en"}>
-      <GuestUploadBody eventId={eventId} event={event} viewOnly={viewOnly} missing={missing} />
+      {ready ? (
+        <GuestUploadBody eventId={eventId} event={event} viewOnly={viewOnly} missing={missing} />
+      ) : (
+        <PageLoading className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground" />
+      )}
     </LocaleProvider>
   );
 }
@@ -62,7 +62,7 @@ function GuestUploadBody({
   missing: boolean;
 }) {
   const { translate } = useLocale();
-  const [message, setMessage] = useState(missing ? translate("guest.notFound") : viewOnly ? "This album is view only." : "");
+  const [message, setMessage] = useState(missing ? translate("guest.notFound") : viewOnly ? translate("guest.viewOnly") : "");
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<number>();
   const guest = typeof window !== "undefined" ? readGuestSession(eventId) : null;
@@ -76,7 +76,7 @@ function GuestUploadBody({
     setProgress(0);
     await postWithProgress(`/api/file/guest-upload/${eventId}`, body, setProgress);
     setProgress(undefined);
-    setMessage("Uploaded");
+    setMessage(translate("guest.uploaded"));
   }
 
   async function uploadText() {
@@ -92,7 +92,7 @@ function GuestUploadBody({
       throw new Error(error.error ?? "upload_failed");
     }
     setText("");
-    setMessage("Uploaded");
+    setMessage(translate("guest.uploaded"));
   }
 
   return (
@@ -100,21 +100,21 @@ function GuestUploadBody({
       <LanguageSwitcher />
       <div className="glass mt-4 flex flex-col gap-4 rounded-2xl p-6">
         <Link href={`/events/${eventId}`} className={linkClass}>
-          Back to welcome
+          {translate("guest.backToWelcome")}
         </Link>
         <h1 className="text-3xl font-extrabold">{translate("guest.uploadTitle")}</h1>
-        <p className="text-muted-foreground">{guest ? `Signed in as ${guest.name}` : "Public upload"}</p>
+        <p className="text-muted-foreground">{guest ? translate("guest.signedInAs", { name: guest.name }) : translate("guest.publicUpload")}</p>
         {message ? (
           <p role="status" className="text-sm text-muted-foreground">
-            {message}
+            {errorText(translate, message)}
           </p>
         ) : null}
         {event && !viewOnly ? (
           <>
             {event.photos_allowed ? (
               <UploadDropzone
-                title="Pick a photo"
-                hint="Tap to choose a photo, or drop it here."
+                title={translate("guest.pickPhoto")}
+                hint={translate("guest.pickPhotoHint")}
                 accept="image/*"
                 progress={progress}
                 onFiles={([file]) =>
@@ -135,10 +135,10 @@ function GuestUploadBody({
                   });
                 }}
               >
-                <Label htmlFor="text-post">Text post</Label>
+                <Label htmlFor="text-post">{translate("guest.textPost")}</Label>
                 <Textarea id="text-post" required value={text} onChange={(input) => setText(input.target.value)} className="min-h-28" />
                 <Button type="submit" variant="outline" className="self-start">
-                  Add text post
+                  {translate("guest.addTextPost")}
                 </Button>
               </form>
             ) : null}

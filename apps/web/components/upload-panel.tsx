@@ -7,11 +7,21 @@ import { Label } from "@loopd/ui/components/label";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { api } from "../lib/api";
+import { useLocale } from "../lib/locale";
 import { postWithProgress } from "../lib/upload";
 import { sessionMessage, Shell, Status } from "./shell";
 
 export function UploadPanel({ eventId }: { eventId: string }) {
+  return (
+    <Shell eventId={eventId}>
+      <UploadPanelBody eventId={eventId} />
+    </Shell>
+  );
+}
+
+function UploadPanelBody({ eventId }: { eventId: string }) {
   const router = useRouter();
+  const { translate } = useLocale();
   const [message, setMessage] = useState("");
   const [text, setText] = useState("");
   const [progress, setProgress] = useState<number>();
@@ -38,14 +48,13 @@ export function UploadPanel({ eventId }: { eventId: string }) {
   }
 
   return (
-    <Shell eventId={eventId}>
-      <main className="px-5 py-8 ps-6 md:ps-12">
-        <h1 className="text-3xl font-extrabold">Add to album</h1>
-        <p className="mt-2 text-base text-muted-foreground">Pick photos or videos, or add a text post.</p>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+        <h1 className="text-3xl font-extrabold">{translate("upload.title")}</h1>
+        <p className="mt-2 text-base text-muted-foreground">{translate("upload.subtitle")}</p>
         <UploadDropzone
           className="mt-6 max-w-lg"
-          title="Pick media"
-          hint="Click to choose a photo or video, or drop it here."
+          title={translate("upload.pick")}
+          hint={translate("upload.pickHint")}
           accept="image/*,video/*"
           progress={progress}
           onFiles={([file]) =>
@@ -62,21 +71,19 @@ export function UploadPanel({ eventId }: { eventId: string }) {
             void uploadText();
           }}
         >
-          <Label htmlFor="text-post">Text post</Label>
+          <Label htmlFor="text-post">{translate("guest.textPost")}</Label>
           <Textarea
             id="text-post"
             required
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="What's on your mind?"
+            placeholder={translate("upload.textPlaceholder")}
             className="min-h-28"
           />
           <Button type="submit" variant="outline" className="self-start">
-            Add Text Post
+            {translate("upload.addTextPost")}
           </Button>
         </form>
-        {message ? <div className="mt-6"><Status message={message} /></div> : null}
-      </main>
-    </Shell>
+        {message ? <div className="mt-6"><Status message={message} /></div> : null}      </main>
   );
 }
