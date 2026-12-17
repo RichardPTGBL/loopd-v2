@@ -1,41 +1,45 @@
 /*
  * Glass recipe. Panels sit on the aurora backdrop; media tiles stay unblurred.
  * Falls back to a near-opaque panel where blur is unsupported or transparency is reduced.
+ * glass lives in the components layer so border, bg and ring utilities on the same element win.
+ * bg-aurora stays an @utility because globals.css uses @apply on it.
  */
 
-@utility glass {
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  border: 1px solid var(--border);
-  box-shadow: var(--glass-shadow);
+@layer components {
+  .glass {
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    border: 1px solid var(--border);
+    box-shadow: var(--glass-shadow);
 
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    background: var(--glass-fill-solid);
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background: var(--glass-fill-solid);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      background: var(--glass-fill-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
-  @media (prefers-reduced-transparency: reduce) {
-    background: var(--glass-fill-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
+  .glass-strong {
+    background: var(--glass-fill-strong);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+    border: 1px solid var(--border);
+    box-shadow: var(--glass-shadow);
 
-@utility glass-strong {
-  background: var(--glass-fill-strong);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-  border: 1px solid var(--border);
-  box-shadow: var(--glass-shadow);
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background: var(--glass-fill-solid);
+    }
 
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    background: var(--glass-fill-solid);
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    background: var(--glass-fill-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    @media (prefers-reduced-transparency: reduce) {
+      background: var(--glass-fill-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 
