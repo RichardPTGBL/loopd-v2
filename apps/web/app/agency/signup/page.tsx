@@ -7,6 +7,7 @@ import {
   type AgencyBillingInterval,
   type AgencyBundleSize,
 } from "@loopd/domain";
+import { buttonVariants } from "@loopd/ui/components/button";
 import { AgencySignup } from "../../../components/agency-signup";
 
 export default function AgencySignupPage({
@@ -15,7 +16,7 @@ export default function AgencySignupPage({
   searchParams: Promise<{ code?: string; bundle?: string; interval?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-[#666666]">Loading…</p>}>
+    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading…</p>}>
       <AgencySignupGate searchParams={searchParams} />
     </Suspense>
   );
@@ -48,19 +49,18 @@ async function AgencySignupGate({
 
 function AgencySignupCodeRequired() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-12">
-      <p className="text-3xl font-extrabold tracking-tight">Loopd</p>
-      <h1 className="mt-6 text-2xl font-bold">Agency signup</h1>
-      <p className="mt-2 text-sm text-[#666666]">
-        You need a valid invite code to access this page. Contact Loopd support if you were expecting a
-        link.
-      </p>
-      <Link
-        href="/"
-        className="mt-8 inline-flex w-fit items-center justify-center rounded-md bg-[#3D38F5] px-4 py-2.5 text-sm font-semibold text-white"
-      >
-        Return to homepage
-      </Link>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 px-5 py-12">
+      <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
+      <div className="glass flex flex-col gap-4 rounded-2xl p-6">
+        <h1 className="text-2xl font-bold">Agency signup</h1>
+        <p className="text-sm text-muted-foreground">
+          You need a valid invite code to access this page. Contact Loopd support if you were expecting a
+          link.
+        </p>
+        <Link href="/" className={buttonVariants({ className: "self-start" })}>
+          Return to homepage
+        </Link>
+      </div>
     </main>
   );
 }

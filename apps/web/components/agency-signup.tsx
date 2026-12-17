@@ -11,6 +11,10 @@ import {
   type AgencyBillingInterval,
   type AgencyBundleSize,
 } from "@loopd/domain";
+import { Button } from "@loopd/ui/components/button";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
+import { cn } from "@loopd/ui/lib/utils";
 import { api } from "../lib/api";
 import { sessionMessage } from "./shell";
 
@@ -98,21 +102,22 @@ export function AgencySignup({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col px-5 py-12">
-      <p className="text-3xl font-extrabold tracking-tight">Loopd</p>
-      <h1 className="mt-6 text-2xl font-bold">Agency signup</h1>
-      <p className="mt-2 text-sm text-[#666666]">
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-4 px-5 py-12">
+      <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
+      <h1 className="mt-2 text-2xl font-bold">Agency signup</h1>
+      <p className="text-sm text-muted-foreground">
         Choose a seat bundle and billing period, create your agency account, then continue to Stripe
         Checkout. Annual is 12 months for the price of {agencyAnnualPaidMonths}. Prices are before VAT
         at {Math.round(planVatRate * 100)} percent.
       </p>
 
-      <fieldset className="mt-8 flex flex-wrap gap-4">
+      <fieldset className="mt-4 flex flex-wrap gap-6">
         {(["annual", "monthly"] as const).map((interval) => (
-          <label key={interval} className="flex cursor-pointer items-center gap-2 text-sm">
+          <label key={interval} className="flex cursor-pointer items-center gap-3 text-sm">
             <input
               type="radio"
               name="billing_interval"
+              className={radioClass}
               checked={billingInterval === interval}
               onChange={() => {
                 setBillingInterval(interval);
@@ -124,7 +129,7 @@ export function AgencySignup({
         ))}
       </fieldset>
 
-      <section className="mt-4 space-y-3">
+      <section className="flex flex-col gap-3">
         {bundleSizes.map((size) => {
           const bundle = agencyBundles[size];
           const inclusive = (
@@ -134,14 +139,15 @@ export function AgencySignup({
           return (
             <label
               key={size}
-              className={`flex cursor-pointer items-start gap-3 rounded-md border px-4 py-3 ${
-                selected ? "border-[#3D38F5] bg-[#f5f5ff]" : "border-[#e5e5e5]"
-              }`}
+              className={cn(
+                "glass flex cursor-pointer items-start gap-3 rounded-2xl px-5 py-4",
+                selected && "outline-3 outline-offset-2 outline-primary"
+              )}
             >
               <input
                 type="radio"
                 name="bundle_size"
-                className="mt-1"
+                className={radioClass + " mt-0.5"}
                 checked={selected}
                 onChange={() => {
                   setBundleSize(size);
@@ -150,7 +156,7 @@ export function AgencySignup({
               />
               <span>
                 <span className="font-semibold">{size} seats</span>
-                <span className="mt-0.5 block text-sm text-[#666666]">
+                <span className="mt-0.5 block text-sm text-muted-foreground">
                   {billingInterval === "annual"
                     ? `£${bundle.monthlyGbp * agencyAnnualPaidMonths}/yr (2 months free) · £${inclusive} incl. VAT`
                     : `£${bundle.monthlyGbp}/mo · £${inclusive} incl. VAT`}
@@ -163,49 +169,38 @@ export function AgencySignup({
         })}
       </section>
 
-      {message ? <p className="mt-6 text-sm text-[#666666]">{message}</p> : null}
+      {message ? <p role="status" className="text-sm font-semibold">{message}</p> : null}
 
       {account === undefined ? (
-        <p className="mt-8 text-sm text-[#666666]">Checking session…</p>
+        <p className="text-sm text-muted-foreground">Checking session…</p>
       ) : account ? (
-        <section className="mt-8 space-y-4">
-          <p className="text-sm text-[#666666]">
-            Signed in as <span className="font-semibold text-[#111111]">{account.account_name}</span>.
+        <section className="glass flex flex-col gap-4 rounded-2xl p-6">
+          <p className="text-sm text-muted-foreground">
+            Signed in as <span className="font-semibold text-foreground">{account.account_name}</span>.
             Continue opens Stripe Checkout for the {bundleSize}-seat bundle.
           </p>
-          <button
-            type="button"
-            disabled={checkoutBusy}
-            onClick={() => void continueCheckout()}
-            className="w-full rounded-md bg-[#3D38F5] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-          >
+          <Button type="button" size="lg" disabled={checkoutBusy} onClick={() => void continueCheckout()} className="w-full">
             {checkoutBusy ? "Starting…" : "Continue to Checkout"}
-          </button>
-          <p className="text-sm text-[#666666]">
-            Already paid? <Link href="/agency">Open agency dashboard</Link>
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            Already paid?{" "}
+            <Link href="/agency" className="font-semibold text-primary underline underline-offset-4">
+              Open agency dashboard
+            </Link>
           </p>
         </section>
       ) : (
-        <section className="mt-8">
-          <div className="flex gap-3 text-sm">
-            <button
-              type="button"
-              className={mode === "sign-up" ? "font-semibold text-[#111111]" : "text-[#666666]"}
-              onClick={() => setMode("sign-up")}
-            >
+        <section className="glass flex flex-col gap-4 rounded-2xl p-6">
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant={mode === "sign-up" ? "default" : "ghost"} aria-pressed={mode === "sign-up"} onClick={() => setMode("sign-up")}>
               Create account
-            </button>
-            <span className="text-[#cccccc]">·</span>
-            <button
-              type="button"
-              className={mode === "sign-in" ? "font-semibold text-[#111111]" : "text-[#666666]"}
-              onClick={() => setMode("sign-in")}
-            >
+            </Button>
+            <Button type="button" size="sm" variant={mode === "sign-in" ? "default" : "ghost"} aria-pressed={mode === "sign-in"} onClick={() => setMode("sign-in")}>
               Sign in
-            </button>
+            </Button>
           </div>
           <form
-            className="mt-4 space-y-4"
+            className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               setBusy(true);
@@ -261,43 +256,19 @@ export function AgencySignup({
           >
             {mode === "sign-up" ? (
               <>
-                <label className="block text-sm">
-                  Given name
-                  <input
-                    className="mt-1 w-full rounded-md border border-[#e5e5e5] px-3 py-2"
-                    value={givenName}
-                    onChange={(change) => setGivenName(change.target.value)}
-                    required
-                    autoComplete="given-name"
-                  />
-                </label>
-                <label className="block text-sm">
-                  Family name
-                  <input
-                    className="mt-1 w-full rounded-md border border-[#e5e5e5] px-3 py-2"
-                    value={familyName}
-                    onChange={(change) => setFamilyName(change.target.value)}
-                    required
-                    autoComplete="family-name"
-                  />
-                </label>
+                <Field label="Given name">
+                  <Input value={givenName} onChange={(change) => setGivenName(change.target.value)} required autoComplete="given-name" />
+                </Field>
+                <Field label="Family name">
+                  <Input value={familyName} onChange={(change) => setFamilyName(change.target.value)} required autoComplete="family-name" />
+                </Field>
               </>
             ) : null}
-            <label className="block text-sm">
-              Email
-              <input
-                className="mt-1 w-full rounded-md border border-[#e5e5e5] px-3 py-2"
-                type="email"
-                value={email}
-                onChange={(change) => setEmail(change.target.value)}
-                required
-                autoComplete="email"
-              />
-            </label>
-            <label className="block text-sm">
-              Password
-              <input
-                className="mt-1 w-full rounded-md border border-[#e5e5e5] px-3 py-2"
+            <Field label="Email">
+              <Input type="email" value={email} onChange={(change) => setEmail(change.target.value)} required autoComplete="email" />
+            </Field>
+            <Field label="Password">
+              <Input
                 type="password"
                 value={password}
                 onChange={(change) => setPassword(change.target.value)}
@@ -306,16 +277,12 @@ export function AgencySignup({
                 maxLength={128}
                 autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
               />
-            </label>
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-md bg-[#ff4d6d] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-            >
+            </Field>
+            <Button type="submit" size="lg" disabled={busy} className="w-full">
               {busy ? "Working…" : mode === "sign-up" ? "Create account" : "Sign in"}
-            </button>
+            </Button>
           </form>
-          <p className="mt-4 text-xs text-[#666666]">
+          <p className="text-xs text-muted-foreground">
             After email verification you will return here to pay for the selected bundle. Bookmark{" "}
             <span className="break-all">{returnPath}</span> if you close this tab.
           </p>
@@ -324,3 +291,5 @@ export function AgencySignup({
     </main>
   );
 }
+
+const radioClass = "size-5 accent-primary";
