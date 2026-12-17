@@ -3,7 +3,11 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react"
 import { cn } from "@loopd/ui/lib/utils"
 
 const Select = SelectPrimitive.Root
-const SelectValue = SelectPrimitive.Value
+const SelectGroup = SelectPrimitive.Group
+
+function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+  return <SelectPrimitive.Value data-slot="select-value" className={cn("flex flex-1 text-start", className)} {...props} />
+}
 
 function SelectTrigger({ className, children, ...props }: SelectPrimitive.Trigger.Props) {
   return (
@@ -30,7 +34,7 @@ function SelectContent({ className, children, ...props }: SelectPrimitive.Popup.
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "glass-strong min-w-(--anchor-width) rounded-xl p-1.5 text-popover-foreground outline-none transition-all duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+            "glass-strong max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-xl p-1.5 text-popover-foreground outline-none transition-all duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
             className
           )}
           {...props}
@@ -60,4 +64,4 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
   )
 }
 
-export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem }
+export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem }
