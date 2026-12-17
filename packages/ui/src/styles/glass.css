@@ -1,0 +1,51 @@
+/*
+ * Glass recipe. Panels sit on the aurora backdrop; media tiles stay unblurred.
+ * Falls back to a near-opaque panel where blur is unsupported or transparency is reduced.
+ */
+
+@utility glass {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--glass-fill-solid);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--glass-fill-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-strong {
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border: 1px solid var(--border);
+  box-shadow: var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background: var(--glass-fill-solid);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--glass-fill-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility bg-aurora {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 40rem at -10% -10%, var(--aurora-1), transparent 60%),
+    radial-gradient(50rem 36rem at 110% 40%, var(--aurora-2), transparent 60%),
+    radial-gradient(46rem 34rem at 30% 115%, var(--aurora-3), transparent 60%),
+    radial-gradient(40rem 30rem at 80% -10%, var(--aurora-4), transparent 60%),
+    var(--aurora-base);
+  background-attachment: fixed;
+}

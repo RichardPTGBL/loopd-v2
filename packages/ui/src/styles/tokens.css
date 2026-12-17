@@ -1,0 +1,122 @@
+/*
+ * Loopd design tokens. The single source of truth for colour, type and shape.
+ * Layer 1: primitives (raw values, never used by components).
+ * Layer 2: semantic tokens (named by role, swapped under .dark).
+ * shadcn token names are kept so generated components work unchanged.
+ */
+
+:root {
+  /* Primitives */
+  --p-ink: #1a1840;
+  --p-ink-soft: #4a4878;
+  --p-violet: #6d4aff;
+  --p-violet-light: #8f7bff;
+  --p-aqua: #2fd6c8;
+  --p-coral: #ff8264;
+  --p-sky: #7db8ff;
+  --p-sun: #ffc878;
+  --p-rose: #c81e4a;
+  --p-white: #ffffff;
+
+  --radius: 1rem;
+  --glass-blur: 24px;
+
+  /* Semantic: text and surfaces */
+  --background: #eef0ff;
+  --foreground: var(--p-ink);
+  --muted-foreground: var(--p-ink-soft);
+  --card: rgba(255, 255, 255, 0.48);
+  --card-foreground: var(--p-ink);
+  --popover: rgba(255, 255, 255, 0.82);
+  --popover-foreground: var(--p-ink);
+  --secondary: rgba(255, 255, 255, 0.55);
+  --secondary-foreground: var(--p-ink);
+  --muted: rgba(26, 24, 64, 0.06);
+  --accent: rgba(255, 255, 255, 0.7);
+  --accent-foreground: var(--p-ink);
+
+  /* Semantic: action and state */
+  --primary: var(--p-violet);
+  --primary-foreground: #ffffff;
+  --destructive: var(--p-rose);
+  --destructive-foreground: #ffffff;
+  --ring: var(--p-violet);
+  --status-live: rgba(47, 214, 200, 0.7);
+  --status-attention: rgba(255, 130, 100, 0.75);
+  --status-info: rgba(125, 184, 255, 0.75);
+  --plan-pro: rgba(255, 200, 120, 0.85);
+
+  /* Semantic: glass */
+  --border: rgba(255, 255, 255, 0.75);
+  --input: rgba(255, 255, 255, 0.6);
+  --glass-fill: rgba(255, 255, 255, 0.48);
+  --glass-fill-strong: rgba(255, 255, 255, 0.72);
+  --glass-fill-solid: rgba(255, 255, 255, 0.88);
+  --glass-edge: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 36px rgba(60, 40, 140, 0.16), inset 0 1px 0 var(--glass-edge);
+  --glass-shadow-hover: 0 18px 44px rgba(60, 40, 140, 0.24), inset 0 1px 0 var(--glass-edge);
+  --action-shadow: 0 8px 22px rgba(109, 74, 255, 0.4);
+
+  /* Semantic: aurora backdrop */
+  --aurora-base: linear-gradient(160deg, #dde6ff 0%, #e9ddff 45%, #ffe3d6 100%);
+  --aurora-1: rgba(143, 123, 255, 0.55);
+  --aurora-2: rgba(88, 227, 213, 0.45);
+  --aurora-3: rgba(255, 158, 132, 0.4);
+  --aurora-4: rgba(255, 182, 225, 0.45);
+
+  --chart-1: var(--p-violet);
+  --chart-2: var(--p-aqua);
+  --chart-3: var(--p-coral);
+  --chart-4: var(--p-sky);
+  --chart-5: var(--p-sun);
+
+  --sidebar: var(--glass-fill);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --background: #0f0b33;
+  --foreground: #f4f0ff;
+  --muted-foreground: #e2d8ff;
+  --card: rgba(255, 255, 255, 0.09);
+  --card-foreground: #f4f0ff;
+  --popover: rgba(30, 22, 80, 0.88);
+  --popover-foreground: #f4f0ff;
+  --secondary: rgba(255, 255, 255, 0.12);
+  --secondary-foreground: #f4f0ff;
+  --muted: rgba(255, 255, 255, 0.08);
+  --accent: rgba(255, 255, 255, 0.16);
+  --accent-foreground: #f4f0ff;
+
+  --primary: #8f7bff;
+  --primary-foreground: #0f0b33;
+  --destructive: #ff6b8b;
+  --destructive-foreground: #0f0b33;
+  --ring: #b9a8ff;
+  --status-live: rgba(91, 235, 221, 0.85);
+  --status-attention: rgba(255, 155, 128, 0.85);
+  --status-info: rgba(125, 184, 255, 0.85);
+  --plan-pro: rgba(255, 200, 120, 0.9);
+
+  --border: rgba(255, 255, 255, 0.28);
+  --input: rgba(255, 255, 255, 0.12);
+  --glass-fill: rgba(255, 255, 255, 0.09);
+  --glass-fill-strong: rgba(255, 255, 255, 0.16);
+  --glass-fill-solid: rgba(30, 22, 80, 0.92);
+  --glass-edge: rgba(255, 255, 255, 0.35);
+  --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.4), inset 0 1px 0 var(--glass-edge);
+  --glass-shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 var(--glass-edge);
+  --action-shadow: 0 8px 22px rgba(143, 123, 255, 0.45);
+
+  --aurora-base: linear-gradient(160deg, #0f0b33 0%, #1a1245 55%, #2a1650 100%);
+  --aurora-1: rgba(109, 74, 255, 0.55);
+  --aurora-2: rgba(18, 181, 168, 0.4);
+  --aurora-3: rgba(255, 106, 77, 0.3);
+  --aurora-4: rgba(255, 105, 180, 0.25);
+}
