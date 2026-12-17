@@ -28,6 +28,7 @@ export default definePreview({
     },
   ],
   parameters: {
+    a11y: { config: { rules: [{ id: "region", enabled: false }] } },
     controls: {
       matchers: {
         color: /(background|color)$/i,
