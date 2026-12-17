@@ -25,6 +25,8 @@ const profileBody = z.object({
   locale: z.enum(localeCodes),
 });
 
+const themeBody = z.object({ theme: z.enum(["light", "dark"]) });
+
 const createSubAccountBody = z.object({
   account_name: z.string().min(1).max(200),
 });
@@ -52,6 +54,7 @@ type AccountRow = {
   stripe_subscription_id: string | null;
   role: "user" | "admin" | "designer";
   closed_at: Date | null;
+  theme: "light" | "dark" | null;
 };
 
 export type AccountOptions = {
@@ -107,10 +110,23 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
        returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                  parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                  bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
+                 billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at, theme`,
       [account.id, body.data.given_name, body.data.family_name, body.data.locale, name],
     );
     return presentAccount(updated.rows[0]);
+  });
+
+  app.put("/users/theme", async (request, reply) => {
+    const accountId = await requireMemberAccountId(options, request, reply);
+    if (!accountId) {
+      return;
+    }
+    const body = themeBody.safeParse(request.body);
+    if (!body.success) {
+      return reply.code(400).send({ error: "invalid_request" });
+    }
+    await options.pool.query("update account set theme = $2, updated_at = now() where id = $1", [accountId, body.data.theme]);
+    return { theme: body.data.theme };
   });
 
   app.delete("/users", async (request, reply) => {
@@ -122,7 +138,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
       `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
               bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at
+              billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at, theme
        from account where id = $1`,
       [accountId],
     );
@@ -371,7 +387,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
          returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                    parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                    bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at, theme`,
         [account.id],
       );
       await client.query(
@@ -411,7 +427,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
          returning id, account_name, given_name, family_name, email, locale, avatar_key, kind,
                    parent_account_id, bundle_size, bundle_interval, bundle_period_start,
                    bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at`,
+                   billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at, theme`,
         [account.id],
       );
       await client.query(
@@ -500,7 +516,7 @@ export function registerAccount(app: FastifyInstance, options: AccountOptions) {
               parent_account_id, bundle_size, bundle_interval, bundle_period_start,
               bundle_period_end, suspended, suspension_reason, billing_past_due_at,
               billing_suspended_at, billing_delete_marked_at, stripe_customer_id,
-              stripe_subscription_id, role, closed_at
+              stripe_subscription_id, role, closed_at, theme
        from account
        where id = $1 and kind = 'agency' and parent_account_id is null
          and closed_at is null
@@ -731,7 +747,7 @@ async function requireAccount(
     `select id, account_name, given_name, family_name, email, locale, avatar_key, kind,
             parent_account_id, bundle_size, bundle_interval, bundle_period_start,
             bundle_period_end, suspended, suspension_reason, billing_past_due_at,
-            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at
+            billing_suspended_at, billing_delete_marked_at, stripe_customer_id, stripe_subscription_id, role, closed_at, theme
      from account where id = $1`,
     [accountId],
   );
@@ -801,5 +817,6 @@ function presentAccount(account: AccountRow) {
     billing_delete_marked_at: account.billing_delete_marked_at,
     avatar_path: account.avatar_key ? "/account/avatar" : null,
     role: account.role,
+    theme: account.theme,
   };
 }

@@ -83,6 +83,20 @@ test("a member updates profile, uploads an avatar, and signs out", async () => {
   await app.close();
 });
 
+test("a member saves a theme and it comes back on the account", async () => {
+  const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore() });
+  const owner = cookie(ownerId);
+  const before = await app.inject({ method: "GET", url: "/account", headers: { cookie: owner } });
+  assert.equal(before.json().theme, null);
+  const saved = await app.inject({ method: "PUT", url: "/users/theme", headers: { cookie: owner }, payload: { theme: "dark" } });
+  assert.equal(saved.statusCode, 200);
+  const after = await app.inject({ method: "GET", url: "/account", headers: { cookie: owner } });
+  assert.equal(after.json().theme, "dark");
+  const bad = await app.inject({ method: "PUT", url: "/users/theme", headers: { cookie: owner }, payload: { theme: "blue" } });
+  assert.equal(bad.statusCode, 400);
+  await app.close();
+});
+
 test("a suspended owner can sign out and cannot list events", async () => {
   await pool.query(`update account set suspended = true where id = $1`, [ownerId]);
   const app = await createServer({ pool, sessionSecret, objectStore: createMemoryStore() });

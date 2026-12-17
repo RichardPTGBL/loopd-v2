@@ -6,27 +6,37 @@ export type Theme = "light" | "dark";
 
 export const themeKey = "loopd_theme";
 const changed = "loopd-theme";
+const osDark = "(prefers-color-scheme: dark)";
 
 function read(): Theme {
-  return localStorage.getItem(themeKey) === "dark" ? "dark" : "light";
+  const stored = localStorage.getItem(themeKey);
+  if (stored === "light" || stored === "dark") {
+    return stored;
+  }
+  return matchMedia(osDark).matches ? "dark" : "light";
 }
 
 function subscribe(listener: () => void): () => void {
+  const os = matchMedia(osDark);
   window.addEventListener(changed, listener);
   window.addEventListener("storage", listener);
+  os.addEventListener("change", listener);
   return () => {
     window.removeEventListener(changed, listener);
     window.removeEventListener("storage", listener);
+    os.removeEventListener("change", listener);
   };
 }
 
-/** Current theme, kept in localStorage and mirrored as the `dark` class on the root element. */
+/** Stores a theme on this device and applies it to the page. */
+export function applyTheme(theme: Theme): void {
+  localStorage.setItem(themeKey, theme);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  window.dispatchEvent(new Event(changed));
+}
+
+/** Current theme. Without a stored choice it follows the operating system. */
 export function useTheme(): { theme: Theme; setTheme: (theme: Theme) => void } {
   const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
-  function setTheme(next: Theme): void {
-    localStorage.setItem(themeKey, next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    window.dispatchEvent(new Event(changed));
-  }
-  return { theme, setTheme };
+  return { theme, setTheme: applyTheme };
 }

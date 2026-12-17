@@ -11,7 +11,7 @@ import { NativeSelect } from "@loopd/ui/components/native-select";
 import { Switch } from "@loopd/ui/components/switch";
 import { api, mediaUrl } from "../lib/api";
 import { useLocale } from "../lib/locale";
-import { useTheme } from "../lib/theme";
+import { applyTheme, useTheme } from "../lib/theme";
 import { sessionMessage, Shell, Status } from "./shell";
 
 type AccountProfile = {
@@ -34,7 +34,7 @@ export function ProfileForm() {
 
 function ProfileBody() {
   const { translate, applyLocale } = useLocale();
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [givenName, setGivenName] = useState("");
   const [familyName, setFamilyName] = useState("");
@@ -103,7 +103,13 @@ function ProfileBody() {
               <Switch
                 aria-label={translate("theme.darkSwitch")}
                 checked={theme === "dark"}
-                onCheckedChange={(dark) => setTheme(dark ? "dark" : "light")}
+                onCheckedChange={(dark) => {
+                  const next = dark ? "dark" : "light";
+                  applyTheme(next);
+                  api("/users/theme", { method: "PUT", body: JSON.stringify({ theme: next }) }).catch((error: unknown) =>
+                    setMessage(sessionMessage(error)),
+                  );
+                }}
               />
               <span>{translate("theme.dark")}</span>
             </div>

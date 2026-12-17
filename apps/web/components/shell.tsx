@@ -7,6 +7,7 @@ import { AppShell, NavItem, NavSection } from "@loopd/ui/components/app-shell";
 import { Button } from "@loopd/ui/components/button";
 import { errorText } from "../lib/error-text";
 import { api } from "../lib/api";
+import { applyTheme } from "../lib/theme";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import type { MessageKey } from "@loopd/i18n";
 
@@ -97,6 +98,7 @@ function SideNav({ eventId }: { eventId?: string }) {
       suspended?: boolean;
       suspension_reason?: string | null;
       role?: string;
+      theme?: "light" | "dark" | null;
     }>("/account")
       .then((account) => {
         if (
@@ -114,6 +116,9 @@ function SideNav({ eventId }: { eventId?: string }) {
         ) {
           window.location.replace("/agency/suspended");
           return;
+        }
+        if (account.theme) {
+          applyTheme(account.theme);
         }
         setIsAgency(account.kind === "agency");
         setIsAdmin(account.role === "admin");
