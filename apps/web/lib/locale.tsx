@@ -35,6 +35,9 @@ function guestStorageKey(eventId: string) {
   return `loopd_guest_locale_${eventId}`;
 }
 
+/** Signed-out member pages: the stored choice, else the browser language. */
+const visitorStorageKey = "loopd_visitor_locale";
+
 const guestLocaleListeners = new Set<() => void>();
 
 /** Notifies on writes from this tab (storage events only fire in other tabs) and on cross-tab writes. */
@@ -61,12 +64,17 @@ export function LocaleProvider({
   initialLocale,
 }: {
   children: React.ReactNode;
-  mode: "member" | "guest";
+  mode: "member" | "guest" | "visitor";
   eventId?: string;
   initialLocale?: string;
 }) {
-  const guestKey = mode === "guest" && eventId ? guestStorageKey(eventId) : null;
-  const getGuestLocale = useCallback(() => (guestKey ? window.localStorage.getItem(guestKey) : null), [guestKey]);
+  const guestKey =
+    mode === "visitor" ? visitorStorageKey : mode === "guest" && eventId ? guestStorageKey(eventId) : null;
+  const getGuestLocale = useCallback(() => {
+    if (!guestKey) return null;
+    const stored = window.localStorage.getItem(guestKey);
+    return mode === "visitor" ? (stored ?? window.navigator.language.split("-")[0]) : stored;
+  }, [guestKey, mode]);
   const storedGuestLocale = useSyncExternalStore(subscribeGuestLocale, getGuestLocale, serverGuestLocale);
   const [memberLocale, setMemberLocale] = useState<Locale>(() => normalizeLocale(initialLocale));
   const [names, setNames] = useState({ given_name: "Member", family_name: "User" });

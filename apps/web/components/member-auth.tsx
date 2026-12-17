@@ -7,10 +7,20 @@ import { Button } from "@loopd/ui/components/button";
 import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { api } from "../lib/api";
+import { errorText } from "../lib/error-text";
+import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 
 type Mode = "sign-in" | "sign-up" | "verify";
 
-export function MemberAuth({
+export function MemberAuth(props: Parameters<typeof MemberAuthBody>[0]) {
+  return (
+    <LocaleProvider mode="visitor">
+      <MemberAuthBody {...props} />
+    </LocaleProvider>
+  );
+}
+
+function MemberAuthBody({
   mode,
   initialEmail = "",
   nextPath = "/events",
@@ -20,6 +30,7 @@ export function MemberAuth({
   nextPath?: string;
 }) {
   const router = useRouter();
+  const { translate } = useLocale();
   const safeNext =
     authorizeReturn(nextPath) ??
     (nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/events");
@@ -36,16 +47,16 @@ export function MemberAuth({
       <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
       <div className="glass flex flex-col gap-4 rounded-2xl p-6">
         <h1 className="text-2xl font-bold">
-          {mode === "sign-in" ? "Sign in" : mode === "sign-up" ? "Create account" : "Verify email"}
+          {mode === "sign-in" ? translate("common.signIn") : mode === "sign-up" ? translate("common.createAccount") : translate("auth.verifyTitle")}
         </h1>
         <p className="text-sm text-muted-foreground">
           {mode === "sign-in"
-            ? "Use your Loopd email and password."
+            ? translate("auth.signInHint")
             : mode === "sign-up"
-              ? "Members sign up here. Guests use the event link."
-              : "Enter the code from your email, then sign in."}
+              ? translate("auth.signUpHint")
+              : translate("auth.verifyHint")}
         </p>
-        {message ? <p role="status" className="text-sm font-semibold">{message}</p> : null}
+        {message ? <p role="status" className="text-sm font-semibold">{errorText(translate, message)}</p> : null}
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -64,7 +75,7 @@ export function MemberAuth({
                       family_name: familyName,
                     }),
                   });
-                  setMessage("Check your email for a verification code.");
+                  setMessage(translate("auth.checkEmail"));
                   router.push(
                     `/verify-email?email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext)}`,
                   );
@@ -75,7 +86,7 @@ export function MemberAuth({
                     method: "POST",
                     body: JSON.stringify({ email, code }),
                   });
-                  setMessage("Email verified. You can sign in.");
+                  setMessage(translate("auth.emailVerified"));
                   router.push(`/sign-in?next=${encodeURIComponent(safeNext)}`);
                   return;
                 }
@@ -93,16 +104,16 @@ export function MemberAuth({
                 const status = (error as { status?: number }).status;
                 const text = error instanceof Error ? error.message : "request_failed";
                 if (text === "email_not_verified" || status === 403) {
-                  setMessage("Verify your email before signing in.");
+                  setMessage("email_not_verified");
                   router.push(`/verify-email?email=${encodeURIComponent(email)}`);
                   return;
                 }
                 if (text === "email_taken") {
-                  setMessage("That email is already registered.");
+                  setMessage("email_taken");
                   return;
                 }
                 if (text === "invalid_credentials") {
-                  setMessage("Email or password is wrong.");
+                  setMessage("invalid_credentials");
                   return;
                 }
                 setMessage(text);
@@ -114,7 +125,7 @@ export function MemberAuth({
         >
           {mode === "sign-up" ? (
             <>
-              <Field label="Given name">
+              <Field label={translate("profile.givenName")}>
                 <Input
                   value={givenName}
                   onChange={(change) => setGivenName(change.target.value)}
@@ -122,7 +133,7 @@ export function MemberAuth({
                   autoComplete="given-name"
                 />
               </Field>
-              <Field label="Family name">
+              <Field label={translate("profile.familyName")}>
                 <Input
                   value={familyName}
                   onChange={(change) => setFamilyName(change.target.value)}
@@ -132,7 +143,7 @@ export function MemberAuth({
               </Field>
             </>
           ) : null}
-          <Field label="Email">
+          <Field label={translate("common.email")}>
             <Input
               type="email"
               value={email}
@@ -142,7 +153,7 @@ export function MemberAuth({
             />
           </Field>
           {mode === "verify" ? (
-            <Field label="Code">
+            <Field label={translate("auth.code")}>
               <Input
                 value={code}
                 onChange={(change) => setCode(change.target.value)}
@@ -152,7 +163,7 @@ export function MemberAuth({
               />
             </Field>
           ) : (
-            <Field label="Password">
+            <Field label={translate("common.password")}>
               <Input
                 type="password"
                 value={password}
@@ -166,22 +177,17 @@ export function MemberAuth({
           )}
           <Button type="submit" size="lg" disabled={busy} className="w-full">
             {busy
-              ? "Working…"
-              : mode === "sign-in"
-                ? "Sign in"
-                : mode === "sign-up"
-                  ? "Create account"
-                  : "Verify email"}
+              ? translate("common.working") : mode === "sign-in" ? translate("common.signIn") : mode === "sign-up" ? translate("common.createAccount") : translate("auth.verifyTitle")}
           </Button>
         </form>
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
           {mode === "sign-in" ? (
             <>
-              New here? <Link href="/sign-up" className={linkClass}>Create an account</Link>
+              {translate("auth.newHere")} <Link href="/sign-up" className={linkClass}>{translate("auth.createAnAccount")}</Link>
             </>
           ) : mode === "sign-up" ? (
             <>
-              Already have an account? <Link href="/sign-in" className={linkClass}>Sign in</Link>
+              {translate("auth.haveAccount")} <Link href="/sign-in" className={linkClass}>{translate("common.signIn")}</Link>
             </>
           ) : (
             <>
@@ -195,18 +201,17 @@ export function MemberAuth({
                     method: "POST",
                     body: JSON.stringify({ email }),
                   })
-                    .then(() => setMessage("A new code is on its way."))
-                    .catch(() => setMessage("Could not resend just now."))
+                    .then(() => setMessage(translate("auth.codeSent")))
+                    .catch(() => setMessage(translate("auth.resendFailed")))
                     .finally(() => setBusy(false));
                 }}
-              >
-                Resend code
-              </Button>
+              > {translate("auth.resend")} </Button>
               {" · "}
-              <Link href="/sign-in" className={linkClass}>Back to sign in</Link>
+              <Link href="/sign-in" className={linkClass}>{translate("auth.backToSignIn")}</Link>
             </>
           )}
         </p>
+        <LanguageSwitcher />
       </div>
     </main>
   );

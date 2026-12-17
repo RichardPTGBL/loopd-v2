@@ -141,7 +141,43 @@ export type MessageKey =
   | "error.video_not_allowed"
   | "error.video_processing_unavailable"
   | "error.video_too_large"
-  | "error.generic";
+  | "error.generic"
+  | "common.signIn"
+  | "common.createAccount"
+  | "common.email"
+  | "common.password"
+  | "common.working"
+  | "common.or"
+  | "auth.signInHint"
+  | "auth.signUpHint"
+  | "auth.verifyTitle"
+  | "auth.verifyHint"
+  | "auth.code"
+  | "auth.checkEmail"
+  | "auth.emailVerified"
+  | "auth.newHere"
+  | "auth.createAnAccount"
+  | "auth.haveAccount"
+  | "auth.resend"
+  | "auth.codeSent"
+  | "auth.resendFailed"
+  | "auth.backToSignIn"
+  | "invite.title"
+  | "invite.editorTitle"
+  | "invite.invitedToEdit"
+  | "invite.email"
+  | "invite.notFound"
+  | "invite.alreadyEditor"
+  | "invite.signInToAccept"
+  | "invite.signInAs"
+  | "invite.ownEvent"
+  | "invite.revoked"
+  | "invite.openEvent"
+  | "invite.accept"
+  | "invite.accepting"
+  | "admin.inviteTitle"
+  | "admin.inviteHint"
+  | "admin.open";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -290,6 +326,42 @@ const en: Catalog = {
   "error.video_processing_unavailable": "Video processing is unavailable right now. Try again later.",
   "error.video_too_large": "That video is too large.",
   "error.generic": "Something went wrong ({code}).",
+  "common.signIn": "Sign in",
+  "common.createAccount": "Create account",
+  "common.email": "Email",
+  "common.password": "Password",
+  "common.working": "Working…",
+  "common.or": "or",
+  "auth.signInHint": "Use your Loopd email and password.",
+  "auth.signUpHint": "Members sign up here. Guests use the event link.",
+  "auth.verifyTitle": "Verify email",
+  "auth.verifyHint": "Enter the code from your email, then sign in.",
+  "auth.code": "Code",
+  "auth.checkEmail": "Check your email for a verification code.",
+  "auth.emailVerified": "Email verified. You can sign in.",
+  "auth.newHere": "New here?",
+  "auth.createAnAccount": "Create an account",
+  "auth.haveAccount": "Already have an account?",
+  "auth.resend": "Resend code",
+  "auth.codeSent": "A new code is on its way.",
+  "auth.resendFailed": "Could not resend just now.",
+  "auth.backToSignIn": "Back to sign in",
+  "invite.title": "Invite",
+  "invite.editorTitle": "Editor invite",
+  "invite.invitedToEdit": "You are invited to edit {event}.",
+  "invite.email": "Invite email: {email}",
+  "invite.notFound": "This invite was not found.",
+  "invite.alreadyEditor": "You already edit this event.",
+  "invite.signInToAccept": "Sign in to accept",
+  "invite.signInAs": "Sign in as {email} to accept this invite.",
+  "invite.ownEvent": "You own this event, so there is nothing to accept.",
+  "invite.revoked": "This invite was revoked.",
+  "invite.openEvent": "Open event",
+  "invite.accept": "Accept invite",
+  "invite.accepting": "Accepting…",
+  "admin.inviteTitle": "Admin invite",
+  "admin.inviteHint": "Sign in with the invited email, then accept. A new address signs up and verifies email first.",
+  "admin.open": "Open admin",
 };
 
 const de: Catalog = {
