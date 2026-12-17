@@ -7,22 +7,21 @@ import { Label } from "@loopd/ui/components/label";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { api } from "../lib/api";
+import { postWithProgress } from "../lib/upload";
 import { sessionMessage, Shell, Status } from "./shell";
 
 export function UploadPanel({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [text, setText] = useState("");
+  const [progress, setProgress] = useState<number>();
 
   async function uploadFile(file: File) {
     const body = new FormData();
     body.set("event_id", eventId);
     body.set("file", file);
-    const response = await fetch("/api/file/upload", { method: "POST", body });
-    if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as { error?: string };
-      throw Object.assign(new Error(error.error ?? "upload_failed"), { status: response.status });
-    }
+    setProgress(0);
+    await postWithProgress("/api/file/upload", body, setProgress);
     router.push(`/events/${eventId}/photos`);
   }
 
@@ -48,7 +47,13 @@ export function UploadPanel({ eventId }: { eventId: string }) {
           title="Pick media"
           hint="Click to choose a photo or video, or drop it here."
           accept="image/*,video/*"
-          onFiles={([file]) => void uploadFile(file).catch((error: unknown) => setMessage(sessionMessage(error)))}
+          progress={progress}
+          onFiles={([file]) =>
+            void uploadFile(file).catch((error: unknown) => {
+              setProgress(undefined);
+              setMessage(sessionMessage(error));
+            })
+          }
         />
         <form
           className="glass mt-8 flex max-w-lg flex-col gap-3 rounded-2xl p-6"

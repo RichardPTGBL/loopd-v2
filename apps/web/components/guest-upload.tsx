@@ -8,6 +8,7 @@ import { Label } from "@loopd/ui/components/label";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
+import { postWithProgress } from "../lib/upload";
 import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
 
 const linkClass = "text-sm font-semibold text-primary underline-offset-4 hover:underline";
@@ -63,6 +64,7 @@ function GuestUploadBody({
   const { translate } = useLocale();
   const [message, setMessage] = useState(missing ? translate("guest.notFound") : viewOnly ? "This album is view only." : "");
   const [text, setText] = useState("");
+  const [progress, setProgress] = useState<number>();
   const guest = typeof window !== "undefined" ? readGuestSession(eventId) : null;
 
   async function uploadPhoto(file: File) {
@@ -71,11 +73,9 @@ function GuestUploadBody({
     if (guest?.id) {
       body.set("guest_id", guest.id);
     }
-    const response = await fetch(`/api/file/guest-upload/${eventId}`, { method: "POST", body });
-    if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as { error?: string };
-      throw new Error(error.error ?? "upload_failed");
-    }
+    setProgress(0);
+    await postWithProgress(`/api/file/guest-upload/${eventId}`, body, setProgress);
+    setProgress(undefined);
     setMessage("Uploaded");
   }
 
@@ -116,8 +116,10 @@ function GuestUploadBody({
                 title="Pick a photo"
                 hint="Tap to choose a photo, or drop it here."
                 accept="image/*"
+                progress={progress}
                 onFiles={([file]) =>
                   void uploadPhoto(file).catch((error: unknown) => {
+                    setProgress(undefined);
                     setMessage(error instanceof Error ? error.message : "upload_failed");
                   })
                 }
