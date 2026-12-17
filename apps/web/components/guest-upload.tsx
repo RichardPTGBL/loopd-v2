@@ -3,8 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@loopd/ui/components/button";
+import { Label } from "@loopd/ui/components/label";
+import { Textarea } from "@loopd/ui/components/textarea";
+import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
+
+const linkClass = "text-sm font-semibold text-primary underline-offset-4 hover:underline";
 
 export function GuestUpload({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -33,7 +39,7 @@ export function GuestUpload({ eventId }: { eventId: string }) {
   }, [eventId, router]);
 
   if (!ready) {
-    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10">Loading</main>;
+    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
   }
 
   return (
@@ -92,57 +98,54 @@ function GuestUploadBody({
   return (
     <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
       <LanguageSwitcher />
-      <Link href={`/events/${eventId}`} className="mt-4 inline-block text-sm font-semibold text-[#fd0890]">
-        Back to welcome
-      </Link>
-      <h1 className="mt-4 text-3xl font-extrabold">{translate("guest.uploadTitle")}</h1>
-      <p className="mt-2 text-[#666666]">{guest ? `Signed in as ${guest.name}` : "Public upload"}</p>
-      {message ? <p className="mt-4 text-sm text-[#666666]">{message}</p> : null}
-      {event && !viewOnly ? (
-        <>
-          {event.photos_allowed ? (
-            <label className="mt-6 inline-flex h-12 cursor-pointer items-center rounded-md bg-[#3D38F5] px-4 font-semibold text-white">
-              Pick a photo
-              <input
-                type="file"
+      <div className="glass mt-4 flex flex-col gap-4 rounded-2xl p-6">
+        <Link href={`/events/${eventId}`} className={linkClass}>
+          Back to welcome
+        </Link>
+        <h1 className="text-3xl font-extrabold">{translate("guest.uploadTitle")}</h1>
+        <p className="text-muted-foreground">{guest ? `Signed in as ${guest.name}` : "Public upload"}</p>
+        {message ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        ) : null}
+        {event && !viewOnly ? (
+          <>
+            {event.photos_allowed ? (
+              <UploadDropzone
+                title="Pick a photo"
+                hint="Tap to choose a photo, or drop it here."
                 accept="image/*"
-                className="sr-only"
-                onChange={(input) => {
-                  const file = input.target.files?.[0];
-                  if (!file) {
-                    return;
-                  }
+                onFiles={([file]) =>
                   void uploadPhoto(file).catch((error: unknown) => {
+                    setMessage(error instanceof Error ? error.message : "upload_failed");
+                  })
+                }
+              />
+            ) : null}
+            {event.text_posts_allowed ? (
+              <form
+                className="flex flex-col gap-3"
+                onSubmit={(submit) => {
+                  submit.preventDefault();
+                  void uploadText().catch((error: unknown) => {
                     setMessage(error instanceof Error ? error.message : "upload_failed");
                   });
                 }}
-              />
-            </label>
-          ) : null}
-          {event.text_posts_allowed ? (
-            <form
-              className="mt-6"
-              onSubmit={(submit) => {
-                submit.preventDefault();
-                void uploadText().catch((error: unknown) => {
-                  setMessage(error instanceof Error ? error.message : "upload_failed");
-                });
-              }}
-            >
-              <label className="block text-sm font-semibold">
-                Text post
-                <textarea required value={text} onChange={(input) => setText(input.target.value)} className="mt-1 min-h-28 w-full rounded-md border border-[#e5e5e5] p-3" />
-              </label>
-              <button type="submit" className="mt-3 rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
-                Add text post
-              </button>
-            </form>
-          ) : null}
-          <Link href={`/wall/${eventId}`} className="mt-8 inline-block text-sm font-semibold text-[#fd0890]">
-            {translate("guest.openWall")}
-          </Link>
-        </>
-      ) : null}
+              >
+                <Label htmlFor="text-post">Text post</Label>
+                <Textarea id="text-post" required value={text} onChange={(input) => setText(input.target.value)} className="min-h-28" />
+                <Button type="submit" variant="outline" className="self-start">
+                  Add text post
+                </Button>
+              </form>
+            ) : null}
+            <Link href={`/wall/${eventId}`} className={linkClass}>
+              {translate("guest.openWall")}
+            </Link>
+          </>
+        ) : null}
+      </div>
     </main>
   );
 }

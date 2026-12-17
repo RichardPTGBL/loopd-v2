@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@loopd/ui/components/button";
+import { Label } from "@loopd/ui/components/label";
+import { Textarea } from "@loopd/ui/components/textarea";
+import { UploadDropzone } from "@loopd/ui/components/upload-dropzone";
 import { api } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -36,44 +40,35 @@ export function UploadPanel({ eventId }: { eventId: string }) {
 
   return (
     <Shell eventId={eventId}>
-      <main className="px-5 py-8 md:pl-[45px]">
-        <h1 className="text-[28px] font-extrabold">Add to album</h1>
-        <p className="mt-2 text-[#666666]">Pick photos or videos, or add a text post.</p>
-        <label className="mt-6 inline-flex h-12 cursor-pointer items-center rounded-md bg-[#3D38F5] px-4 font-semibold text-white">
-          Pick media
-          <input
-            type="file"
-            accept="image/*,video/*"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) {
-                return;
-              }
-              void uploadFile(file).catch((error: unknown) => setMessage(sessionMessage(error)));
-            }}
-          />
-        </label>
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <h1 className="text-3xl font-extrabold">Add to album</h1>
+        <p className="mt-2 text-base text-muted-foreground">Pick photos or videos, or add a text post.</p>
+        <UploadDropzone
+          className="mt-6 max-w-lg"
+          title="Pick media"
+          hint="Click to choose a photo or video, or drop it here."
+          accept="image/*,video/*"
+          onFiles={([file]) => void uploadFile(file).catch((error: unknown) => setMessage(sessionMessage(error)))}
+        />
         <form
-          className="mt-8 max-w-lg"
+          className="glass mt-8 flex max-w-lg flex-col gap-3 rounded-2xl p-6"
           onSubmit={(event) => {
             event.preventDefault();
             void uploadText();
           }}
         >
-          <label className="block text-sm font-semibold">
-            Text post
-            <textarea
-              required
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="What's on your mind?"
-              className="mt-1 min-h-28 w-full rounded-md border border-[#e5e5e5] p-3"
-            />
-          </label>
-          <button type="submit" className="mt-3 rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
+          <Label htmlFor="text-post">Text post</Label>
+          <Textarea
+            id="text-post"
+            required
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="What's on your mind?"
+            className="min-h-28"
+          />
+          <Button type="submit" variant="outline" className="self-start">
             Add Text Post
-          </button>
+          </Button>
         </form>
         {message ? <div className="mt-6"><Status message={message} /></div> : null}
       </main>
