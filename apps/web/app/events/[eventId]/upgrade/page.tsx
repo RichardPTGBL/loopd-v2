@@ -3,7 +3,7 @@ import { EventUpgrade } from "../../../../components/event-upgrade";
 
 export default function UpgradePage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-[#666666]">Loading plans</p>}>
+    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading plans</p>}>
       <UpgradeScreen params={params} />
     </Suspense>
   );

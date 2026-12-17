@@ -15,6 +15,11 @@ import {
   timeAddonUnitAmountPenceInclusive,
   type PaidPlanName,
 } from "@loopd/domain";
+import { Button } from "@loopd/ui/components/button";
+import { Card } from "@loopd/ui/components/card";
+import { Input } from "@loopd/ui/components/input";
+import { PlanBadge } from "@loopd/ui/components/plan-badge";
+import { cn } from "@loopd/ui/lib/utils";
 import { api, type EventItem } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -135,56 +140,56 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
 
   return (
     <Shell eventId={eventId}>
-      <main className="px-5 py-8 md:pl-[45px]">
-        <h1 className="text-[28px] font-extrabold">Plans</h1>
-        <p className="mt-2 max-w-xl text-[#666666]">
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <h1 className="text-3xl font-extrabold">Plans</h1>
+        <p className="mt-2 max-w-xl text-base text-muted-foreground">
           Prices are before VAT at {Math.round(planVatRate * 100)} percent. Continue opens Stripe Checkout for this
           event only.
         </p>
-        {checkoutState === "success" ? (
-          <p className="mt-4 text-sm font-semibold text-[#0a7a3e]">
-            Payment received. Your plan updates when Stripe confirms the webhook.
-          </p>
-        ) : null}
-        {checkoutState === "cancel" ? (
-          <p className="mt-4 text-sm text-[#666666]">Checkout cancelled. Your plan is unchanged.</p>
-        ) : null}
-        {message ? <Status message={message} /> : null}
-        {eventStatus === "scheduled" && eventStart ? (
-          <p className="mt-4 text-sm text-[#666666]">
-            Starts {new Date(eventStart).toLocaleDateString()}. Uploads open on that date.
-          </p>
-        ) : null}
-        {eventStatus === "suspended" ? (
-          <p className="mt-4 text-sm text-[#666666]">
-            This event is suspended. A time add-on opens it again until the new end date.
-          </p>
-        ) : null}
-        {eventStatus === "active" && eventEnd ? (
-          <p className="mt-4 text-sm text-[#666666]">Ends {new Date(eventEnd).toLocaleDateString()}.</p>
-        ) : null}
+        <div className="mt-4 flex max-w-xl flex-col gap-3">
+          {checkoutState === "success" ? (
+            <p role="status" className={noticeClass + " font-semibold"}>
+              Payment received. Your plan updates when Stripe confirms the webhook.
+            </p>
+          ) : null}
+          {checkoutState === "cancel" ? (
+            <p role="status" className={noticeClass}>Checkout cancelled. Your plan is unchanged.</p>
+          ) : null}
+          {message ? <Status message={message} /> : null}
+          {eventStatus === "scheduled" && eventStart ? (
+            <p className={noticeClass}>Starts {new Date(eventStart).toLocaleDateString()}. Uploads open on that date.</p>
+          ) : null}
+          {eventStatus === "suspended" ? (
+            <p className={noticeClass}>This event is suspended. A time add-on opens it again until the new end date.</p>
+          ) : null}
+          {eventStatus === "active" && eventEnd ? (
+            <p className={noticeClass}>Ends {new Date(eventEnd).toLocaleDateString()}.</p>
+          ) : null}
+        </div>
         {canChooseStart ? (
-          <fieldset className="mt-6 max-w-xl text-sm">
-            <legend className="font-semibold">Start date for Plus or Pro</legend>
-            <p className="mt-1 text-[#666666]">Free always starts today. Plus and Pro can start now or on a later date, and can be paid before they start.</p>
-            <label className="mt-3 flex items-center gap-2">
+          <fieldset className="glass mt-6 flex max-w-xl flex-col gap-3 rounded-2xl p-5 text-sm">
+            <legend className="float-start mb-3 w-full font-semibold">Start date for Plus or Pro</legend>
+            <p className="clear-both text-muted-foreground">Free always starts today. Plus and Pro can start now or on a later date, and can be paid before they start.</p>
+            <label className="flex items-center gap-3">
               <input
                 type="radio"
                 name="start"
+                className={radioClass}
                 checked={startMode === "now"}
                 onChange={() => setStartMode("now")}
               />
               Start now
             </label>
-            <label className="mt-2 flex items-center gap-2">
+            <label className="flex flex-wrap items-center gap-3">
               <input
                 type="radio"
                 name="start"
+                className={radioClass}
                 checked={startMode === "later"}
                 onChange={() => setStartMode("later")}
               />
               Start on a later date
-              <input
+              <Input
                 type="date"
                 value={startDate}
                 min={tomorrowUtc()}
@@ -192,12 +197,12 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
                   setStartDate(change.target.value);
                   setStartMode("later");
                 }}
-                className="rounded-md border border-[#e5e5e5] px-2 py-1"
+                className="w-auto"
               />
             </label>
           </fieldset>
         ) : null}
-        <ul className="mt-6 grid max-w-3xl gap-4 md:grid-cols-3">
+        <ul className="mt-6 grid max-w-4xl gap-4 md:grid-cols-3">
           {plans.map((plan) => {
             const active = currentLevel === plan.id;
             const canBuy = plan.id !== "free" && planRankAbove(currentLevel, plan.id);
@@ -216,63 +221,60 @@ export function EventUpgrade({ eventId }: { eventId: string }) {
                   ? `£${(upgradeAmount / 100).toFixed(2)} to upgrade (incl. VAT)`
                   : `£${(upgradeAmount / 100).toFixed(2)} incl. VAT`;
             return (
-              <li key={plan.id} className="rounded-lg border border-[#e5e5e5] p-4">
-                <h2 className="font-bold">{plan.name}</h2>
-                <p className="mt-1 text-lg">{plan.price}</p>
-                {inclusive ? <p className="text-xs text-[#666666]">{inclusive}</p> : null}
-                <p className="mt-2 text-sm text-[#666666]">{plan.blurb}</p>
-                {active ? <p className="mt-4 text-sm font-semibold">Current plan</p> : null}
-                {canBuy && (plan.id === "plus" || plan.id === "pro") ? (
-                  <PaidContinue plan={plan.id} busy={busy} onContinue={continueCheckout} />
-                ) : null}
+              <li key={plan.id}>
+                <Card className={cn("h-full gap-2 p-5", active && "outline-3 outline-offset-2 outline-primary")}>
+                  <h2>
+                    <PlanBadge level={plan.id}>{plan.name}</PlanBadge>
+                  </h2>
+                  <p className="font-display text-3xl font-bold">{plan.price}</p>
+                  {inclusive ? <p className="text-xs text-muted-foreground">{inclusive}</p> : null}
+                  <p className="text-sm text-muted-foreground">{plan.blurb}</p>
+                  {active ? <p className="text-sm font-semibold">Current plan</p> : null}
+                  {canBuy && (plan.id === "plus" || plan.id === "pro") ? (
+                    <PaidContinue plan={plan.id} busy={busy} onContinue={continueCheckout} />
+                  ) : null}
+                </Card>
               </li>
             );
           })}
         </ul>
         {showAddon ? (
-          <section className="mt-8 max-w-xl rounded-lg border border-[#e5e5e5] p-4">
+          <Card className="mt-8 max-w-xl gap-2 p-5">
             <h2 className="font-bold">{storageAddon.label}</h2>
-            <p className="mt-1 text-lg">£{storageAddon.amountGbpExVat}</p>
-            <p className="text-xs text-[#666666]">{addonInclusive}</p>
-            <p className="mt-2 text-sm text-[#666666]">
+            <p className="font-display text-2xl font-bold">£{storageAddon.amountGbpExVat}</p>
+            <p className="text-xs text-muted-foreground">{addonInclusive}</p>
+            <p className="text-sm text-muted-foreground">
               Adds 10 GB for {storageAddon.durationMonths} months. Does not change the plan or item cap.
             </p>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void continueAddonCheckout()}
-              className="mt-4 rounded-md bg-[#fd0890] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            >
+            <Button type="button" disabled={busy !== null} onClick={() => void continueAddonCheckout()} className="mt-2 self-start">
               {busy === "addon" ? "Starting…" : "Buy storage add-on"}
-            </button>
-          </section>
+            </Button>
+          </Card>
         ) : null}
         {timeOffer && timeInclusive !== null && eventStatus !== "cancelled" ? (
-          <section className="mt-8 max-w-xl rounded-lg border border-[#e5e5e5] p-4">
+          <Card className="mt-8 max-w-xl gap-2 p-5">
             <h2 className="font-bold">{timeOffer.label}</h2>
-            <p className="mt-1 text-lg">£{timeOffer.amountGbpExVat}</p>
-            <p className="text-xs text-[#666666]">£{(timeInclusive / 100).toFixed(2)} incl. VAT</p>
-            <p className="mt-2 text-sm text-[#666666]">
+            <p className="font-display text-2xl font-bold">£{timeOffer.amountGbpExVat}</p>
+            <p className="text-xs text-muted-foreground">£{(timeInclusive / 100).toFixed(2)} incl. VAT</p>
+            <p className="text-sm text-muted-foreground">
               Adds {timeOffer.days} days. Does not change the plan or storage. A suspended event becomes active again.
             </p>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => void continueTimeCheckout()}
-              className="mt-4 rounded-md bg-[#fd0890] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-            >
+            <Button type="button" disabled={busy !== null} onClick={() => void continueTimeCheckout()} className="mt-2 self-start">
               {busy === "time" ? "Starting…" : `Add ${timeOffer.days} days`}
-            </button>
-          </section>
+            </Button>
+          </Card>
         ) : null}
-        {error ? <p className="mt-4 text-sm text-[#b00020]">{error}</p> : null}
-        <Link href={`/events/${eventId}/settings`} className="mt-6 inline-block text-sm font-semibold text-[#fd0890]">
+        {error ? <p role="alert" className="mt-4 text-sm font-semibold text-destructive">{error}</p> : null}
+        <Link href={`/events/${eventId}/settings`} className="mt-6 inline-block text-sm font-semibold text-primary underline-offset-4 hover:underline">
           Back to settings
         </Link>
       </main>
     </Shell>
   );
 }
+
+const noticeClass = "glass rounded-xl px-4 py-3 text-sm text-foreground";
+const radioClass = "size-5 accent-primary";
 
 function tomorrowUtc(): string {
   const date = new Date();
@@ -295,13 +297,8 @@ function PaidContinue({
   onContinue: (plan: PaidPlanName) => Promise<void>;
 }) {
   return (
-    <button
-      type="button"
-      disabled={busy !== null}
-      onClick={() => void onContinue(plan)}
-      className="mt-4 rounded-md bg-[#fd0890] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-    >
+    <Button type="button" disabled={busy !== null} onClick={() => void onContinue(plan)} className="mt-2 self-start">
       {busy === plan ? "Starting…" : "Continue"}
-    </button>
+    </Button>
   );
 }
