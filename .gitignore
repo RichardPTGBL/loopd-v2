@@ -21,3 +21,7 @@ crash.*.log
 
 # macOS AppleDouble
 ._*
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/

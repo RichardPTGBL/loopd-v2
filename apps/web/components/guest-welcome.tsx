@@ -48,6 +48,7 @@ function GuestWelcomeBody({
   return (
     <main
       className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5 py-10"
+      // eslint-disable-next-line no-restricted-syntax -- default for user-chosen event data, not a UI colour
       style={{ background: event?.theme_colour ?? "#3A7BD5" }}
     >
       <div className="glass-strong rounded-3xl bg-background/95 p-6">

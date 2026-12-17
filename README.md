@@ -9,3 +9,10 @@ The numbered product brief, taken from the v1 code, is indexed in [docs/README.m
 The v1 behavior baseline is `develop` on [loopd_be](https://gitlab.com/loopd2/loopd_be) and [loopd_fe](https://gitlab.com/loopd2/loopd_fe). This repository does not contain that source.
 
 The decisions already made, and the v1 gaps that v2 does not copy, are listed in [docs/12-open-items.md](docs/12-open-items.md).
+
+## UI guardrails
+
+- No literal colours: ESLint covers `apps/web`, `node scripts/check-colours.mjs` covers `packages/ui`. Use tokens.
+- `pnpm --filter web test:e2e` (after `pnpm --filter web build`) runs axe plus visual snapshots on the main screens, desktop and mobile, English and Arabic. `VISUAL=off` skips snapshots.
+- Update baselines with `pnpm --filter web test:e2e --update-snapshots`. CI does the same via the manual `update_snapshots` run.
+- Add a screen to `apps/web/e2e/screens.ts` when you add a page.
