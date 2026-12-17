@@ -68,8 +68,30 @@ function EventListBody() {
   }
 
   useEffect(() => {
-    void load();
-  }, [translate]);
+    let cancelled = false;
+    async function loadInitial() {
+      try {
+        const body = await api<{ items: EventItem[] }>("/events");
+        if (cancelled) return;
+        setEvents(body.items);
+        setLoaded(true);
+        setMessage(body.items.length === 0 ? translate("events.empty") : "");
+      } catch (error) {
+        if (cancelled) return;
+        const code = sessionMessage(error);
+        if (code === "no_authorization" || code === "token_invalid") {
+          router.replace("/sign-in");
+          return;
+        }
+        setLoaded(true);
+        setMessage(code === "account_suspended" ? translate("account.suspended") : code);
+      }
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
+  }, [translate, router]);
 
   async function createEvent() {
     try {
