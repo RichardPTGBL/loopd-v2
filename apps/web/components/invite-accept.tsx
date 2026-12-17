@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Button, buttonVariants } from "@loopd/ui/components/button";
 import { api } from "../lib/api";
 
 type InviteView = {
@@ -46,71 +47,72 @@ export function InviteAccept({ inviteId }: { inviteId: string }) {
 
   if (missing) {
     return (
-      <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
-        <h1 className="text-3xl font-extrabold">Invite</h1>
-        <p className="mt-4 text-[#666666]">{message}</p>
-        <p className="mt-6">
-          <Link href="/sign-in">Sign in</Link>
-        </p>
-      </main>
+      <Frame>
+        <h1 className="text-2xl font-bold">Invite</h1>
+        <p className="text-sm text-muted-foreground">{message}</p>
+        <Link href="/sign-in" className={buttonVariants({ className: "self-start" })}>
+          Sign in
+        </Link>
+      </Frame>
     );
   }
 
   if (!invite) {
-    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10">Loading</main>;
+    return <main className="mx-auto min-h-screen max-w-lg px-5 py-10 text-muted-foreground">Loading</main>;
   }
 
   const signInHref = `/sign-in?next=${encodeURIComponent(`/invites/${inviteId}`)}`;
 
   return (
-    <main className="mx-auto min-h-screen max-w-lg px-5 py-10">
-      <p className="text-3xl font-extrabold tracking-tight">Loopd</p>
-      <h1 className="mt-6 text-2xl font-bold">Editor invite</h1>
-      <p className="mt-2 text-[#666666]">
-        You are invited to edit <span className="font-semibold text-[#000000e0]">{invite.event_name}</span>.
+    <Frame>
+      <h1 className="text-2xl font-bold">Editor invite</h1>
+      <p className="text-muted-foreground">
+        You are invited to edit <span className="font-semibold text-foreground">{invite.event_name}</span>.
       </p>
-      <p className="mt-2 text-sm text-[#666666]">Invite email: {invite.email}</p>
-      {message ? <p className="mt-4 text-sm text-[#666666]">{message}</p> : null}
+      <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">Invite email: {invite.email}</p>
+      {message ? <p role="status" className="text-sm font-semibold">{message}</p> : null}
 
       {!invite.signed_in ? (
-        <p className="mt-8">
-          <Link className="rounded-md bg-[#ff4d6d] px-4 py-2.5 text-sm font-semibold text-white" href={signInHref}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link className={buttonVariants()} href={signInHref}>
             Sign in to accept
           </Link>
-          <span className="mx-3 text-sm text-[#666666]">or</span>
-          <Link className="text-sm font-semibold text-[#ff4d6d]" href={`/sign-up?next=${encodeURIComponent(`/invites/${inviteId}`)}`}>
+          <span className="text-sm text-muted-foreground">or</span>
+          <Link
+            className={buttonVariants({ variant: "ghost" })}
+            href={`/sign-up?next=${encodeURIComponent(`/invites/${inviteId}`)}`}
+          >
             Create account
           </Link>
-        </p>
+        </div>
       ) : null}
 
       {invite.signed_in && invite.is_owner ? (
-        <p className="mt-8 text-sm text-[#666666]">You own this event, so there is nothing to accept.</p>
+        <p className="text-sm text-muted-foreground">You own this event, so there is nothing to accept.</p>
       ) : null}
 
       {invite.signed_in && !invite.is_owner && !invite.email_match ? (
-        <p className="mt-8 text-sm text-[#666666]">
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
           Sign in as {invite.email} to accept this invite.
         </p>
       ) : null}
 
       {invite.signed_in && invite.status === "revoked" ? (
-        <p className="mt-8 text-sm text-[#666666]">This invite was revoked.</p>
+        <p className="text-sm text-muted-foreground">This invite was revoked.</p>
       ) : null}
 
       {invite.already_editor ? (
-        <p className="mt-8">
-          <Link className="font-semibold text-[#ff4d6d]" href={`/events/${invite.event_id}/home`}>
-            Open event
-          </Link>
-        </p>
+        <Link className={buttonVariants({ className: "self-start" })} href={`/events/${invite.event_id}/home`}>
+          Open event
+        </Link>
       ) : null}
 
       {invite.can_accept ? (
-        <button
+        <Button
           type="button"
+          size="lg"
           disabled={busy}
-          className="mt-8 rounded-md bg-[#ff4d6d] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+          className="self-start"
           onClick={() => {
             setBusy(true);
             setMessage("");
@@ -125,8 +127,17 @@ export function InviteAccept({ inviteId }: { inviteId: string }) {
           }}
         >
           {busy ? "Accepting…" : "Accept invite"}
-        </button>
+        </Button>
       ) : null}
+    </Frame>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-4 px-5 py-10">
+      <p className="font-display text-3xl font-extrabold tracking-tight">Loopd</p>
+      <div className="glass flex flex-col gap-4 rounded-2xl p-6">{children}</div>
     </main>
   );
 }
