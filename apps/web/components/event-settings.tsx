@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cloneElement, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
 import { Checkbox } from "@loopd/ui/components/checkbox";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { Label } from "@loopd/ui/components/label";
 import { LockedControl } from "@loopd/ui/components/locked-control";
@@ -14,14 +15,16 @@ import { Skeleton } from "@loopd/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@loopd/ui/components/tabs";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { api, type EventItem } from "../lib/api";
+import { useLocale } from "../lib/locale";
+import { statusText } from "../lib/format";
 import { sessionMessage, Shell, Status } from "./shell";
 
 const tabs = [
-  ["general", "General"],
-  ["appearance", "Appearance"],
-  ["photo-wall", "Photo Wall"],
-  ["moderation", "Moderation"],
-  ["collaborators", "Collaborators"],
+  ["general", "settings.general"],
+  ["appearance", "settings.appearance"],
+  ["photo-wall", "settings.photoWall"],
+  ["moderation", "settings.moderation"],
+  ["collaborators", "settings.collaborators"],
 ] as const;
 
 type Tab = (typeof tabs)[number][0];
@@ -77,22 +80,24 @@ type GuestFieldDraft = {
   allow_other?: boolean;
 };
 
-const languages = [
-  ["en", "English"],
-  ["fr", "French"],
-  ["es", "Spanish"],
-  ["de", "German"],
-  ["ru", "Russian"],
-  ["vi", "Vietnamese"],
-  ["it", "Italian"],
-  ["hi", "Hindi"],
-  ["ar", "Arabic"],
-  ["pl", "Polish"],
-  ["tr", "Turkish"],
-] as const;
+const languages = ["en", "fr", "es", "de", "ru", "vi", "it", "hi", "ar", "pl", "tr"] as const;
+/** Language name written in the UI language (English: "French"). */
+/** Language name in the UI language, as the browser knows it (English: "French"). */
+function languageName(code: string, locale: string): string {
+  return new Intl.DisplayNames([locale], { type: "language" }).of(code) ?? code;
+}
 
 export function EventSettings({ eventId, tab }: { eventId: string; tab: string }) {
+  return (
+    <Shell eventId={eventId}>
+      <EventSettingsBody eventId={eventId} tab={tab} />
+    </Shell>
+  );
+}
+
+function EventSettingsBody({ eventId, tab }: { eventId: string; tab: string }) {
   const router = useRouter();
+  const { translate } = useLocale();
   const active: Tab = tabs.some(([id]) => id === tab) ? (tab as Tab) : "general";
   const [event, setEvent] = useState<EventSettings | null>(null);
   const [message, setMessage] = useState("");
@@ -107,18 +112,17 @@ export function EventSettings({ eventId, tab }: { eventId: string; tab: string }
   }, [eventId]);
 
   return (
-    <Shell eventId={eventId}>
       <main className="px-5 py-8 ps-6 md:ps-12">
-        <h1 className="text-3xl font-extrabold">Settings</h1>
+        <h1 className="text-3xl font-extrabold">{translate("nav.settings")}</h1>
         <Tabs
           className="mt-6"
           value={active}
           onValueChange={(value) => router.push(`/events/${eventId}/settings?tab=${value}`)}
         >
           <TabsList className="flex-wrap">
-            {tabs.map(([id, label]) => (
+            {tabs.map(([id, labelKey]) => (
               <TabsTrigger key={id} value={id}>
-                {label}
+                {translate(labelKey)}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -140,34 +144,34 @@ export function EventSettings({ eventId, tab }: { eventId: string; tab: string }
         ) : null}
         {event && active === "collaborators" ? <Collaborators eventId={eventId} onMessage={setMessage} /> : null}
       </main>
-    </Shell>
   );
 }
 
 function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const { translate, locale: uiLocale } = useLocale();
   const [name, setName] = useState(event.event_name);
   const [date, setDate] = useState(event.event_date ?? "");
   const [type, setType] = useState(event.event_type);
   const [locale, setLocale] = useState(event.locale);
   return (
-    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { event_name: name, event_date: date || null, event_type: type, locale }, onMessage)}>
-      <Field label="Name">
+    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { event_name: name, event_date: date || null, event_type: type, locale }, onMessage, translate)}>
+      <Field label={translate("common.name")}>
         <Input required value={name} onChange={(input) => setName(input.target.value)} />
       </Field>
-      <Field label="Date">
+      <Field label={translate("common.date")}>
         <Input type="date" value={date} onChange={(input) => setDate(input.target.value)} />
       </Field>
-      <Field label="Type">
+      <Field label={translate("settings.type")}>
         <NativeSelect value={type} onChange={(input) => setType(input.target.value)}>
-          {["Wedding", "Party", "Conference", "Birthday", "Other"].map((item) => (
-            <option key={item}>{item}</option>
+          {(["Wedding", "Party", "Conference", "Birthday", "Other"] as const).map((item) => (
+            <option key={item} value={item}>{translate(`eventType.${item}`)}</option>
           ))}
         </NativeSelect>
       </Field>
-      <Field label="Language">
+      <Field label={translate("language.label")}>
         <NativeSelect value={locale} onChange={(input) => setLocale(input.target.value)}>
-          {languages.map(([code, label]) => (
-            <option key={code} value={code}>{label}</option>
+          {languages.map((code) => (
+            <option key={code} value={code}>{languageName(code, uiLocale)}</option>
           ))}
         </NativeSelect>
       </Field>
@@ -177,6 +181,7 @@ function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (v
 }
 
 function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const { translate } = useLocale();
   const [title, setTitle] = useState(event.welcome_title ?? "");
   const [description, setDescription] = useState(event.welcome_description);
   const [submitLabel, setSubmitLabel] = useState(event.welcome_submit);
@@ -199,44 +204,45 @@ function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (v
             guest_require_consent: requireConsent,
           }),
         })
-          .then(() => onMessage("Welcome screen saved"))
+          .then(() => onMessage(translate("settings.welcomeSaved")))
           .catch((error: unknown) => onMessage(sessionMessage(error)));
       }}
     >
       <div>
-        <h2 className="text-xl font-bold">Welcome screen</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Copy guests see before sign-in.</p>
+        <h2 className="text-xl font-bold">{translate("settings.welcomeTitle")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{translate("settings.welcomeHint")}</p>
       </div>
-      <Field label="Title">
+      <Field label={translate("settings.title")}>
         <Input value={title} onChange={(input) => setTitle(input.target.value)} />
       </Field>
-      <Field label="Description">
+      <Field label={translate("settings.description")}>
         <Textarea
           rows={3}
           value={description}
           onChange={(input) => setDescription(input.target.value)}
         />
       </Field>
-      <Field label="Submit label">
+      <Field label={translate("settings.submitLabel")}>
         <Input required value={submitLabel} onChange={(input) => setSubmitLabel(input.target.value)} />
       </Field>
-      <Check label="Require consent" checked={requireConsent} onChange={setRequireConsent} />
-      <Field label="Consent message">
+      <Check label={translate("settings.requireConsent")} checked={requireConsent} onChange={setRequireConsent} />
+      <Field label={translate("settings.consentMessage")}>
         <Textarea
           rows={3}
           value={consent}
           onChange={(input) => setConsent(input.target.value)}
         />
       </Field>
-      <Field label="Terms link">
+      <Field label={translate("settings.termsLink")}>
         <Input type="url" value={terms} onChange={(input) => setTerms(input.target.value)} />
       </Field>
-      <Save label="Save welcome" />
+      <Save label={translate("settings.saveWelcome")} />
     </form>
   );
 }
 
 function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const { translate } = useLocale();
   const [colour, setColour] = useState(event.theme_colour);
   const [shade, setShade] = useState(event.theme_shade);
   const [paths, setPaths] = useState({
@@ -248,17 +254,17 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
   const plus = event.event_level === "plus" || event.event_level === "pro";
   const pro = event.event_level === "pro";
   return (
-    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage)}>
-      <Field label="Colour">
+    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage, translate)}>
+      <Field label={translate("settings.colour")}>
         <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-12 w-20 cursor-pointer rounded-lg border border-field-edge bg-input p-1" />
       </Field>
-      <Check label="Darker shade" checked={shade} onChange={setShade} />
-      <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
-        Remove Loopd branding
+      <Check label={translate("settings.darkerShade")} checked={shade} onChange={setShade} />
+      <Locked plan="pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
+        {translate("settings.removeBranding")}
       </Locked>
       <AssetUpload
-        label="Logo"
-        plan="Pro"
+        label={translate("settings.logo")}
+        plan="pro"
         open={pro}
         href={`/events/${event.event_id}/upgrade`}
         kind="logo"
@@ -266,13 +272,13 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
         path={paths.event_logo}
         onUploaded={(path) => {
           setPaths((current) => ({ ...current, event_logo: path }));
-          onMessage("Logo uploaded");
+          onMessage(translate("settings.logoUploaded"));
         }}
         onError={onMessage}
       />
       <AssetUpload
-        label="Album background"
-        plan="Plus"
+        label={translate("settings.albumBackground")}
+        plan="plus"
         open={plus}
         href={`/events/${event.event_id}/upgrade`}
         kind="album_background"
@@ -280,13 +286,13 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
         path={paths.album_background}
         onUploaded={(path) => {
           setPaths((current) => ({ ...current, album_background: path }));
-          onMessage("Album background uploaded");
+          onMessage(translate("settings.albumBackgroundUploaded"));
         }}
         onError={onMessage}
       />
       <AssetUpload
-        label="Wall background"
-        plan="Plus"
+        label={translate("settings.wallBackground")}
+        plan="plus"
         open={plus}
         href={`/events/${event.event_id}/upgrade`}
         kind="wall_background"
@@ -294,13 +300,13 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
         path={paths.wall_background}
         onUploaded={(path) => {
           setPaths((current) => ({ ...current, wall_background: path }));
-          onMessage("Wall background uploaded");
+          onMessage(translate("settings.wallBackgroundUploaded"));
         }}
         onError={onMessage}
       />
       <AssetUpload
-        label="Welcome background"
-        plan="Plus"
+        label={translate("settings.welcomeBackground")}
+        plan="plus"
         open={plus}
         href={`/events/${event.event_id}/upgrade`}
         kind="welcome_background"
@@ -308,7 +314,7 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
         path={paths.welcome_background}
         onUploaded={(path) => {
           setPaths((current) => ({ ...current, welcome_background: path }));
-          onMessage("Welcome background uploaded");
+          onMessage(translate("settings.welcomeBackgroundUploaded"));
         }}
         onError={onMessage}
       />
@@ -329,7 +335,7 @@ function AssetUpload({
   onError,
 }: {
   label: string;
-  plan: string;
+  plan: "plus" | "pro";
   open: boolean;
   href: string;
   kind: "logo" | "album_background" | "wall_background" | "welcome_background";
@@ -339,6 +345,7 @@ function AssetUpload({
   onError: (message: string) => void;
 }) {
   const id = useId();
+  const { translate } = useLocale();
   return (
     <Locked plan={plan} open={open} href={href}>
       <div className="flex flex-col gap-2">
@@ -346,7 +353,7 @@ function AssetUpload({
         {path ? (
           <img src={`/api${path}`} alt={label} className="h-24 w-auto self-start rounded-lg border border-border object-cover" />
         ) : (
-          <p className="text-sm text-muted-foreground">No image yet</p>
+          <p className="text-sm text-muted-foreground">{translate("settings.noImage")}</p>
         )}
         <Input
           id={id}
@@ -365,7 +372,7 @@ function AssetUpload({
               .then((saved) => onUploaded(saved.content_path))
               .catch((error: unknown) => {
                 const required = typeof error === "object" && error && "plan" in error ? String(error.plan) : "";
-                onError(required ? `Requires the ${required} plan.` : sessionMessage(error));
+                onError(required ? translate("settings.requiresPlan", { plan: required }) : sessionMessage(error));
               });
           }}
         />
@@ -375,6 +382,7 @@ function AssetUpload({
 }
 
 function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const { translate } = useLocale();
   const [imageSeconds, setImageSeconds] = useState(event.image_seconds);
   const [videoSeconds, setVideoSeconds] = useState(event.video_seconds);
   const [sound, setSound] = useState(event.video_sound);
@@ -395,30 +403,31 @@ function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (valu
         qr_code: qr,
         wall_opacity: opacity,
         wall_blur: blur,
-      }, onMessage)}
+      }, onMessage, translate)}
     >
-      <Field label="Image time, 3 to 15 seconds">
+      <Field label={translate("settings.imageTime")}>
         <Input type="number" min={3} max={15} value={imageSeconds} onChange={(input) => setImageSeconds(Number(input.target.value))} />
       </Field>
-      <Field label="Video time, 3 to 15 seconds">
+      <Field label={translate("settings.videoTime")}>
         <Input type="number" min={3} max={15} value={videoSeconds} onChange={(input) => setVideoSeconds(Number(input.target.value))} />
       </Field>
-      <Field label="Opacity">
+      <Field label={translate("settings.opacity")}>
         <Input type="number" min={0} max={100} value={opacity} onChange={(input) => setOpacity(Number(input.target.value))} />
       </Field>
-      <Field label="Blur">
+      <Field label={translate("settings.blur")}>
         <Input type="number" min={0} max={100} value={blur} onChange={(input) => setBlur(Number(input.target.value))} />
       </Field>
-      <Check label="Video sound" checked={sound} onChange={setSound} />
-      <Check label="Captions" checked={captions} onChange={setCaptions} />
-      <Check label="Side images" checked={sideImages} onChange={setSideImages} />
-      <Check label="QR code" checked={qr} onChange={setQr} />
+      <Check label={translate("settings.videoSound")} checked={sound} onChange={setSound} />
+      <Check label={translate("settings.captions")} checked={captions} onChange={setCaptions} />
+      <Check label={translate("settings.sideImages")} checked={sideImages} onChange={setSideImages} />
+      <Check label={translate("settings.qrCode")} checked={qr} onChange={setQr} />
       <Save />
     </form>
   );
 }
 
 function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage: (value: string) => void }) {
+  const { translate } = useLocale();
   const plus = event.event_level === "plus" || event.event_level === "pro";
   const pro = event.event_level === "pro";
   const [photos, setPhotos] = useState(event.photos_allowed);
@@ -451,25 +460,25 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
           : {}),
         ...(pro ? { album_rights: Number(rights), guest_download: download, approval_needed: approval } : {}),
         public_upload: publicUpload,
-      }, onMessage)}
+      }, onMessage, translate)}
     >
-      <Locked plan="Plus" open={plus} href={`/events/${event.event_id}/upgrade`}>
-        <Check label="Photos" checked={photos} onChange={setPhotos} disabled={!plus} />
-        <Check label="Videos" checked={videos} onChange={setVideos} disabled={!plus} />
-        <Check label="Text posts" checked={textPosts} onChange={setTextPosts} disabled={!plus} />
+      <Locked plan="plus" open={plus} href={`/events/${event.event_id}/upgrade`}>
+        <Check label={translate("settings.photos")} checked={photos} onChange={setPhotos} disabled={!plus} />
+        <Check label={translate("settings.videos")} checked={videos} onChange={setVideos} disabled={!plus} />
+        <Check label={translate("settings.textPosts")} checked={textPosts} onChange={setTextPosts} disabled={!plus} />
       </Locked>
-      <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
-        <Check label="Approve guest uploads" checked={approval} onChange={setApproval} disabled={!pro} />
-        <Field label="Album permissions">
+      <Locked plan="pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
+        <Check label={translate("settings.approveUploads")} checked={approval} onChange={setApproval} disabled={!pro} />
+        <Field label={translate("settings.albumPermissions")}>
           <NativeSelect value={rights} disabled={!pro} onChange={(input) => setRights(input.target.value)}>
-            <option value="1">View and upload</option>
-            <option value="2">View only</option>
-            <option value="3">Upload only</option>
+            <option value="1">{translate("settings.viewUpload")}</option>
+            <option value="2">{translate("settings.viewOnly")}</option>
+            <option value="3">{translate("settings.uploadOnly")}</option>
           </NativeSelect>
         </Field>
-        <Check label="Guest download" checked={download} onChange={setDownload} disabled={!pro} />
+        <Check label={translate("settings.guestDownload")} checked={download} onChange={setDownload} disabled={!pro} />
       </Locked>
-      <Check label="Public upload link" checked={publicUpload} onChange={setPublicUpload} />
+      <Check label={translate("settings.publicUpload")} checked={publicUpload} onChange={setPublicUpload} />
       <GuestFieldsEditor fields={fields} onChange={setFields} plus={plus} eventId={event.event_id} />
       <Save />
     </form>
@@ -487,16 +496,17 @@ function GuestFieldsEditor({
   plus: boolean;
   eventId: string;
 }) {
+  const { translate } = useLocale();
   return (
-    <Locked plan="Plus" open={plus} href={`/events/${eventId}/upgrade`}>
+    <Locked plan="plus" open={plus} href={`/events/${eventId}/upgrade`}>
       <div>
-        <h2 className="text-xl font-bold">Guest form</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Custom fields shown on guest sign-in.</p>
+        <h2 className="text-xl font-bold">{translate("settings.guestForm")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{translate("settings.guestFormHint")}</p>
       </div>
       <ul className="flex flex-col gap-4">
         {fields.map((field, index) => (
           <li key={field.id} className="glass flex flex-col gap-4 rounded-xl p-4">
-            <Field label="Title">
+            <Field label={translate("settings.title")}>
               <Input
                 required
                 disabled={!plus}
@@ -506,7 +516,7 @@ function GuestFieldsEditor({
                 }
               />
             </Field>
-            <Field label="Type">
+            <Field label={translate("settings.type")}>
               <NativeSelect
                 disabled={!plus}
                 value={field.type}
@@ -517,21 +527,21 @@ function GuestFieldsEditor({
                         ? {
                             ...item,
                             type: input.target.value as GuestFieldDraft["type"],
-                            list_options: input.target.value === "list" ? item.list_options ?? ["Option 1"] : undefined,
+                            list_options: input.target.value === "list" ? item.list_options ?? [translate("settings.option1")] : undefined,
                           }
                         : item,
                     ),
                   )
                 }
               >
-                <option value="text">Text</option>
-                <option value="number">Number</option>
-                <option value="email">Email</option>
-                <option value="phone">Phone</option>
-                <option value="list">List</option>
+                <option value="text">{translate("settings.typeText")}</option>
+                <option value="number">{translate("settings.typeNumber")}</option>
+                <option value="email">{translate("common.email")}</option>
+                <option value="phone">{translate("settings.typePhone")}</option>
+                <option value="list">{translate("settings.typeList")}</option>
               </NativeSelect>
             </Field>
-            <Field label="Prompt">
+            <Field label={translate("settings.prompt")}>
               <Input
                 disabled={!plus}
                 value={field.prompt ?? ""}
@@ -545,7 +555,7 @@ function GuestFieldsEditor({
               />
             </Field>
             {field.type === "list" ? (
-              <Field label="List options, one per line">
+              <Field label={translate("settings.listOptions")}>
                 <Textarea
                   disabled={!plus}
                   rows={3}
@@ -563,7 +573,7 @@ function GuestFieldsEditor({
               </Field>
             ) : null}
             <Check
-              label="Required"
+              label={translate("settings.required")}
               checked={Boolean(field.required)}
               disabled={!plus}
               onChange={(value) =>
@@ -572,7 +582,7 @@ function GuestFieldsEditor({
             />
             {field.type === "list" ? (
               <Check
-                label="Allow other"
+                label={translate("settings.allowOther")}
                 checked={Boolean(field.allow_other)}
                 disabled={!plus}
                 onChange={(value) =>
@@ -590,7 +600,7 @@ function GuestFieldsEditor({
               className="self-start text-destructive"
               onClick={() => onChange(fields.filter((_, itemIndex) => itemIndex !== index))}
             >
-              Remove field
+              {translate("settings.removeField")}
             </Button>
           </li>
         ))}
@@ -607,14 +617,14 @@ function GuestFieldsEditor({
             {
               id: crypto.randomUUID(),
               position: fields.length,
-              title: "New field",
+              title: translate("settings.newField"),
               type: "text",
               required: false,
             },
           ])
         }
       >
-        Add field
+        {translate("settings.addField")}
       </Button>
     </Locked>
   );
@@ -642,6 +652,7 @@ async function fetchCollaborators(eventId: string) {
 }
 
 function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (value: string) => void }) {
+  const { translate } = useLocale();
   const [editors, setEditors] = useState<Editor[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
@@ -679,10 +690,10 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
       <ul className="flex flex-col gap-3">
         {editors.map((person) => (
           <li key={person.account_id} className="glass flex items-center justify-between gap-3 rounded-xl px-4 py-2">
-            <span>{person.account_name} · {person.role}</span>
+            <span>{person.account_name} · {statusText(translate, person.role)}</span>
             {person.role === "editor" ? (
               <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setPending(person.account_id)}>
-                Remove
+                {translate("settings.remove")}
               </Button>
             ) : null}
           </li>
@@ -699,29 +710,29 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
             .then((result) => {
               setEmail("");
               setPhone("");
-              onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery));
+              onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery, translate));
               return load();
             })
             .catch((error: unknown) => onMessage(sessionMessage(error)));
         }}
       >
-        <Field label="Email">
+        <Field label={translate("common.email")}>
           <Input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} />
         </Field>
-        <Field label="Phone">
+        <Field label={translate("settings.phone")}>
           <Input required value={phone} onChange={(input) => setPhone(input.target.value)} />
         </Field>
-        <Save label="Invite editor" />
+        <Save label={translate("settings.inviteEditor")} />
       </form>
       {invites.length > 0 ? (
         <ul className="flex flex-col gap-3 text-sm text-muted-foreground">
           {invites.map((invite) => (
             <li key={invite.id} className="glass flex flex-col gap-2 rounded-xl px-4 py-3">
               <div>
-                {invite.email} · {invite.phone} · {invite.status}
+                {invite.email} · {invite.phone} · {statusText(translate, invite.status)}
               </div>
               <div>
-                Email {invite.email_delivery} · SMS {invite.sms_delivery}
+                {translate("settings.delivery", { email: invite.email_delivery, sms: invite.sms_delivery })}
               </div>
               {invite.status === "pending" ? (
                 <div className="flex gap-2">
@@ -735,13 +746,13 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
                         { method: "POST" },
                       )
                         .then((result) => {
-                          onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery));
+                          onMessage(inviteDeliveryMessage(result.email_delivery, result.sms_delivery, translate));
                           return load();
                         })
                         .catch((error: unknown) => onMessage(sessionMessage(error)));
                     }}
                   >
-                    Send again
+                    {translate("settings.sendAgain")}
                   </Button>
                   <Button
                     type="button"
@@ -751,13 +762,13 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
                     onClick={() => {
                       void api(`/events/${eventId}/invites/${invite.id}`, { method: "DELETE" })
                         .then(() => {
-                          onMessage("Invite revoked");
+                          onMessage(translate("settings.inviteRevoked"));
                           return load();
                         })
                         .catch((error: unknown) => onMessage(sessionMessage(error)));
                     }}
                   >
-                    Revoke
+                    {translate("settings.revoke")}
                   </Button>
                 </div>
               ) : null}
@@ -775,15 +786,15 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
       <ConfirmDialog
         open={pending !== null}
         onOpenChange={(next) => !next && setPending(null)}
-        title="Remove editor"
-        description={`Remove ${pendingEditor?.account_name ?? "this editor"} from this event?`}
-        confirmLabel="Remove"
-        cancelLabel="Cancel"
+        title={translate("settings.removeEditor")}
+        description={translate("settings.removeEditorConfirm", { name: pendingEditor?.account_name ?? translate("settings.thisEditor") })}
+        confirmLabel={translate("settings.remove")}
+        cancelLabel={translate("common.cancel")}
         onConfirm={() => {
           void api(`/events/${eventId}/editors/${pending}`, { method: "DELETE" })
             .then(() => {
               setPending(null);
-              onMessage("Editor removed");
+              onMessage(translate("settings.editorRemoved"));
               return load();
             })
             .catch((error: unknown) => onMessage(sessionMessage(error)));
@@ -793,38 +804,36 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
   );
 }
 
-function inviteDeliveryMessage(email: string, sms: string): string {
+function inviteDeliveryMessage(email: string, sms: string, translate: Translate): string {
   if (email === "sent" && sms === "sent") {
-    return "Invite sent by email and SMS.";
+    return translate("settings.inviteSentBoth");
   }
   if (email === "not_configured" && sms === "not_configured") {
-    return "Invite saved. Email and SMS are not configured.";
+    return translate("settings.inviteNotConfigured");
   }
-  return `Invite saved. Email ${email}. SMS ${sms}.`;
+  return translate("settings.inviteSaved", { email, sms });
 }
 
-async function save(submit: React.FormEvent<HTMLFormElement>, eventId: string, body: Record<string, unknown>, onMessage: (value: string) => void) {
+async function save(
+  submit: React.FormEvent<HTMLFormElement>,
+  eventId: string,
+  body: Record<string, unknown>,
+  onMessage: (value: string) => void,
+  translate: Translate,
+) {
   submit.preventDefault();
   try {
     await api(`/events/${eventId}`, { method: "PUT", body: JSON.stringify(body) });
-    onMessage("Saved");
+    onMessage(translate("common.saved"));
   } catch (error) {
     const plan = typeof error === "object" && error && "plan" in error ? String(error.plan) : "";
-    onMessage(plan ? `Requires the ${plan} plan.` : sessionMessage(error));
+    onMessage(plan ? translate("settings.requiresPlan", { plan }) : sessionMessage(error));
   }
 }
 
-const formClass = "glass flex max-w-lg flex-col gap-4 rounded-2xl p-6";
+type Translate = ReturnType<typeof useLocale>["translate"];
 
-function Field({ label, children }: { label: string; children: React.ReactElement<{ id?: string }> }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      {cloneElement(children, { id })}
-    </div>
-  );
-}
+const formClass = "glass flex max-w-lg flex-col gap-4 rounded-2xl p-6";
 
 function Check({
   label,
@@ -848,18 +857,20 @@ function Check({
   );
 }
 
-function Locked({ plan, open, href, children }: { plan: string; open: boolean; href: string; children: React.ReactNode }) {
+function Locked({ plan, open, href, children }: { plan: "plus" | "pro"; open: boolean; href: string; children: React.ReactNode }) {
+  const { translate } = useLocale();
   return (
-    <LockedControl locked={!open} lockedLabel={`Requires ${plan}`} render={<Link href={href} />}>
+    <LockedControl locked={!open} lockedLabel={translate("settings.requires", { plan: translate(`plan.${plan}`) })} render={<Link href={href} />}>
       <div className="flex flex-col gap-4">{children}</div>
     </LockedControl>
   );
 }
 
-function Save({ label = "Save" }: { label?: string }) {
+function Save({ label }: { label?: string }) {
+  const { translate } = useLocale();
   return (
     <Button type="submit" className="self-start">
-      {label}
+      {label ?? translate("common.save")}
     </Button>
   );
 }

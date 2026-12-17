@@ -314,7 +314,122 @@ export type MessageKey =
   | "media.saveCaption"
   | "media.captionsOff"
   | "media.photo"
-  | "media.textPost";
+  | "media.textPost"
+  | "plan.free"
+  | "plan.plus"
+  | "plan.pro"
+  | "upgrade.intro"
+  | "upgrade.loading"
+  | "upgrade.paymentReceived"
+  | "upgrade.cancelled"
+  | "upgrade.startsNotice"
+  | "upgrade.suspendedNotice"
+  | "upgrade.endsNotice"
+  | "upgrade.startTitle"
+  | "upgrade.startHint"
+  | "upgrade.startNow"
+  | "upgrade.startLater"
+  | "upgrade.blurbFree"
+  | "upgrade.blurbPlus"
+  | "upgrade.blurbPro"
+  | "upgrade.incl"
+  | "upgrade.toUpgrade"
+  | "upgrade.current"
+  | "upgrade.continue"
+  | "upgrade.storageTitle"
+  | "upgrade.storageBlurb"
+  | "upgrade.buyStorage"
+  | "upgrade.timeTitle"
+  | "upgrade.timeBlurb"
+  | "upgrade.addDays"
+  | "upgrade.eventCancelled"
+  | "upgrade.backToSettings"
+  | "status.pending"
+  | "status.accepted"
+  | "status.revoked"
+  | "status.owner"
+  | "status.editor"
+  | "eventType.Wedding"
+  | "eventType.Party"
+  | "eventType.Conference"
+  | "eventType.Birthday"
+  | "eventType.Other"
+  | "settings.general"
+  | "settings.appearance"
+  | "settings.photoWall"
+  | "settings.moderation"
+  | "settings.collaborators"
+  | "settings.type"
+  | "settings.title"
+  | "settings.description"
+  | "settings.welcomeSaved"
+  | "settings.welcomeTitle"
+  | "settings.welcomeHint"
+  | "settings.submitLabel"
+  | "settings.requireConsent"
+  | "settings.consentMessage"
+  | "settings.termsLink"
+  | "settings.saveWelcome"
+  | "settings.colour"
+  | "settings.darkerShade"
+  | "settings.removeBranding"
+  | "settings.logo"
+  | "settings.albumBackground"
+  | "settings.wallBackground"
+  | "settings.welcomeBackground"
+  | "settings.logoUploaded"
+  | "settings.albumBackgroundUploaded"
+  | "settings.wallBackgroundUploaded"
+  | "settings.welcomeBackgroundUploaded"
+  | "settings.noImage"
+  | "settings.imageTime"
+  | "settings.videoTime"
+  | "settings.opacity"
+  | "settings.blur"
+  | "settings.videoSound"
+  | "settings.captions"
+  | "settings.sideImages"
+  | "settings.qrCode"
+  | "settings.photos"
+  | "settings.videos"
+  | "settings.textPosts"
+  | "settings.approveUploads"
+  | "settings.albumPermissions"
+  | "settings.viewUpload"
+  | "settings.viewOnly"
+  | "settings.uploadOnly"
+  | "settings.guestDownload"
+  | "settings.publicUpload"
+  | "settings.guestForm"
+  | "settings.guestFormHint"
+  | "settings.typeText"
+  | "settings.typeNumber"
+  | "settings.typePhone"
+  | "settings.typeList"
+  | "settings.prompt"
+  | "settings.listOptions"
+  | "settings.required"
+  | "settings.allowOther"
+  | "settings.removeField"
+  | "settings.addField"
+  | "settings.newField"
+  | "settings.option1"
+  | "settings.removeEditor"
+  | "settings.removeEditorConfirm"
+  | "settings.thisEditor"
+  | "settings.remove"
+  | "settings.phone"
+  | "settings.inviteEditor"
+  | "settings.delivery"
+  | "settings.sendAgain"
+  | "settings.revoke"
+  | "settings.inviteRevoked"
+  | "settings.editorRemoved"
+  | "settings.inviteSentBoth"
+  | "settings.inviteNotConfigured"
+  | "settings.inviteSaved"
+  | "settings.requires"
+  | "settings.requiresPlan";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -636,6 +751,121 @@ const en: Catalog = {
   "media.captionsOff": "Captions are off for this event.",
   "media.photo": "Photo",
   "media.textPost": "Text post",
+  "plan.free": "Free",
+  "plan.plus": "Plus",
+  "plan.pro": "Pro",
+  "upgrade.intro": "Prices are before VAT at {vat} percent. Continue opens Stripe Checkout for this event only.",
+  "upgrade.loading": "Loading plans",
+  "upgrade.paymentReceived": "Payment received. Your plan updates when Stripe confirms the webhook.",
+  "upgrade.cancelled": "Checkout cancelled. Your plan is unchanged.",
+  "upgrade.startsNotice": "Starts {date}. Uploads open on that date.",
+  "upgrade.suspendedNotice": "This event is suspended. A time add-on opens it again until the new end date.",
+  "upgrade.endsNotice": "Ends {date}.",
+  "upgrade.startTitle": "Start date for Plus or Pro",
+  "upgrade.startHint": "Free always starts today. Plus and Pro can start now or on a later date, and can be paid before they start.",
+  "upgrade.startNow": "Start now",
+  "upgrade.startLater": "Start on a later date",
+  "upgrade.blurbFree": "100 items or 1 GB. Active for {days} days from today.",
+  "upgrade.blurbPlus": "500 items or 10 GB. Active for {days} days from the start date.",
+  "upgrade.blurbPro": "Unlimited items and storage. Active for {days} days from the start date.",
+  "upgrade.incl": "£{amount} incl. VAT",
+  "upgrade.toUpgrade": "£{amount} to upgrade (incl. VAT)",
+  "upgrade.current": "Current plan",
+  "upgrade.continue": "Continue",
+  "upgrade.storageTitle": "Loopd Storage Add-on",
+  "upgrade.storageBlurb": "Adds 10 GB for {months} months. Does not change the plan or item cap.",
+  "upgrade.buyStorage": "Buy storage add-on",
+  "upgrade.timeTitle": "Loopd Time Add-on",
+  "upgrade.timeBlurb": "Adds {days} days. Does not change the plan or storage. A suspended event becomes active again.",
+  "upgrade.addDays": "Add {days} days",
+  "upgrade.eventCancelled": "A cancelled event cannot be extended.",
+  "upgrade.backToSettings": "Back to settings",
+  "status.pending": "pending",
+  "status.accepted": "accepted",
+  "status.revoked": "revoked",
+  "status.owner": "owner",
+  "status.editor": "editor",
+  "eventType.Wedding": "Wedding",
+  "eventType.Party": "Party",
+  "eventType.Conference": "Conference",
+  "eventType.Birthday": "Birthday",
+  "eventType.Other": "Other",
+  "settings.general": "General",
+  "settings.appearance": "Appearance",
+  "settings.photoWall": "Photo Wall",
+  "settings.moderation": "Moderation",
+  "settings.collaborators": "Collaborators",
+  "settings.type": "Type",
+  "settings.title": "Title",
+  "settings.description": "Description",
+  "settings.welcomeSaved": "Welcome screen saved",
+  "settings.welcomeTitle": "Welcome screen",
+  "settings.welcomeHint": "Copy guests see before sign-in.",
+  "settings.submitLabel": "Submit label",
+  "settings.requireConsent": "Require consent",
+  "settings.consentMessage": "Consent message",
+  "settings.termsLink": "Terms link",
+  "settings.saveWelcome": "Save welcome",
+  "settings.colour": "Colour",
+  "settings.darkerShade": "Darker shade",
+  "settings.removeBranding": "Remove Loopd branding",
+  "settings.logo": "Logo",
+  "settings.albumBackground": "Album background",
+  "settings.wallBackground": "Wall background",
+  "settings.welcomeBackground": "Welcome background",
+  "settings.logoUploaded": "Logo uploaded",
+  "settings.albumBackgroundUploaded": "Album background uploaded",
+  "settings.wallBackgroundUploaded": "Wall background uploaded",
+  "settings.welcomeBackgroundUploaded": "Welcome background uploaded",
+  "settings.noImage": "No image yet",
+  "settings.imageTime": "Image time, 3 to 15 seconds",
+  "settings.videoTime": "Video time, 3 to 15 seconds",
+  "settings.opacity": "Opacity",
+  "settings.blur": "Blur",
+  "settings.videoSound": "Video sound",
+  "settings.captions": "Captions",
+  "settings.sideImages": "Side images",
+  "settings.qrCode": "QR code",
+  "settings.photos": "Photos",
+  "settings.videos": "Videos",
+  "settings.textPosts": "Text posts",
+  "settings.approveUploads": "Approve guest uploads",
+  "settings.albumPermissions": "Album permissions",
+  "settings.viewUpload": "View and upload",
+  "settings.viewOnly": "View only",
+  "settings.uploadOnly": "Upload only",
+  "settings.guestDownload": "Guest download",
+  "settings.publicUpload": "Public upload link",
+  "settings.guestForm": "Guest form",
+  "settings.guestFormHint": "Custom fields shown on guest sign-in.",
+  "settings.typeText": "Text",
+  "settings.typeNumber": "Number",
+  "settings.typePhone": "Phone",
+  "settings.typeList": "List",
+  "settings.prompt": "Prompt",
+  "settings.listOptions": "List options, one per line",
+  "settings.required": "Required",
+  "settings.allowOther": "Allow other",
+  "settings.removeField": "Remove field",
+  "settings.addField": "Add field",
+  "settings.newField": "New field",
+  "settings.option1": "Option 1",
+  "settings.removeEditor": "Remove editor",
+  "settings.removeEditorConfirm": "Remove {name} from this event?",
+  "settings.thisEditor": "this editor",
+  "settings.remove": "Remove",
+  "settings.phone": "Phone",
+  "settings.inviteEditor": "Invite editor",
+  "settings.delivery": "Email {email} · SMS {sms}",
+  "settings.sendAgain": "Send again",
+  "settings.revoke": "Revoke",
+  "settings.inviteRevoked": "Invite revoked",
+  "settings.editorRemoved": "Editor removed",
+  "settings.inviteSentBoth": "Invite sent by email and SMS.",
+  "settings.inviteNotConfigured": "Invite saved. Email and SMS are not configured.",
+  "settings.inviteSaved": "Invite saved. Email {email}. SMS {sms}.",
+  "settings.requires": "Requires {plan}",
+  "settings.requiresPlan": "Requires the {plan} plan.",
 };
 
 const de: Catalog = {
