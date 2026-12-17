@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Button, buttonVariants } from "@loopd/ui/components/button";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
 import { api } from "../../../../lib/api";
 import { useLocale } from "../../../../lib/locale";
@@ -29,6 +32,7 @@ export function AccountView({ id }: { id: string }) {
   const { translate } = useLocale();
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [message, setMessage] = useState("");
+  const [confirmingClose, setConfirmingClose] = useState(false);
 
   function load() {
     void api<AccountDetail>(`/agency/accounts/${id}`)
@@ -54,45 +58,34 @@ export function AccountView({ id }: { id: string }) {
 
   return (
     <Shell>
-      <main className="px-6 py-8">
-        <Link href="/agency" className="text-sm font-semibold text-[#3D38F5]">
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <Link href="/agency" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
           Agency
         </Link>
-        <h1 className="mt-4 text-[28px] font-extrabold">{detail?.account.account_name ?? "Account"}</h1>
+        <h1 className="mt-4 text-3xl font-extrabold">{detail?.account.account_name ?? "Account"}</h1>
         {detail ? (
           <>
-            <p className="mt-2 text-sm text-[#666666]">
+            <p className="mt-2 text-sm text-muted-foreground">
               {detail.account.kind}
               {detail.account.suspended ? ` · ${translate("agency.suspended")}` : ""}
             </p>
             {subAccount ? (
-              <div className="mt-6 flex gap-3">
-                <button
-                  type="button"
-                  className="rounded-md border px-4 py-2 text-sm font-semibold"
-                  onClick={() => act(`/account/sub-accounts/${id}/suspend`)}
-                >
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/suspend`)}>
                   {translate("agency.suspend")}
-                </button>
-                <button
-                  type="button"
-                  className="rounded-md border px-4 py-2 text-sm font-semibold"
-                  onClick={() => act(`/account/sub-accounts/${id}/restore`)}
-                >
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/restore`)}>
                   {translate("agency.restore")}
-                </button>
-                <button
-                  type="button"
-                  className="rounded-md border border-[#b42318] px-4 py-2 text-sm font-semibold text-[#b42318]"
-                  onClick={() => act(`/account/sub-accounts/${id}/close`)}
-                >
+                </Button>
+                <Button type="button" variant="destructive" onClick={() => setConfirmingClose(true)}>
                   {translate("agency.close")}
-                </button>
+                </Button>
               </div>
             ) : null}
-            <ul className="mt-8 flex flex-col gap-2 text-sm">
+            <ul className="mt-8 flex max-w-3xl flex-col gap-3 text-sm">
               {detail.events.map((event) => (
-                <li key={event.event_uuid}>
+                <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4">
                   <span className="font-semibold">{event.event_name}</span>
                   {" · "}
                   {event.event_status}
@@ -106,10 +99,19 @@ export function AccountView({ id }: { id: string }) {
           </>
         ) : null}
         {message ? (
-          <div className="mt-6">
+          <div className="mt-6 max-w-3xl">
             <Status message={message} />
           </div>
         ) : null}
+        <ConfirmDialog
+          open={confirmingClose}
+          onOpenChange={setConfirmingClose}
+          title={translate("agency.close")}
+          description={`Close ${detail?.account.account_name ?? ""}?`}
+          confirmLabel={translate("agency.close")}
+          cancelLabel={translate("common.cancel")}
+          onConfirm={() => act(`/account/sub-accounts/${id}/close`)}
+        />
       </main>
     </Shell>
   );
