@@ -46,6 +46,32 @@ const subAccounts = {
   ],
 };
 
+const media = ["published", "published", "needs_approval", "hidden"].map((group, i) => ({
+  id: `m${i}`,
+  content_type: "photo",
+  filename: `photo-${i + 1}.jpg`,
+  bytes: 2_000_000 + i * 100_000,
+  folder_id: null,
+  folder: null,
+  note: i === 0 ? "First dance" : null,
+  approved: group === "needs_approval" ? 0 : 1,
+  asset_visible: group === "hidden" ? 0 : 1,
+  deleted: 0,
+  group,
+  thumbnail_path: `/media/m${i}.svg`,
+  content_path: `/media/m${i}.svg`,
+}));
+
+const guestMedia = media.slice(0, 2).map((item) => ({ id: item.id, content_type: item.content_type, filename: item.filename, guest_name: "Alex", thumbnail_path: item.thumbnail_path, content_path: item.content_path }));
+
+const collaborators = {
+  "/api/events/e1/editors": { items: [{ account_id: "a1", account_name: "Maya D", role: "owner" }, { account_id: "a2", account_name: "Dev P", role: "editor" }] },
+  "/api/events/e1/invites": { items: [{ id: "i1", email: "sam@example.com", phone: "", status: "pending", email_delivery: "sent", sms_delivery: "none" }] },
+  "/api/events/e1/audit": { items: [{ id: "l1", action: "invite_sent", subject: "sam@example.com", after_status: "pending" }] },
+};
+
+const placeholder = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#8b7cf6"/></svg>';
+
 /** Mapping of GET paths to fixture bodies. Anything else answers 404. */
 function fixture(path: string, search: string, kind: string, locale: string): unknown {
   const account = { kind, role: "owner", suspended: false, locale, given_name: "Maya", family_name: "Dee", account_name: "Maya D", avatar_path: null };
@@ -54,6 +80,10 @@ function fixture(path: string, search: string, kind: string, locale: string): un
     "/api/events": { items: events },
     "/api/events/e1": event,
     "/api/events/guest/e1": { ...event, locale },
+    "/api/file": { captions: true, items: media },
+    "/api/events/e1/folders": { items: [] },
+    "/api/file/guest-list/e1": { items: guestMedia },
+    ...collaborators,
     "/api/admin/summary": { open_agencies: 12, open_sub_accounts: 40, suspended_agencies: 2, mrr_gbp: 1234.5 },
     "/api/account/sub-accounts": subAccounts,
     "/api/agency/directory": { seats_used: 2, seats: 10, storage_bytes: "2000000000", storage_cap_bytes: "100000000000", bundle_price_gbp: 290, billing_interval: "annual", items: directoryRows },
@@ -66,6 +96,7 @@ function fixture(path: string, search: string, kind: string, locale: string): un
 export async function mockApi(page: Page, kind: "member" | "admin" | "agency", locale: string): Promise<void> {
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/api/media/")) return route.fulfill({ contentType: "image/svg+xml", body: placeholder });
     const body = route.request().method() === "GET" ? fixture(url.pathname, url.search, kind, locale) : {};
     return body === undefined ? route.fulfill({ status: 404, json: {} }) : route.fulfill({ json: body });
   });
