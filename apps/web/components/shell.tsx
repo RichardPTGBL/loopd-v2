@@ -127,12 +127,12 @@ function SideNav({ eventId }: { eventId?: string }) {
   return (
     <>
       <LanguageSwitcher />
-      <NavSection heading="Account" className="mt-6">
+      <NavSection heading={translate("nav.accountHeading")} className="mt-6">
         <NavItem render={<Link href="/profile" />}>{translate("nav.profile")}</NavItem>
         {isAgency ? <NavItem render={<Link href="/agency" />}>{translate("nav.agency")}</NavItem> : null}
         {isAdmin ? <NavItem render={<Link href="/admin" />}>{translate("admin.title")}</NavItem> : null}
       </NavSection>
-      <NavSection heading="Events">
+      <NavSection heading={translate("nav.eventsHeading")}>
         <NavItem render={<Link href="/events" />} active={pathname === "/events"}>
           {translate("nav.events")}
         </NavItem>

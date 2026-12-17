@@ -438,7 +438,9 @@ export type MessageKey =
   | "admin.closeConfirm"
   | "admin.cancelEventConfirm"
   | "common.endsInline"
-  | "common.closedInline";
+  | "common.closedInline"
+  | "nav.accountHeading"
+  | "nav.eventsHeading";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -884,6 +886,8 @@ const en: Catalog = {
   "admin.cancelEventConfirm": "Cancel {name}?",
   "common.endsInline": "ends {date}",
   "common.closedInline": "closed {date}",
+  "nav.accountHeading": "Account",
+  "nav.eventsHeading": "Events",
 };
 
 const de: Catalog = {
@@ -1323,6 +1327,11 @@ const de: Catalog = {
   "admin.cancelEventConfirm": "{name} absagen?",
   "common.endsInline": "endet am {date}",
   "common.closedInline": "geschlossen am {date}",
+  "agency.suspendSelfConfirm": "Diese Agentur und ihre offenen Unterkonten sperren? Gäste und Editoren können bestehende Veranstaltungen weiterhin nutzen. Du kannst den Zugriff später wiederherstellen.",
+  "agency.voluntarySuspended": "Diese Agentur ist gesperrt. Offene Unterkonten sind ebenfalls gesperrt. Stelle den Zugriff wieder her oder melde dich ab.",
+  "agency.closeSelfConfirm": "Diese Agentur schließen? Unterkonten werden zu eigenen Loopd-Konten und behalten ihre Veranstaltungen. Ein von dir gesperrtes oder nach Ende des offenen Zeitraums gesperrtes Unterkonto bleibt gesperrt. Das Abonnement endet zum Ende des Zeitraums, ohne Erstattung.",
+  "nav.accountHeading": "Konto",
+  "nav.eventsHeading": "Veranstaltungen",
 };
 
 const ar: Catalog = {
@@ -1762,6 +1771,11 @@ const ar: Catalog = {
   "admin.cancelEventConfirm": "إلغاء {name}؟",
   "common.endsInline": "تنتهي {date}",
   "common.closedInline": "أُغلقت {date}",
+  "agency.suspendSelfConfirm": "تعليق هذه الوكالة وحساباتها الفرعية المفتوحة؟ يمكن للضيوف والمحررين الاستمرار في استخدام الفعاليات الحالية. يمكنك استعادة الوصول لاحقًا.",
+  "agency.voluntarySuspended": "هذه الوكالة معلّقة. الحسابات الفرعية المفتوحة معلّقة أيضًا. استعد الوصول أو سجّل الخروج.",
+  "agency.closeSelfConfirm": "إغلاق هذه الوكالة؟ تصبح الحسابات الفرعية حسابات Loopd مستقلة وتحتفظ بفعالياتها. الحساب الذي علّقته، أو الذي عُلّق بعد انتهاء الفترة المفتوحة، يبقى معلّقًا. ينتهي الاشتراك في نهاية الفترة دون استرداد.",
+  "nav.accountHeading": "الحساب",
+  "nav.eventsHeading": "الفعاليات",
 };
 
 const fr: Catalog = {
@@ -2203,6 +2217,11 @@ const fr: Catalog = {
   "admin.cancelEventConfirm": "Annuler {name} ?",
   "common.endsInline": "fin le {date}",
   "common.closedInline": "fermé le {date}",
+  "agency.suspendSelfConfirm": "Suspendre cette agence et ses sous-comptes ouverts ? Les invités et les éditeurs peuvent toujours utiliser les événements existants. Vous pourrez rétablir l'accès plus tard.",
+  "agency.voluntarySuspended": "Cette agence est suspendue. Les sous-comptes ouverts le sont aussi. Rétablissez l'accès ou déconnectez-vous.",
+  "agency.closeSelfConfirm": "Fermer cette agence ? Les sous-comptes deviennent leurs propres comptes Loopd et conservent leurs événements. Un sous-compte que vous avez suspendu, ou suspendu après la fin de la période ouverte, reste suspendu. L'abonnement se termine à la fin de la période, sans remboursement.",
+  "nav.accountHeading": "Compte",
+  "nav.eventsHeading": "Événements",
 };
 
 const es: Catalog = {
@@ -2644,6 +2663,11 @@ const es: Catalog = {
   "admin.cancelEventConfirm": "¿Cancelar {name}?",
   "common.endsInline": "termina el {date}",
   "common.closedInline": "cerrado el {date}",
+  "agency.suspendSelfConfirm": "¿Suspender esta agencia y sus subcuentas abiertas? Los invitados y editores aún pueden usar los eventos existentes. Puedes restablecer el acceso más tarde.",
+  "agency.voluntarySuspended": "Esta agencia está suspendida. Las subcuentas abiertas también lo están. Restablece el acceso o cierra sesión.",
+  "agency.closeSelfConfirm": "¿Cerrar esta agencia? Las subcuentas pasan a ser cuentas propias de Loopd y conservan sus eventos. Las que suspendiste, o las suspendidas tras terminar el periodo abierto, siguen suspendidas. La suscripción termina al final del periodo, sin reembolso.",
+  "nav.accountHeading": "Cuenta",
+  "nav.eventsHeading": "Eventos",
 };
 
 const ru: Catalog = {
@@ -3085,6 +3109,11 @@ const ru: Catalog = {
   "admin.cancelEventConfirm": "Отменить «{name}»?",
   "common.endsInline": "окончание {date}",
   "common.closedInline": "закрыто {date}",
+  "agency.suspendSelfConfirm": "Приостановить это агентство и его открытые субаккаунты? Гости и редакторы по-прежнему могут пользоваться существующими событиями. Доступ можно восстановить позже.",
+  "agency.voluntarySuspended": "Это агентство приостановлено. Открытые субаккаунты тоже приостановлены. Восстановите доступ или выйдите.",
+  "agency.closeSelfConfirm": "Закрыть это агентство? Субаккаунты становятся отдельными аккаунтами Loopd и сохраняют свои события. Субаккаунт, который вы приостановили или который был приостановлен после окончания открытого периода, остаётся приостановленным. Подписка заканчивается в конце периода без возврата средств.",
+  "nav.accountHeading": "Аккаунт",
+  "nav.eventsHeading": "События",
 };
 
 const vi: Catalog = {
@@ -3526,6 +3555,11 @@ const vi: Catalog = {
   "admin.cancelEventConfirm": "Hủy {name}?",
   "common.endsInline": "kết thúc {date}",
   "common.closedInline": "đóng {date}",
+  "agency.suspendSelfConfirm": "Tạm ngưng đại lý này và các tài khoản con đang mở? Khách và biên tập viên vẫn có thể dùng các sự kiện hiện có. Bạn có thể khôi phục quyền truy cập sau.",
+  "agency.voluntarySuspended": "Đại lý này đã bị tạm ngưng. Các tài khoản con đang mở cũng bị tạm ngưng. Hãy khôi phục quyền truy cập hoặc đăng xuất.",
+  "agency.closeSelfConfirm": "Đóng đại lý này? Các tài khoản con trở thành tài khoản Loopd riêng và giữ lại sự kiện của mình. Tài khoản con do bạn tạm ngưng, hoặc bị tạm ngưng sau khi kỳ mở kết thúc, vẫn ở trạng thái tạm ngưng. Gói đăng ký kết thúc vào cuối kỳ, không hoàn tiền.",
+  "nav.accountHeading": "Tài khoản",
+  "nav.eventsHeading": "Sự kiện",
 };
 
 const it: Catalog = {
@@ -3967,6 +4001,11 @@ const it: Catalog = {
   "admin.cancelEventConfirm": "Annullare {name}?",
   "common.endsInline": "termina il {date}",
   "common.closedInline": "chiuso il {date}",
+  "agency.suspendSelfConfirm": "Sospendere questa agenzia e i suoi sottoaccount aperti? Ospiti ed editor possono ancora usare gli eventi esistenti. Potrai ripristinare l'accesso più tardi.",
+  "agency.voluntarySuspended": "Questa agenzia è sospesa. Anche i sottoaccount aperti sono sospesi. Ripristina l'accesso o esci.",
+  "agency.closeSelfConfirm": "Chiudere questa agenzia? I sottoaccount diventano account Loopd indipendenti e mantengono i loro eventi. Quelli sospesi da te, o sospesi dopo la fine del periodo aperto, restano sospesi. L'abbonamento termina alla fine del periodo, senza rimborso.",
+  "nav.accountHeading": "Account",
+  "nav.eventsHeading": "Eventi",
 };
 
 const hi: Catalog = {
@@ -4408,6 +4447,11 @@ const hi: Catalog = {
   "admin.cancelEventConfirm": "{name} रद्द करें?",
   "common.endsInline": "समाप्ति {date}",
   "common.closedInline": "बंद {date}",
+  "agency.suspendSelfConfirm": "इस एजेंसी और इसके खुले सब-अकाउंट को निलंबित करें? मेहमान और संपादक मौजूदा इवेंट का उपयोग करते रह सकते हैं। आप बाद में पहुंच बहाल कर सकते हैं।",
+  "agency.voluntarySuspended": "यह एजेंसी निलंबित है। खुले सब-अकाउंट भी निलंबित हैं। पहुंच बहाल करें या साइन आउट करें।",
+  "agency.closeSelfConfirm": "इस एजेंसी को बंद करें? सब-अकाउंट अपने खुद के Loopd खाते बन जाते हैं और अपने इवेंट रखते हैं। जिसे आपने निलंबित किया, या जो खुली अवधि समाप्त होने के बाद निलंबित हुआ, वह निलंबित ही रहता है। सदस्यता अवधि के अंत में बिना रिफंड के समाप्त हो जाती है।",
+  "nav.accountHeading": "खाता",
+  "nav.eventsHeading": "इवेंट",
 };
 
 const pl: Catalog = {
@@ -4849,6 +4893,11 @@ const pl: Catalog = {
   "admin.cancelEventConfirm": "Anulować {name}?",
   "common.endsInline": "koniec {date}",
   "common.closedInline": "zamknięto {date}",
+  "agency.suspendSelfConfirm": "Zawiesić tę agencję i jej otwarte subkonta? Goście i redaktorzy nadal mogą korzystać z istniejących wydarzeń. Dostęp można przywrócić później.",
+  "agency.voluntarySuspended": "Ta agencja jest zawieszona. Otwarte subkonta również są zawieszone. Przywróć dostęp lub wyloguj się.",
+  "agency.closeSelfConfirm": "Zamknąć tę agencję? Subkonta stają się własnymi kontami Loopd i zachowują swoje wydarzenia. Subkonto zawieszone przez Ciebie lub po zakończeniu okresu otwartego pozostaje zawieszone. Subskrypcja kończy się z końcem okresu, bez zwrotu.",
+  "nav.accountHeading": "Konto",
+  "nav.eventsHeading": "Wydarzenia",
 };
 
 const tr: Catalog = {
@@ -5290,6 +5339,11 @@ const tr: Catalog = {
   "admin.cancelEventConfirm": "{name} iptal edilsin mi?",
   "common.endsInline": "bitiş {date}",
   "common.closedInline": "kapanış {date}",
+  "agency.suspendSelfConfirm": "Bu ajans ve açık alt hesapları askıya alınsın mı? Misafirler ve editörler mevcut etkinlikleri kullanmaya devam edebilir. Erişimi daha sonra geri yükleyebilirsiniz.",
+  "agency.voluntarySuspended": "Bu ajans askıya alındı. Açık alt hesaplar da askıya alındı. Erişimi geri yükleyin veya çıkış yapın.",
+  "agency.closeSelfConfirm": "Bu ajans kapatılsın mı? Alt hesaplar kendi Loopd hesapları olur ve etkinliklerini korur. Sizin askıya aldığınız veya açık dönem bittikten sonra askıya alınan hesap askıda kalır. Abonelik dönem sonunda iade olmadan sona erer.",
+  "nav.accountHeading": "Hesap",
+  "nav.eventsHeading": "Etkinlikler",
 };
 
 export const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };
