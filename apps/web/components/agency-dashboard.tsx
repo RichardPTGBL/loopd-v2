@@ -64,7 +64,6 @@ function AgencyBody() {
 
   const applyList = useCallback((body: SubAccountList) => {
     setList(body);
-    setDirectoryRevision((revision) => revision + 1);
     if (body.bundle_size === 5 || body.bundle_size === 10 || body.bundle_size === 20) {
       setBundleSize(body.bundle_size);
     }
@@ -73,9 +72,10 @@ function AgencyBody() {
     }
   }, []);
 
-  /** Refresh after an action. Leaves the action's own message on screen. */
+  /** Refresh after an action. The directory reloads too; it loads itself on first open. */
   async function load() {
     applyList(await api<SubAccountList>("/account/sub-accounts"));
+    setDirectoryRevision((revision) => revision + 1);
   }
 
   useEffect(() => {
