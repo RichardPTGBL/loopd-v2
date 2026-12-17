@@ -8,6 +8,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   documentDirection,
@@ -34,6 +35,25 @@ function guestStorageKey(eventId: string) {
   return `loopd_guest_locale_${eventId}`;
 }
 
+const guestLocaleListeners = new Set<() => void>();
+
+/** Notifies on writes from this tab (storage events only fire in other tabs) and on cross-tab writes. */
+function subscribeGuestLocale(listener: () => void) {
+  guestLocaleListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    guestLocaleListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function writeGuestLocale(key: string, locale: Locale) {
+  window.localStorage.setItem(key, locale);
+  guestLocaleListeners.forEach((listener) => listener());
+}
+
+const serverGuestLocale = () => null;
+
 export function LocaleProvider({
   children,
   mode,
@@ -45,27 +65,27 @@ export function LocaleProvider({
   eventId?: string;
   initialLocale?: string;
 }) {
-  const [locale, setLocaleState] = useState<Locale>(() => normalizeLocale(initialLocale));
+  const guestKey = mode === "guest" && eventId ? guestStorageKey(eventId) : null;
+  const getGuestLocale = useCallback(() => (guestKey ? window.localStorage.getItem(guestKey) : null), [guestKey]);
+  const storedGuestLocale = useSyncExternalStore(subscribeGuestLocale, getGuestLocale, serverGuestLocale);
+  const [memberLocale, setMemberLocale] = useState<Locale>(() => normalizeLocale(initialLocale));
   const [names, setNames] = useState({ given_name: "Member", family_name: "User" });
+  const locale = guestKey ? normalizeLocale(storedGuestLocale ?? initialLocale) : memberLocale;
 
   useEffect(() => {
-    if (mode === "guest" && eventId) {
-      const stored = window.localStorage.getItem(guestStorageKey(eventId));
-      setLocaleState(normalizeLocale(stored ?? initialLocale));
+    if (mode !== "member") {
       return;
     }
-    if (mode === "member") {
-      void api<{ locale: string; given_name: string; family_name: string }>("/account")
-        .then((account) => {
-          setLocaleState(normalizeLocale(account.locale));
-          setNames({
-            given_name: account.given_name || "Member",
-            family_name: account.family_name || "User",
-          });
-        })
-        .catch(() => setLocaleState(normalizeLocale(initialLocale)));
-    }
-  }, [mode, eventId, initialLocale]);
+    void api<{ locale: string; given_name: string; family_name: string }>("/account")
+      .then((account) => {
+        setMemberLocale(normalizeLocale(account.locale));
+        setNames({
+          given_name: account.given_name || "Member",
+          family_name: account.family_name || "User",
+        });
+      })
+      .catch(() => setMemberLocale(normalizeLocale(initialLocale)));
+  }, [mode, initialLocale]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -73,16 +93,16 @@ export function LocaleProvider({
   }, [locale]);
 
   const applyLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
+    setMemberLocale(next);
   }, []);
 
   const setLocale = useCallback(
     (next: Locale) => {
-      applyLocale(next);
-      if (mode === "guest" && eventId) {
-        window.localStorage.setItem(guestStorageKey(eventId), next);
+      if (guestKey) {
+        writeGuestLocale(guestKey, next);
         return;
       }
+      applyLocale(next);
       if (mode === "member") {
         void api("/users/profile", {
           method: "PUT",
@@ -96,7 +116,7 @@ export function LocaleProvider({
         });
       }
     },
-    [mode, eventId, names, applyLocale],
+    [mode, guestKey, names, applyLocale],
   );
 
   const value = useMemo<LocaleContextValue>(
