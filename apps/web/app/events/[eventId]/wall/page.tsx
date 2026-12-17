@@ -3,7 +3,7 @@ import { PhotoWall } from "../../../../components/photo-wall";
 
 export default function WallPage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-[#666666]">Loading the photo wall</p>}>
+    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading the photo wall</p>}>
       <WallScreen params={params} />
     </Suspense>
   );

@@ -102,7 +102,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
   const showCaption = Boolean(event?.captions && current?.guest_name);
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#111827] text-white">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden dark bg-background text-foreground">
       {current && (current.content_type === "photo" || current.content_type === "video") ? (
         <div
           aria-hidden
@@ -144,22 +144,22 @@ export function PhotoWall({ eventId }: { eventId: string }) {
           ) : null}
 
           {current?.content_type === "text_post" ? (
-            <p className="max-w-xl px-6 text-center text-3xl font-bold" style={{ opacity }}>
+            <p className="glass-strong max-w-xl rounded-3xl px-8 py-6 text-center text-3xl font-bold" style={{ opacity }}>
               {textBody || "Text post"}
             </p>
           ) : null}
 
           {showCaption ? (
-            <p className="mt-4 text-sm tracking-wide text-white/85">{current?.guest_name}</p>
+            <p className="glass mt-4 rounded-full px-4 py-1.5 text-sm font-semibold tracking-wide">{current?.guest_name}</p>
           ) : null}
         </div>
 
         {showSides && next ? <SideThumb item={next} /> : null}
       </div>
 
-      {message ? <p className="absolute bottom-8 z-10 text-sm text-white/80">{message}</p> : null}
+      {message ? <p className="glass absolute bottom-8 z-10 rounded-full px-4 py-1.5 text-sm">{message}</p> : null}
       {event && !event.remove_branding ? (
-        <p className="absolute top-6 z-10 text-sm text-white/70">Made with Loopd</p>
+        <p className="glass absolute top-6 z-10 rounded-full px-4 py-1.5 text-sm text-muted-foreground">Made with Loopd</p>
       ) : null}
     </main>
   );
@@ -222,7 +222,7 @@ function SideThumb({ item }: { item: GuestMedia }) {
     item.content_type === "text_post" ? null : mediaUrl(item.thumbnail_path ?? item.content_path);
 
   return (
-    <div className="hidden h-40 w-28 shrink-0 overflow-hidden rounded-md bg-white/10 md:block lg:h-52 lg:w-36">
+    <div className="hidden h-40 w-28 shrink-0 overflow-hidden rounded-xl bg-foreground/10 md:block lg:h-52 lg:w-36">
       {src ? (
         <img
           src={src}
@@ -235,7 +235,7 @@ function SideThumb({ item }: { item: GuestMedia }) {
           }}
         />
       ) : (
-        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-white/70">
+        <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">
           Text
         </div>
       )}
