@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ArrowLeft, Download, Plus } from "lucide-react";
+import { Badge } from "@loopd/ui/components/badge";
+import { buttonVariants } from "@loopd/ui/components/button";
+import { PlanBadge } from "@loopd/ui/components/plan-badge";
 import { api, type EventItem, type MediaItem } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -26,53 +30,57 @@ export function EventHome({ eventId }: { eventId: string }) {
       })();
   }, [eventId]);
 
+  const level = event?.event_level;
   return (
     <Shell eventId={eventId}>
-      <div className="relative flex h-[60vh] items-end justify-center bg-[#1b2430] px-4 pb-8 text-white">
-        <Link href="/events" className="absolute top-4 left-4 text-sm font-semibold">
-          Back
-        </Link>
-        <div className="text-center">
-          <p className="mb-3 text-sm">Made with Loopd</p>
-          <h1 className="text-3xl font-bold">{event?.event_name ?? "Event"}</h1>
-          {event ? <p className="mt-2 text-sm uppercase tracking-wide">{event.event_level} plan</p> : null}
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <div className="mx-auto max-w-3xl">
+          <Link href="/events" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
+            Back
+          </Link>
+        </div>
+        <section className="glass-strong mx-auto mt-4 flex max-w-3xl flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center">
+          <p className="text-sm text-muted-foreground">Made with Loopd</p>
+          <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? "Event"}</h1>
+          {event && (level === "free" || level === "plus" || level === "pro") ? (
+            <PlanBadge level={level} className="uppercase tracking-wide">
+              {event.event_level} plan
+            </PlanBadge>
+          ) : null}
           {event?.event_status === "scheduled" && event.event_start_at ? (
-            <p className="mt-2 text-sm">Starts {new Date(event.event_start_at).toLocaleDateString()}</p>
+            <p className="text-sm text-muted-foreground">Starts {new Date(event.event_start_at).toLocaleDateString()}</p>
           ) : null}
           {event?.event_status === "active" && event.event_end_at ? (
-            <p className="mt-2 text-sm">Ends {new Date(event.event_end_at).toLocaleDateString()}</p>
+            <p className="text-sm text-muted-foreground">Ends {new Date(event.event_end_at).toLocaleDateString()}</p>
           ) : null}
-          {event?.event_status === "suspended" ? <p className="mt-2 text-sm">Suspended</p> : null}
-          <Link
-            href={`/events/${eventId}/upload`}
-            className="mt-6 inline-flex rounded-lg bg-[#3D38F5] px-6 py-3 font-semibold"
-          >
+          {event?.event_status === "suspended" ? <Badge variant="attention">Suspended</Badge> : null}
+          <Link href={`/events/${eventId}/upload`} className={buttonVariants({ size: "lg" }) + " mt-4"}>
+            <Plus aria-hidden="true" />
             Add To Album
           </Link>
-          <p className="mt-4 text-sm">{count} photos & videos</p>
+          <p className="text-sm text-muted-foreground">{count} photos & videos</p>
+        </section>
+        <div className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-3">
+          <Link href={`/events/${eventId}/photos`} className={buttonVariants({ variant: "secondary" })}>
+            Photos & Videos
+          </Link>
+          <Link href={`/events/${eventId}/settings`} className={buttonVariants({ variant: "secondary" })}>
+            Settings
+          </Link>
+          <Link href={`/events/${eventId}/upgrade`} className={buttonVariants({ variant: "secondary" })}>
+            Plans
+          </Link>
+          <Link href={`/events/${eventId}/wall`} className={buttonVariants({ variant: "secondary" })}>
+            Photo wall
+          </Link>
+          <a href={`/api/guest/${eventId}/csv`} className={buttonVariants({ variant: "secondary" })}>
+            <Download aria-hidden="true" />
+            Download guest CSV
+          </a>
         </div>
-      </div>
-      <div className="flex flex-wrap gap-3 px-6 py-6">
-        <Link href={`/events/${eventId}/photos`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
-          Photos & Videos
-        </Link>
-        <Link href={`/events/${eventId}/settings`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
-          Settings
-        </Link>
-        <Link href={`/events/${eventId}/upgrade`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
-          Plans
-        </Link>
-        <Link href={`/events/${eventId}/wall`} className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold">
-          Photo wall
-        </Link>
-        <a
-          href={`/api/guest/${eventId}/csv`}
-          className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
-        >
-          Download guest CSV
-        </a>
-      </div>
-      {message ? <div className="px-6"><Status message={message} /></div> : null}
+        {message ? <div className="mx-auto mt-6 max-w-3xl"><Status message={message} /></div> : null}
+      </main>
     </Shell>
   );
 }
