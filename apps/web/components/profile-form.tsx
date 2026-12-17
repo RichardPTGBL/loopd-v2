@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { languageLabels, localeCodes, normalizeLocale } from "@loopd/i18n";
+import { Avatar, AvatarFallback, AvatarImage } from "@loopd/ui/components/avatar";
+import { Button } from "@loopd/ui/components/button";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
+import { NativeSelect } from "@loopd/ui/components/native-select";
 import { api, mediaUrl } from "../lib/api";
 import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, Status } from "./shell";
@@ -32,6 +38,7 @@ function ProfileBody() {
   const [locale, setLocale] = useState("en");
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   useEffect(() => {
     void api<AccountProfile>("/account")
@@ -47,12 +54,12 @@ function ProfileBody() {
   }, []);
 
   return (
-    <main className="px-5 py-8 md:ps-[45px]">
-      <h1 className="text-[28px] font-extrabold">{translate("profile.title")}</h1>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+      <h1 className="text-3xl font-extrabold">{translate("profile.title")}</h1>
       {message ? <div className="mt-6"><Status message={message} /></div> : null}
       {profile ? (
         <form
-          className="mt-8 max-w-lg"
+          className="glass mt-8 flex max-w-lg flex-col gap-4 rounded-2xl p-6"
           onSubmit={(submit) => {
             submit.preventDefault();
             void api<AccountProfile>("/users/profile", {
@@ -71,80 +78,61 @@ function ProfileBody() {
               .catch((error: unknown) => setMessage(sessionMessage(error)));
           }}
         >
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("profile.givenName")}
-            <input
-              required
-              value={givenName}
-              onChange={(input) => setGivenName(input.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-            />
-          </label>
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("profile.familyName")}
-            <input
-              required
-              value={familyName}
-              onChange={(input) => setFamilyName(input.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-            />
-          </label>
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("language.label")}
-            <select
-              value={locale}
-              onChange={(input) => setLocale(input.target.value)}
-              className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-            >
+          <Field label={translate("profile.givenName")}>
+            <Input required value={givenName} onChange={(input) => setGivenName(input.target.value)} />
+          </Field>
+          <Field label={translate("profile.familyName")}>
+            <Input required value={familyName} onChange={(input) => setFamilyName(input.target.value)} />
+          </Field>
+          <Field label={translate("language.label")}>
+            <NativeSelect value={locale} onChange={(input) => setLocale(input.target.value)}>
               {localeCodes.map((code) => (
                 <option key={code} value={code}>
                   {languageLabels[code]}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="mt-4 block text-sm font-semibold">
-            {translate("profile.avatar")}
-            <div className="mt-1">
-              {avatarPath ? (
-                <img
-                  src={mediaUrl(avatarPath)}
-                  alt="Avatar"
-                  className="mb-2 h-20 w-20 rounded-full object-cover"
-                />
-              ) : (
-                <p className="mb-2 text-sm font-normal text-[#666666]">{translate("profile.noAvatar")}</p>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="block w-full text-sm font-normal"
-                onChange={(input) => {
-                  const file = input.target.files?.[0];
-                  if (!file) {
-                    return;
-                  }
-                  const body = new FormData();
-                  body.set("file", file);
-                  void api<{ avatar_path: string }>("/account/avatar", { method: "POST", body })
-                    .then((saved) => {
-                      setAvatarPath(saved.avatar_path);
-                      setMessage("Avatar uploaded");
-                    })
-                    .catch((error: unknown) => setMessage(sessionMessage(error)));
-                }}
-              />
+            </NativeSelect>
+          </Field>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-bold">{translate("profile.avatar")}</p>
+            <div className="flex items-center gap-4">
+              <Avatar className="size-20">
+                {avatarPath ? <AvatarImage src={mediaUrl(avatarPath)} alt="Avatar" /> : null}
+                <AvatarFallback aria-hidden="true" className="text-xl font-bold">
+                  {initials(givenName, familyName)}
+                </AvatarFallback>
+              </Avatar>
+              {avatarPath ? null : <p className="text-sm text-muted-foreground">{translate("profile.noAvatar")}</p>}
             </div>
-          </label>
-          <button type="submit" className="mt-6 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
+            <Input
+              type="file"
+              accept="image/*"
+              aria-label={translate("profile.avatar")}
+              onChange={(input) => {
+                const file = input.target.files?.[0];
+                if (!file) {
+                  return;
+                }
+                const body = new FormData();
+                body.set("file", file);
+                void api<{ avatar_path: string }>("/account/avatar", { method: "POST", body })
+                  .then((saved) => {
+                    setAvatarPath(saved.avatar_path);
+                    setMessage("Avatar uploaded");
+                  })
+                  .catch((error: unknown) => setMessage(sessionMessage(error)));
+              }}
+            />
+          </div>
+          <Button type="submit" className="self-start">
             {translate("common.save")}
-          </button>
+          </Button>
         </form>
       ) : null}
       <div className="mt-8 flex flex-wrap gap-3">
-        <button
+        <Button
           type="button"
-          className="rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
+          variant="secondary"
           onClick={() => {
             void api("/session/sign-out", { method: "POST" })
               .then(() => {
@@ -154,24 +142,30 @@ function ProfileBody() {
           }}
         >
           {translate("common.signOut")}
-        </button>
-        <button
-          type="button"
-          className="rounded-md border border-[#c0392b] px-4 py-2 text-sm font-semibold text-[#c0392b]"
-          onClick={() => {
-            if (!window.confirm(translate("profile.deleteConfirm"))) {
-              return;
-            }
-            void api("/users", { method: "DELETE" })
-              .then(() => {
-                window.location.href = "/events";
-              })
-              .catch((error: unknown) => setMessage(sessionMessage(error)));
-          }}
-        >
+        </Button>
+        <Button type="button" variant="destructive" onClick={() => setConfirmingDelete(true)}>
           {translate("profile.deleteAccount")}
-        </button>
+        </Button>
       </div>
+      <ConfirmDialog
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={translate("profile.deleteAccount")}
+        description={translate("profile.deleteConfirm")}
+        confirmLabel={translate("profile.deleteAccount")}
+        cancelLabel={translate("common.cancel")}
+        onConfirm={() => {
+          void api("/users", { method: "DELETE" })
+            .then(() => {
+              window.location.href = "/events";
+            })
+            .catch((error: unknown) => setMessage(sessionMessage(error)));
+        }}
+      />
     </main>
   );
+}
+
+function initials(givenName: string, familyName: string) {
+  return `${givenName.charAt(0)}${familyName.charAt(0)}`.toUpperCase();
 }
