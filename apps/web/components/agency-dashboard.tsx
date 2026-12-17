@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   agencyAnnualPaidMonths,
   agencyBundles,
@@ -62,10 +62,8 @@ function AgencyBody() {
   const [directoryRevision, setDirectoryRevision] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
 
-  async function load() {
-    const body = await api<SubAccountList>("/account/sub-accounts");
+  const applyList = useCallback((body: SubAccountList) => {
     setList(body);
-    setMessage("");
     setDirectoryRevision((revision) => revision + 1);
     if (body.bundle_size === 5 || body.bundle_size === 10 || body.bundle_size === 20) {
       setBundleSize(body.bundle_size);
@@ -73,11 +71,30 @@ function AgencyBody() {
     if (body.billing_interval === "monthly" || body.billing_interval === "annual") {
       setBillingInterval(body.billing_interval);
     }
+  }, []);
+
+  /** Refresh after an action. Leaves the action's own message on screen. */
+  async function load() {
+    applyList(await api<SubAccountList>("/account/sub-accounts"));
   }
 
   useEffect(() => {
-    void load().catch((error: unknown) => setMessage(sessionMessage(error)));
-  }, [checkoutState]);
+    let cancelled = false;
+    void api<SubAccountList>("/account/sub-accounts")
+      .then((body) => {
+        if (!cancelled) {
+          applyList(body);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setMessage(sessionMessage(error));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkoutState, applyList]);
 
   async function continueBundleCheckout() {
     setCheckoutBusy(true);
