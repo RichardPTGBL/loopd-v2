@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Button } from "@loopd/ui/components/button";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
+import { NativeSelect } from "@loopd/ui/components/native-select";
 import { Shell, Status, sessionMessage } from "../../../components/shell";
 import { api } from "../../../lib/api";
 import { useLocale } from "../../../lib/locale";
@@ -59,62 +63,46 @@ function Directory() {
   }, []);
 
   return (
-    <main className="px-6 py-8">
-      <h1 className="text-[28px] font-extrabold">{translate("admin.directory")}</h1>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+      <h1 className="text-3xl font-extrabold">{translate("admin.directory")}</h1>
       <form
-        className="mt-6 flex flex-wrap items-end gap-4 text-sm"
+        className="glass mt-6 flex max-w-4xl flex-wrap items-end gap-4 rounded-2xl p-5 text-sm"
         onSubmit={(event) => {
           event.preventDefault();
           load();
         }}
       >
-        <label>
-          Search
-          <input
-            value={query}
-            onChange={(change) => setQuery(change.target.value)}
-            className="mt-1 block rounded-md border border-[#e5e5e5] px-3 py-2"
-          />
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={agencies} onChange={(change) => setAgencies(change.target.checked)} />
+        <Field label="Search">
+          <Input value={query} onChange={(change) => setQuery(change.target.value)} />
+        </Field>
+        <label className="flex h-12 cursor-pointer items-center gap-3 font-semibold">
+          <input type="checkbox" className="size-5 accent-primary" checked={agencies} onChange={(change) => setAgencies(change.target.checked)} />
           Agencies
         </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={standalone}
-            onChange={(change) => setStandalone(change.target.checked)}
-          />
+        <label className="flex h-12 cursor-pointer items-center gap-3 font-semibold">
+          <input type="checkbox" className="size-5 accent-primary" checked={standalone} onChange={(change) => setStandalone(change.target.checked)} />
           Standalone
         </label>
-        <label>
-          Status
-          <select
-            value={status}
-            onChange={(change) => setStatus(change.target.value)}
-            className="mt-1 block rounded-md border border-[#e5e5e5] px-3 py-2"
-          >
+        <Field label="Status">
+          <NativeSelect value={status} onChange={(change) => setStatus(change.target.value)}>
             <option value="">Any</option>
             <option value="active">active</option>
             <option value="suspended">suspended</option>
             <option value="cancelled">cancelled</option>
-          </select>
-        </label>
-        <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 font-semibold text-white">
-          {translate("common.save")}
-        </button>
+          </NativeSelect>
+        </Field>
+        <Button type="submit">{translate("common.save")}</Button>
       </form>
-      <ul className="mt-6 flex flex-col gap-3">
+      <ul className="mt-6 flex max-w-4xl flex-col gap-3">
         {items.map((item) => (
-          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="rounded-md border border-[#e5e5e5] px-4 py-3 text-sm">
-            <Link href={`/admin/accounts/${item.account_id}`} className="font-extrabold text-[#3D38F5]">
+          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm">
+            <Link href={`/admin/accounts/${item.account_id}`} className="font-extrabold text-primary underline-offset-4 hover:underline">
               {item.account_name}
             </Link>
-            {item.agency_name ? <p className="text-[#666666]">{item.agency_name}</p> : null}
+            {item.agency_name ? <p className="text-muted-foreground">{item.agency_name}</p> : null}
             {item.event_uuid ? (
               <p className="mt-1">
-                <Link href={`/admin/events/${item.event_uuid}`} className="font-semibold">
+                <Link href={`/admin/events/${item.event_uuid}`} className="font-semibold underline-offset-4 hover:underline">
                   {item.event_name}
                 </Link>
                 {" · "}
@@ -124,7 +112,7 @@ function Directory() {
                 {item.event_closed_at ? ` · closed ${item.event_closed_at}` : ""}
               </p>
             ) : (
-              <p className="mt-1 text-[#666666]">No events</p>
+              <p className="mt-1 text-muted-foreground">No events</p>
             )}
           </li>
         ))}

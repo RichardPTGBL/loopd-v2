@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@loopd/ui/components/button";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { api } from "../lib/api";
 import { useLocale } from "../lib/locale";
 import { sessionMessage, Shell, Status } from "./shell";
@@ -27,6 +29,7 @@ function FailedPaymentsBody() {
   const { translate } = useLocale();
   const [items, setItems] = useState<FailedPayment[]>([]);
   const [message, setMessage] = useState("");
+  const [closing, setClosing] = useState<FailedPayment | null>(null);
 
   function load() {
     void api<{ items: FailedPayment[] }>("/admin/failed-payments")
@@ -39,34 +42,42 @@ function FailedPaymentsBody() {
   }, []);
 
   return (
-    <main className="px-6 py-8">
-      <h1 className="text-[28px] font-extrabold">{translate("admin.failedPayments")}</h1>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+      <h1 className="text-3xl font-extrabold">{translate("admin.failedPayments")}</h1>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm text-[#666666]">{translate("admin.failedPaymentsEmpty")}</p>
+        <p className="mt-4 text-sm text-muted-foreground">{translate("admin.failedPaymentsEmpty")}</p>
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
+        <ul className="mt-6 flex max-w-3xl flex-col gap-3">
           {items.map((item) => (
-            <li key={item.id} className="rounded-md border border-[#ffdbe3] px-4 py-3">
+            <li key={item.id} className="glass rounded-2xl px-5 py-4">
               <p className="text-sm font-extrabold">{item.account_name}</p>
-              <p className="mt-1 text-sm text-[#666666]">{item.email}</p>
-              <p className="mt-1 text-sm text-[#666666]">
+              <p className="mt-1 text-sm text-muted-foreground">{item.email}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
                 {item.suspended ? translate("agency.suspended") : translate("agency.active")}
               </p>
-              <button
-                type="button"
-                className="mt-3 rounded-md border border-[#b42318] px-4 py-2 text-sm font-semibold text-[#b42318]"
-                onClick={() => {
-                  void api(`/admin/failed-payments/${item.id}/close`, { method: "POST" })
-                    .then(() => load())
-                    .catch((error: unknown) => setMessage(sessionMessage(error)));
-                }}
-              >
+              <Button type="button" variant="destructive" size="sm" className="mt-3" onClick={() => setClosing(item)}>
                 {translate("admin.closeAgency")}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={closing !== null}
+        onOpenChange={(open) => {
+          if (!open) setClosing(null);
+        }}
+        title={translate("admin.closeAgency")}
+        description={`Close ${closing?.account_name ?? ""}?`}
+        confirmLabel={translate("admin.closeAgency")}
+        cancelLabel={translate("common.cancel")}
+        onConfirm={() => {
+          if (!closing) return;
+          void api(`/admin/failed-payments/${closing.id}/close`, { method: "POST" })
+            .then(() => load())
+            .catch((error: unknown) => setMessage(sessionMessage(error)));
+        }}
+      />
       {message ? (
         <div className="mt-6">
           <Status message={message} />

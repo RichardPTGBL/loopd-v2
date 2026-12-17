@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Button, buttonVariants } from "@loopd/ui/components/button";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
 import { api } from "../../lib/api";
 import { useLocale } from "../../lib/locale";
 import { Shell, Status, sessionMessage } from "../../components/shell";
@@ -37,35 +40,35 @@ function AdminInvite() {
   }, []);
 
   return (
-    <main className="px-6 py-8">
-      <h1 className="text-[28px] font-extrabold">{translate("admin.title")}</h1>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+      <h1 className="text-3xl font-extrabold">{translate("admin.title")}</h1>
       {summary ? (
         <dl className="mt-6 grid max-w-xl grid-cols-2 gap-4 text-sm">
-          <div>
-            <dt className="text-[#666666]">{translate("admin.openAgencies")}</dt>
-            <dd className="text-2xl font-extrabold">{summary.open_agencies}</dd>
+          <div className="glass rounded-2xl px-5 py-4">
+            <dt className="text-muted-foreground">{translate("admin.openAgencies")}</dt>
+            <dd className="mt-1 text-2xl font-extrabold">{summary.open_agencies}</dd>
           </div>
-          <div>
-            <dt className="text-[#666666]">{translate("admin.openSubAccounts")}</dt>
-            <dd className="text-2xl font-extrabold">{summary.open_sub_accounts}</dd>
+          <div className="glass rounded-2xl px-5 py-4">
+            <dt className="text-muted-foreground">{translate("admin.openSubAccounts")}</dt>
+            <dd className="mt-1 text-2xl font-extrabold">{summary.open_sub_accounts}</dd>
           </div>
-          <div>
-            <dt className="text-[#666666]">{translate("admin.mrr")}</dt>
-            <dd className="text-2xl font-extrabold">£{summary.mrr_gbp.toFixed(2)}</dd>
+          <div className="glass rounded-2xl px-5 py-4">
+            <dt className="text-muted-foreground">{translate("admin.mrr")}</dt>
+            <dd className="mt-1 text-2xl font-extrabold">£{summary.mrr_gbp.toFixed(2)}</dd>
           </div>
-          <div>
-            <dt className="text-[#666666]">{translate("admin.failedPayments")}</dt>
-            <dd className="text-2xl font-extrabold">{summary.suspended_agencies}</dd>
+          <div className="glass rounded-2xl px-5 py-4">
+            <dt className="text-muted-foreground">{translate("admin.failedPayments")}</dt>
+            <dd className="mt-1 text-2xl font-extrabold">{summary.suspended_agencies}</dd>
           </div>
         </dl>
       ) : null}
       <p className="mt-6">
-        <Link href="/admin/accounts" className="text-sm font-semibold text-[#3D38F5]">
+        <Link href="/admin/accounts" className={buttonVariants({ variant: "secondary" })}>
           {translate("admin.directory")}
         </Link>
       </p>
       <form
-        className="mt-6 max-w-md"
+        className="glass mt-8 flex max-w-md flex-col gap-4 rounded-2xl p-6"
         onSubmit={(event) => {
           event.preventDefault();
           setMessage("");
@@ -80,26 +83,21 @@ function AdminInvite() {
             .catch((error: unknown) => setMessage(sessionMessage(error)));
         }}
       >
-        <label className="block text-sm font-semibold">
-          {translate("admin.invite")}
-          <input
+        <Field label={translate("admin.invite")}>
+          <Input
             type="email"
             required
             value={email}
             onChange={(change) => setEmail(change.target.value)}
-            className="mt-2 w-full rounded-md border border-[#e5e5e5] px-3 py-2 font-normal"
             placeholder={translate("admin.inviteEmail")}
           />
-        </label>
-        <button
-          type="submit"
-          className="mt-3 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white"
-        >
+        </Field>
+        <Button type="submit" className="self-start">
           {translate("admin.invite")}
-        </button>
+        </Button>
       </form>
-      <p className="mt-8">
-        <Link href="/admin/payments" className="text-sm font-semibold text-[#3D38F5]">
+      <p className="mt-4">
+        <Link href="/admin/payments" className={buttonVariants({ variant: "secondary" })}>
           {translate("admin.failedPayments")}
         </Link>
       </p>

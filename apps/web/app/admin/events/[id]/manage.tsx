@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@loopd/ui/components/button";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
 import { api } from "../../../../lib/api";
 import { useLocale } from "../../../../lib/locale";
@@ -17,6 +19,7 @@ export function EventManage({ id }: { id: string }) {
   const { translate } = useLocale();
   const [event, setEvent] = useState<AdminEvent | null>(null);
   const [message, setMessage] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   function load() {
     void api<AdminEvent>(`/admin/events/${id}`)
@@ -37,27 +40,36 @@ export function EventManage({ id }: { id: string }) {
 
   return (
     <Shell>
-      <main className="px-6 py-8">
-        <h1 className="text-[28px] font-extrabold">{event?.event_name ?? translate("admin.directory")}</h1>
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <h1 className="text-3xl font-extrabold">{event?.event_name ?? translate("admin.directory")}</h1>
         {event ? (
           <>
-            <p className="mt-2 text-sm text-[#666666]">
+            <p className="mt-2 text-sm text-muted-foreground">
               {event.event_status}
               {event.event_closed_at ? ` · ${event.event_closed_at}` : ""}
             </p>
-            <div className="mt-6 flex gap-3">
-              <button type="button" className="rounded-md border px-4 py-2 text-sm font-semibold" onClick={() => act(`/admin/events/${id}/suspend`)}>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Button type="button" variant="secondary" onClick={() => act(`/admin/events/${id}/suspend`)}>
                 {translate("admin.suspend")}
-              </button>
-              <button type="button" className="rounded-md border px-4 py-2 text-sm font-semibold" onClick={() => act(`/admin/events/${id}/restore`)}>
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => act(`/admin/events/${id}/restore`)}>
                 {translate("admin.restore")}
-              </button>
-              <button type="button" className="rounded-md border border-[#b42318] px-4 py-2 text-sm font-semibold text-[#b42318]" onClick={() => act(`/admin/events/${id}/cancel`)}>
+              </Button>
+              <Button type="button" variant="destructive" onClick={() => setConfirming(true)}>
                 {translate("admin.cancelEvent")}
-              </button>
+              </Button>
             </div>
           </>
         ) : null}
+        <ConfirmDialog
+          open={confirming}
+          onOpenChange={setConfirming}
+          title={translate("admin.cancelEvent")}
+          description={`Cancel ${event?.event_name ?? ""}?`}
+          confirmLabel={translate("admin.cancelEvent")}
+          cancelLabel={translate("common.cancel")}
+          onConfirm={() => act(`/admin/events/${id}/cancel`)}
+        />
         {message ? (
           <div className="mt-6">
             <Status message={message} />
