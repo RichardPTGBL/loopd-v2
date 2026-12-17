@@ -51,7 +51,6 @@ jobs:
     permissions:
       contents: write
     # Report only until baselines are regenerated on this runner (workflow_dispatch, update_snapshots).
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
