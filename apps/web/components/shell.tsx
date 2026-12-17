@@ -3,6 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AppShell, NavItem, NavSection } from "@loopd/ui/components/app-shell";
+import { Button } from "@loopd/ui/components/button";
 import { api } from "../lib/api";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import type { MessageKey } from "@loopd/i18n";
@@ -37,46 +39,11 @@ function ShellFrame({
   eventId?: string;
   children: React.ReactNode;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = () => setMenuOpen(false);
-
   return (
     <BillingSuspendedGate>
-      <div className="min-h-screen bg-white text-[#000000e0] md:flex">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-[#ffdbe3] bg-white px-4 py-3 md:hidden">
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#e5e5e5]"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <MenuIcon open={menuOpen} />
-          </button>
-          <p className="text-lg font-extrabold tracking-tight">Loopd</p>
-        </header>
-        {menuOpen ? (
-          <div className="md:hidden">
-            <button
-              type="button"
-              className="fixed inset-0 z-20 bg-black/40"
-              aria-label="Close menu"
-              onClick={closeMenu}
-            />
-            <div
-              id="mobile-nav"
-              className="fixed top-16 start-0 z-30 h-[calc(100%-4rem)] w-[280px] overflow-y-auto border-e border-[#ffdbe3] bg-white"
-            >
-              <SideNav eventId={eventId} onNavigate={closeMenu} />
-            </div>
-          </div>
-        ) : null}
-        <aside className="hidden w-[280px] shrink-0 border-e border-[#ffdbe3] bg-white md:block">
-          <SideNav eventId={eventId} />
-        </aside>
-        <div className="min-w-0 flex-1">{children}</div>
-      </div>
+      <AppShell brand="Loopd" sidebar={<SideNav eventId={eventId} />} openMenuLabel="Open menu" closeMenuLabel="Close menu">
+        {children}
+      </AppShell>
     </BillingSuspendedGate>
   );
 }
@@ -112,8 +79,9 @@ function BillingSuspendedGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () => void }) {
+function SideNav({ eventId }: { eventId?: string }) {
   const { translate } = useLocale();
+  const pathname = usePathname();
   const [isAgency, setIsAgency] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
@@ -150,77 +118,46 @@ function SideNav({ eventId, onNavigate }: { eventId?: string; onNavigate?: () =>
   }, []);
 
   return (
-    <div className="px-6 pt-8 pb-8">
-      <p className="text-lg font-extrabold tracking-tight">Loopd</p>
-      <LanguageSwitcher className="mt-6" />
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Account</p>
-      <Link href="/profile" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-        {translate("nav.profile")}
-      </Link>
-      {isAgency ? (
-        <Link href="/agency" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-          {translate("nav.agency")}
-        </Link>
-      ) : null}
-      {isAdmin ? (
-        <Link href="/admin" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#242424]">
-          {translate("admin.title")}
-        </Link>
-      ) : null}
-      <p className="mt-6 text-xs font-semibold uppercase tracking-wide text-[#666666]">Events</p>
-      <Link href="/events" onClick={() => closeAfterNavigate(onNavigate)} className="mt-2 block text-sm font-semibold text-[#fd0890]">
-        {translate("nav.events")}
-      </Link>
-      {eventId ? (
-        <Suspense fallback={null}>
-          <EventNav eventId={eventId} onNavigate={onNavigate} />
-        </Suspense>
-      ) : null}
-    </div>
+    <>
+      <LanguageSwitcher />
+      <NavSection heading="Account" className="mt-6">
+        <NavItem render={<Link href="/profile" />}>{translate("nav.profile")}</NavItem>
+        {isAgency ? <NavItem render={<Link href="/agency" />}>{translate("nav.agency")}</NavItem> : null}
+        {isAdmin ? <NavItem render={<Link href="/admin" />}>{translate("admin.title")}</NavItem> : null}
+      </NavSection>
+      <NavSection heading="Events">
+        <NavItem render={<Link href="/events" />} active={pathname === "/events"}>
+          {translate("nav.events")}
+        </NavItem>
+        {eventId ? (
+          <Suspense fallback={null}>
+            <EventNav eventId={eventId} />
+          </Suspense>
+        ) : null}
+      </NavSection>
+    </>
   );
 }
 
-function EventNav({ eventId, onNavigate }: { eventId: string; onNavigate?: () => void }) {
+function EventNav({ eventId }: { eventId: string }) {
   const pathname = usePathname();
   const { translate } = useLocale();
   return (
-    <nav className="mt-8 flex flex-col gap-1">
+    <>
       {links.map((link) => {
         const href = link.href(eventId);
-        const active = pathname === href;
         return (
-          <Link
-            key={href}
-            href={href}
-            onClick={() => closeAfterNavigate(onNavigate)}
-            className={`rounded-md px-3 py-2 text-sm font-semibold ${active ? "bg-[#fff0f6] text-[#fd0890]" : "text-[#242424]"}`}
-          >
+          <NavItem key={href} render={<Link href={href} />} active={pathname === href}>
             {translate(link.key)}
-          </Link>
+          </NavItem>
         );
       })}
-    </nav>
-  );
-}
-
-function closeAfterNavigate(onNavigate?: () => void) {
-  window.setTimeout(() => onNavigate?.(), 0);
-}
-
-function MenuIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      {open ? (
-        <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.8" />
-      ) : (
-        <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.8" />
-      )}
-    </svg>
+    </>
   );
 }
 
 export function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-[#666666]">{children}</p>;
+  return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
 export function Status({ message }: { message: string }) {
@@ -252,10 +189,8 @@ function LocalSessionButton() {
         });
       }}
     >
-      <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
-        Continue on this computer
-      </button>
-      {error ? <p className="mt-2 text-sm text-[#666666]">{error}</p> : null}
+      <Button type="submit">Continue on this computer</Button>
+      {error ? <p className="mt-2 text-sm text-muted-foreground">{error}</p> : null}
     </form>
   );
 }
@@ -278,9 +213,9 @@ export function sessionMessage(error: unknown): string {
 export function SignOutButton({ onError }: { onError?: (message: string) => void }) {
   const { translate } = useLocale();
   return (
-    <button
-      type="button"
-      className="mt-4 rounded-md border border-[#e5e5e5] px-4 py-2 text-sm font-semibold"
+    <Button
+      variant="secondary"
+      className="mt-4"
       onClick={() => {
         void api("/session/sign-out", { method: "POST" })
           .then(() => {
@@ -290,6 +225,6 @@ export function SignOutButton({ onError }: { onError?: (message: string) => void
       }}
     >
       {translate("common.signOut")}
-    </button>
+    </Button>
   );
 }

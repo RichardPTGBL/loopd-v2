@@ -1,5 +1,6 @@
 "use client";
 
+import { NativeSelect } from "@loopd/ui/components/native-select";
 import {
   createContext,
   useCallback,
@@ -131,17 +132,17 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
   return (
     <label className={`block text-sm font-semibold ${className}`}>
       {translate("language.label")}
-      <select
+      <NativeSelect
         value={locale}
         onChange={(event) => setLocale(normalizeLocale(event.target.value))}
-        className="mt-1 h-11 w-full max-w-xs rounded-md border border-[#e5e5e5] px-3"
+        className="mt-1 max-w-xs"
       >
         {languages.map((language) => (
           <option key={language.code} value={language.code}>
             {language.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
