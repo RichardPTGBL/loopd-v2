@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Button } from "@loopd/ui/components/button";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
+import { NativeSelect } from "@loopd/ui/components/native-select";
 import { api } from "../lib/api";
 import { sessionMessage, Status } from "./shell";
 
@@ -63,7 +67,7 @@ export function AgencyDirectory({ revision }: { revision: number }) {
         : `£${directory.bundle_price_gbp}/mo ex VAT`;
 
   return (
-    <section className="mt-8">
+    <section className="mt-8 flex max-w-3xl flex-col gap-4">
       {directory ? (
         <p className="text-sm font-semibold">
           Storage {formatBytes(directory.storage_bytes)} of {formatBytes(directory.storage_cap_bytes)}
@@ -71,56 +75,36 @@ export function AgencyDirectory({ revision }: { revision: number }) {
         </p>
       ) : null}
       <form
-        className="mt-4 flex flex-wrap items-end gap-4 text-sm"
+        className="glass grid gap-4 rounded-2xl p-5 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           load();
         }}
       >
-        <label>
-          Search
-          <input
-            value={query}
-            onChange={(change) => setQuery(change.target.value)}
-            className="mt-1 block rounded-md border border-[#e5e5e5] px-3 py-2"
-          />
-        </label>
-        <label>
-          Status
-          <select
-            value={status}
-            onChange={(change) => setStatus(change.target.value)}
-            className="mt-1 block rounded-md border border-[#e5e5e5] px-3 py-2"
-          >
+        <Field label="Search">
+          <Input value={query} onChange={(change) => setQuery(change.target.value)} />
+        </Field>
+        <Field label="Status">
+          <NativeSelect value={status} onChange={(change) => setStatus(change.target.value)}>
             <option value="">Any</option>
             <option value="active">active</option>
             <option value="suspended">suspended</option>
             <option value="cancelled">cancelled</option>
-          </select>
-        </label>
-        <label>
-          Sort
-          <select
-            value={sort}
-            onChange={(change) => setSort(change.target.value)}
-            className="mt-1 block rounded-md border border-[#e5e5e5] px-3 py-2"
-          >
+          </NativeSelect>
+        </Field>
+        <Field label="Sort">
+          <NativeSelect value={sort} onChange={(change) => setSort(change.target.value)}>
             <option value="account_name">Account name</option>
             <option value="event_name">Event name</option>
             <option value="event_end_at">Event end date</option>
-          </select>
-        </label>
-        <button type="submit" className="rounded-md bg-[#3D38F5] px-4 py-2 font-semibold text-white">
-          Apply
-        </button>
+          </NativeSelect>
+        </Field>
+        <Button type="submit">Apply</Button>
       </form>
-      <ul className="mt-6 flex max-w-2xl flex-col gap-3">
+      <ul className="flex flex-col gap-3">
         {directory?.items.map((item) => (
-          <li
-            key={`${item.account_id}-${item.event_uuid ?? "none"}`}
-            className="rounded-md border border-[#e5e5e5] px-4 py-3 text-sm"
-          >
-            <Link href={`/agency/accounts/${item.account_id}`} className="font-extrabold text-[#3D38F5]">
+          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm">
+            <Link href={`/agency/accounts/${item.account_id}`} className="font-extrabold text-primary underline-offset-4 hover:underline">
               {item.account_name}
             </Link>
             {item.event_uuid ? (
@@ -134,16 +118,12 @@ export function AgencyDirectory({ revision }: { revision: number }) {
                 {item.event_closed_at ? ` · closed ${formatDate(item.event_closed_at)}` : ""}
               </p>
             ) : (
-              <p className="mt-1 text-[#666666]">No events</p>
+              <p className="mt-1 text-muted-foreground">No events</p>
             )}
           </li>
         ))}
       </ul>
-      {message ? (
-        <div className="mt-6">
-          <Status message={message} />
-        </div>
-      ) : null}
+      {message ? <Status message={message} /> : null}
     </section>
   );
 }

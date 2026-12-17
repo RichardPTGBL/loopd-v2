@@ -10,6 +10,12 @@ import {
   type AgencyBillingInterval,
   type AgencyBundleSize,
 } from "@loopd/domain";
+import { Badge } from "@loopd/ui/components/badge";
+import { Button } from "@loopd/ui/components/button";
+import { Card } from "@loopd/ui/components/card";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { Field } from "@loopd/ui/components/field";
+import { Input } from "@loopd/ui/components/input";
 import { api } from "../lib/api";
 import { useLocale } from "../lib/locale";
 import { AgencyDirectory } from "./agency-directory";
@@ -30,6 +36,8 @@ type SubAccountList = {
   used: number;
   items: SubAccount[];
 };
+
+type Pending = { kind: "suspend-self" } | { kind: "close-self" } | { kind: "close-sub"; item: SubAccount };
 
 const bundleSizes = [5, 10, 20] as const satisfies readonly AgencyBundleSize[];
 
@@ -52,6 +60,7 @@ function AgencyBody() {
   const [billingInterval, setBillingInterval] = useState<AgencyBillingInterval>("annual");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [directoryRevision, setDirectoryRevision] = useState(0);
+  const [pending, setPending] = useState<Pending | null>(null);
 
   async function load() {
     const body = await api<SubAccountList>("/account/sub-accounts");
@@ -132,14 +141,67 @@ function AgencyBody() {
     }
   }
 
+  function confirmFor(current: Pending | null) {
+    if (current?.kind === "suspend-self") {
+      return {
+        title: translate("agency.suspendSelf"),
+        description: translate("agency.suspendSelfConfirm"),
+        label: translate("agency.suspendSelf"),
+        variant: "default" as const,
+        run: () => {
+          void api("/account/suspend", { method: "POST" })
+            .then(() => {
+              window.location.assign("/agency/suspended");
+            })
+            .catch((error: unknown) => setMessage(sessionMessage(error)));
+        },
+      };
+    }
+    if (current?.kind === "close-self") {
+      return {
+        title: translate("agency.closeSelf"),
+        description: translate("agency.closeSelfConfirm"),
+        label: translate("agency.closeSelf"),
+        variant: "destructive" as const,
+        run: () => {
+          void api("/account/close", { method: "POST" })
+            .then(() => {
+              window.location.assign("/sign-in");
+            })
+            .catch((error: unknown) => setMessage(sessionMessage(error)));
+        },
+      };
+    }
+    const item = current?.kind === "close-sub" ? current.item : null;
+    return {
+      title: translate("agency.close"),
+      description: `Close ${item?.account_name ?? ""}?`,
+      label: translate("agency.close"),
+      variant: "destructive" as const,
+      run: () => {
+        if (!item) {
+          return;
+        }
+        void api(`/account/sub-accounts/${item.id}/close`, { method: "POST" })
+          .then(() => {
+            setMessage("Sub-account closed");
+            return load();
+          })
+          .catch((error: unknown) => setMessage(sessionMessage(error)));
+      },
+    };
+  }
+
+  const confirm = confirmFor(pending);
+
   const hasBundle = list?.bundle_size === 5 || list?.bundle_size === 10 || list?.bundle_size === 20;
   const isUpgrade = hasBundle && bundleSize > (list?.bundle_size ?? 0);
   const isDowngrade = hasBundle && bundleSize < (list?.bundle_size ?? 0);
 
   return (
-    <main className="px-5 py-8 md:ps-[45px]">
-      <h1 className="text-[28px] font-extrabold">{translate("agency.title")}</h1>
-      <p className="mt-2 text-base text-[#666666]">{translate("agency.subtitle")}</p>
+    <main className="px-5 py-8 ps-6 md:ps-12">
+      <h1 className="text-3xl font-extrabold">{translate("agency.title")}</h1>
+      <p className="mt-2 text-base text-muted-foreground">{translate("agency.subtitle")}</p>
       {list ? (
         <p className="mt-4 text-sm font-semibold">
           {translate("agency.seats", { used: list.used, seats: list.seats })}
@@ -151,28 +213,29 @@ function AgencyBody() {
       ) : null}
       <AgencyDirectory revision={directoryRevision} />
       {checkoutState === "success" ? (
-        <p className="mt-4 text-sm font-semibold text-[#0a7a3e]">
+        <p role="status" className="glass mt-4 max-w-lg rounded-xl px-4 py-3 text-sm font-semibold">
           Payment received. Bundle updates when Stripe confirms the webhook.
         </p>
       ) : null}
       {checkoutState === "cancel" ? (
-        <p className="mt-4 text-sm text-[#666666]">Checkout cancelled. Your bundle is unchanged.</p>
+        <p role="status" className="glass mt-4 max-w-lg rounded-xl px-4 py-3 text-sm">Checkout cancelled. Your bundle is unchanged.</p>
       ) : null}
-      <section className="mt-8 max-w-lg rounded-md border border-[#e5e5e5] p-4">
+      <Card className="mt-8 max-w-lg gap-3 p-6">
         <h2 className="font-bold">Agency bundle</h2>
-        <p className="mt-1 text-sm text-[#666666]">
+        <p className="text-sm text-muted-foreground">
           Prices are before VAT at {Math.round(planVatRate * 100)} percent. Annual is 12 months for the
           price of {agencyAnnualPaidMonths}. Upgrades and downgrades apply immediately when usage fits
           the target plan; the current partial month counts as a full month. Annual upgrades charge
           (and downgrades refund) the seat-price delta for remaining months. Monthly downgrades have
           no refund.
         </p>
-        <fieldset className="mt-4 flex flex-wrap gap-4">
+        <fieldset className="mt-2 flex flex-wrap gap-4">
           {(["annual", "monthly"] as const).map((interval) => (
-            <label key={interval} className="flex cursor-pointer items-center gap-2 text-sm">
+            <label key={interval} className="flex cursor-pointer items-center gap-3 text-sm">
               <input
                 type="radio"
                 name="billing_interval"
+                className={radioClass}
                 checked={billingInterval === interval}
                 onChange={() => setBillingInterval(interval)}
               />
@@ -180,24 +243,24 @@ function AgencyBody() {
             </label>
           ))}
         </fieldset>
-        <fieldset className="mt-4 flex flex-col gap-3">
+        <fieldset className="flex flex-col gap-3">
           {bundleSizes.map((size) => {
             const bundle = agencyBundles[size];
             const inclusive = (
               agencyBundleUnitAmountPenceInclusive(size, billingInterval) / 100
             ).toFixed(2);
             return (
-              <label key={size} className="flex cursor-pointer items-start gap-2 text-sm">
+              <label key={size} className="flex cursor-pointer items-start gap-3 text-sm">
                 <input
                   type="radio"
                   name="bundle_size"
                   checked={bundleSize === size}
                   onChange={() => setBundleSize(size)}
-                  className="mt-1"
+                  className={radioClass + " mt-0.5"}
                 />
                 <span>
                   <span className="font-semibold">{size} seats</span>
-                  <span className="block text-[#666666]">
+                  <span className="block text-muted-foreground">
                     {billingInterval === "annual"
                       ? `£${bundle.monthlyGbp * agencyAnnualPaidMonths}/yr (2 months free) · £${inclusive} incl. VAT`
                       : `£${bundle.monthlyGbp}/mo · £${inclusive} incl. VAT`}
@@ -209,12 +272,7 @@ function AgencyBody() {
             );
           })}
         </fieldset>
-        <button
-          type="button"
-          disabled={checkoutBusy}
-          onClick={() => void continueBundleCheckout()}
-          className="mt-4 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-        >
+        <Button type="button" disabled={checkoutBusy} onClick={() => void continueBundleCheckout()} className="mt-2 self-start">
           {checkoutBusy
             ? "Working…"
             : isUpgrade
@@ -222,43 +280,23 @@ function AgencyBody() {
               : isDowngrade
                 ? "Downgrade"
                 : "Continue to Checkout"}
-        </button>
-      </section>
-      <section className="mt-8 max-w-lg rounded-md border border-[#e6e6e6] p-4">
+        </Button>
+      </Card>
+      <Card className="mt-8 max-w-lg gap-3 p-6">
         <h2 className="text-base font-extrabold">{translate("agency.suspendSelf")}</h2>
-        <p className="mt-2 text-sm text-[#666666]">{translate("agency.suspendSelfConfirm")}</p>
-        <button
-          type="button"
-          className="mt-4 rounded-md border border-[#242424] px-4 py-2 text-sm font-semibold"
-          onClick={() => {
-            void api("/account/suspend", { method: "POST" })
-              .then(() => {
-                window.location.assign("/agency/suspended");
-              })
-              .catch((error: unknown) => setMessage(sessionMessage(error)));
-          }}
-        >
+        <p className="text-sm text-muted-foreground">{translate("agency.suspendSelfConfirm")}</p>
+        <Button type="button" variant="secondary" className="self-start" onClick={() => setPending({ kind: "suspend-self" })}>
           {translate("agency.suspendSelf")}
-        </button>
-        <h2 className="mt-6 text-base font-extrabold">{translate("agency.closeSelf")}</h2>
-        <p className="mt-2 text-sm text-[#666666]">{translate("agency.closeSelfConfirm")}</p>
-        <button
-          type="button"
-          className="mt-4 rounded-md border border-[#b42318] px-4 py-2 text-sm font-semibold text-[#b42318]"
-          onClick={() => {
-            void api("/account/close", { method: "POST" })
-              .then(() => {
-                window.location.assign("/sign-in");
-              })
-              .catch((error: unknown) => setMessage(sessionMessage(error)));
-          }}
-        >
+        </Button>
+        <h2 className="mt-4 text-base font-extrabold">{translate("agency.closeSelf")}</h2>
+        <p className="text-sm text-muted-foreground">{translate("agency.closeSelfConfirm")}</p>
+        <Button type="button" variant="destructive" className="self-start" onClick={() => setPending({ kind: "close-self" })}>
           {translate("agency.closeSelf")}
-        </button>
-      </section>
-      {message ? <div className="mt-6"><Status message={message} /></div> : null}
+        </Button>
+      </Card>
+      {message ? <div className="mt-6 max-w-lg"><Status message={message} /></div> : null}
       <form
-        className="mt-8 max-w-lg"
+        className="glass mt-8 flex max-w-lg flex-col gap-4 rounded-2xl p-6"
         onSubmit={(submit) => {
           submit.preventDefault();
           void api("/account/sub-accounts", {
@@ -276,72 +314,54 @@ function AgencyBody() {
             });
         }}
       >
-        <label className="block text-sm font-semibold">
-          {translate("agency.name")}
-          <input
-            required
-            value={name}
-            onChange={(input) => setName(input.target.value)}
-            className="mt-1 h-11 w-full rounded-md border border-[#e5e5e5] px-3"
-          />
-        </label>
-        <button type="submit" className="mt-4 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">
+        <Field label={translate("agency.name")}>
+          <Input required value={name} onChange={(input) => setName(input.target.value)} />
+        </Field>
+        <Button type="submit" className="self-start">
           {translate("agency.create")}
-        </button>
+        </Button>
       </form>
-      <ul className="mt-8 max-w-2xl flex flex-col gap-3">
+      <ul className="mt-8 flex max-w-3xl flex-col gap-3">
         {list?.items.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#e5e5e5] px-4 py-3">
-            <div>
+          <li key={item.id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
+            <div className="flex flex-col gap-1">
               <p className="font-semibold">{item.account_name}</p>
-              <p className="text-sm text-[#666666]">
+              <Badge variant={item.suspended ? "attention" : "live"} className="self-start">
                 {item.suspended ? translate("agency.suspended") : translate("agency.active")}
-              </p>
+              </Badge>
             </div>
             <div className="flex flex-wrap gap-2">
-              {item.suspended ? (
-                <button
-                  type="button"
-                  className="rounded-md border border-[#e5e5e5] px-3 py-2 text-sm font-semibold"
-                  onClick={() => {
-                    void api(`/account/sub-accounts/${item.id}/restore`, { method: "POST" })
-                      .then(() => load())
-                      .catch((error: unknown) => setMessage(sessionMessage(error)));
-                  }}
-                >
-                  {translate("agency.restore")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="rounded-md border border-[#e5e5e5] px-3 py-2 text-sm font-semibold"
-                  onClick={() => {
-                    void api(`/account/sub-accounts/${item.id}/suspend`, { method: "POST" })
-                      .then(() => load())
-                      .catch((error: unknown) => setMessage(sessionMessage(error)));
-                  }}
-                >
-                  {translate("agency.suspend")}
-                </button>
-              )}
-              <button
+              <Button
                 type="button"
-                className="rounded-md bg-red-500 px-3 py-2 text-sm font-semibold text-white"
+                variant="secondary"
+                size="sm"
                 onClick={() => {
-                  void api(`/account/sub-accounts/${item.id}/close`, { method: "POST" })
-                    .then(() => {
-                      setMessage("Sub-account closed");
-                      return load();
-                    })
+                  void api(`/account/sub-accounts/${item.id}/${item.suspended ? "restore" : "suspend"}`, { method: "POST" })
+                    .then(() => load())
                     .catch((error: unknown) => setMessage(sessionMessage(error)));
                 }}
               >
+                {item.suspended ? translate("agency.restore") : translate("agency.suspend")}
+              </Button>
+              <Button type="button" variant="destructive" size="sm" onClick={() => setPending({ kind: "close-sub", item })}>
                 {translate("agency.close")}
-              </button>
+              </Button>
             </div>
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(next) => !next && setPending(null)}
+        title={confirm.title}
+        description={confirm.description}
+        confirmLabel={confirm.label}
+        cancelLabel={translate("common.cancel")}
+        confirmVariant={confirm.variant}
+        onConfirm={confirm.run}
+      />
     </main>
   );
 }
+
+const radioClass = "size-5 accent-primary";
