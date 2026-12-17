@@ -43,7 +43,7 @@ function MediaTile({ kind, src, fallbackSrc, alt, label, selected, onSelect }: M
       ) : (
         <span className="flex size-full flex-col items-center justify-center gap-2 p-2 text-center text-xs font-semibold">
           <Icon className="size-6 text-primary" aria-hidden="true" />
-          <span className="line-clamp-3 break-words">{label}</span>
+          <span dir="auto" className="line-clamp-3 break-words">{label}</span>
         </span>
       )}
     </button>

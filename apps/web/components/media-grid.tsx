@@ -1,6 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ImageOff } from "lucide-react";
+import { Button, buttonVariants } from "@loopd/ui/components/button";
+import { Card, CardTitle } from "@loopd/ui/components/card";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { EmptyState } from "@loopd/ui/components/empty-state";
+import { Label } from "@loopd/ui/components/label";
+import { MediaGrid as TileGrid } from "@loopd/ui/components/media-grid";
+import { MediaTile } from "@loopd/ui/components/media-tile";
+import { NativeSelect } from "@loopd/ui/components/native-select";
+import { Skeleton } from "@loopd/ui/components/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@loopd/ui/components/tabs";
+import { Textarea } from "@loopd/ui/components/textarea";
 import { api, mediaUrl, type MediaItem } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -12,16 +24,28 @@ const groups = [
 ] as const;
 
 type Group = (typeof groups)[number][0];
+type Confirm = "delete" | "approve_all" | null;
+
+function tileKind(item: MediaItem): "photo" | "video" | "text" | "other" {
+  if (item.content_type === "photo") return "photo";
+  if (item.content_type === "text_post") return "text";
+  return item.content_type.includes("video") ? "video" : "other";
+}
+
+function tileLabel(item: MediaItem): string {
+  return item.content_type === "text_post" ? item.note || "Text post" : (item.filename ?? item.content_type);
+}
 
 export function MediaGrid({ eventId }: { eventId: string }) {
   const [items, setItems] = useState<MediaItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [folders, setFolders] = useState<Array<{ id: string; name: string }>>([]);
   const [folder, setFolder] = useState("");
   const [group, setGroup] = useState<Group>("published");
   const [selected, setSelected] = useState<string | null>(null);
-  const [caption, setCaption] = useState("");
   const [captionsEnabled, setCaptionsEnabled] = useState(true);
-  const [message, setMessage] = useState("Loading photos");
+  const [message, setMessage] = useState("");
+  const [confirm, setConfirm] = useState<Confirm>(null);
 
   async function load() {
     const [media, folderList] = await Promise.all([
@@ -35,13 +59,29 @@ export function MediaGrid({ eventId }: { eventId: string }) {
   }
 
   useEffect(() => {
-    void load().catch((error: unknown) => setMessage(sessionMessage(error)));
+    let cancelled = false;
+    async function loadInitial() {
+      try {
+        const [media, folderList] = await Promise.all([
+          api<{ captions: boolean; items: MediaItem[] }>(`/file?event_id=${eventId}`),
+          api<{ items: Array<{ id: string; name: string }> }>(`/events/${eventId}/folders`),
+        ]);
+        if (cancelled) return;
+        setItems(media.items);
+        setCaptionsEnabled(media.captions);
+        setFolders(folderList.items);
+        setMessage(media.items.length === 0 ? "No media yet" : "");
+      } catch (error) {
+        if (cancelled) return;
+        setMessage(sessionMessage(error));
+      }
+      if (!cancelled) setLoaded(true);
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
   }, [eventId]);
-
-  useEffect(() => {
-    const current = items.find((item) => item.id === selected);
-    setCaption(current?.note ?? "");
-  }, [selected, items]);
 
   const visible = items.filter((item) => {
     if (folder && item.folder !== folder) {
@@ -69,12 +109,9 @@ export function MediaGrid({ eventId }: { eventId: string }) {
     }
   }
 
-  async function saveCaption() {
-    if (!selected) {
-      return;
-    }
+  async function saveCaption(id: string, caption: string) {
     try {
-      await api("/file", { method: "PUT", body: JSON.stringify({ id: selected, note: caption }) });
+      await api("/file", { method: "PUT", body: JSON.stringify({ id, note: caption }) });
       await load();
       setMessage("Caption saved");
     } catch (error) {
@@ -84,155 +121,162 @@ export function MediaGrid({ eventId }: { eventId: string }) {
 
   const active = items.find((item) => item.id === selected) ?? null;
   const waiting = items.some((item) => item.group === "needs_approval");
+  const noMedia = loaded && items.length === 0 && message === "No media yet";
 
   return (
     <Shell eventId={eventId}>
-      <main className="px-5 py-8 md:pl-[45px]">
+      <main className="px-5 py-8 ps-6 md:ps-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-[28px] font-extrabold">Photos & Videos</h1>
-          {waiting ? (
-            <button
-              type="button"
-              className="rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white"
-              onClick={() => void setStatus({ approve_all: true })}
-            >
-              Approve all waiting
-            </button>
-          ) : null}
+          <h1 className="text-3xl font-extrabold">Photos & Videos</h1>
+          {waiting ? <Button onClick={() => setConfirm("approve_all")}>Approve all waiting</Button> : null}
         </div>
-        <div className="mt-6 flex flex-wrap gap-2">
-          {groups.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setGroup(id);
-                setSelected(null);
-              }}
-              className={`rounded-md px-3 py-2 text-sm font-semibold ${group === id ? "bg-[#fff0f6] text-[#fd0890]" : "border border-[#e5e5e5]"}`}
-            >
-              {label}
-              <span className="ml-2 text-[#666666]">
-                {items.filter((item) => item.group === id && (!folder || item.folder === folder)).length}
-              </span>
-            </button>
-          ))}
-        </div>
-        <label className="mt-4 block text-sm font-semibold">
-          Folder
-          <select
-            value={folder}
-            onChange={(event) => setFolder(event.target.value)}
-            className="mt-1 h-11 rounded-md border border-[#e5e5e5] px-3"
-          >
+        <Tabs
+          className="mt-6"
+          value={group}
+          onValueChange={(value) => {
+            setGroup(value as Group);
+            setSelected(null);
+          }}
+        >
+          <TabsList className="flex-wrap">
+            {groups.map(([id, label]) => (
+              <TabsTrigger key={id} value={id}>
+                {label}
+                <span className="ms-2 opacity-80">
+                  {items.filter((item) => item.group === id && (!folder || item.folder === folder)).length}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <div className="mt-4 flex max-w-xs flex-col gap-2">
+          <Label htmlFor="media-folder">Folder</Label>
+          <NativeSelect id="media-folder" value={folder} onChange={(event) => setFolder(event.target.value)}>
             <option value="">All folders</option>
             {folders.map((item) => (
               <option key={item.id} value={item.name}>
                 {item.name}
               </option>
             ))}
-          </select>
-        </label>
-        {message ? <div className="mt-6"><Status message={message} /></div> : null}
-        <div className="mt-6 grid grid-cols-3 gap-1 md:grid-cols-6 md:gap-2">
-          {visible.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelected(item.id)}
-              className={`aspect-square overflow-hidden rounded-lg bg-[#f5f5f5] text-left ${selected === item.id ? "ring-2 ring-[#3D38F5]" : ""}`}
-            >
-              {item.content_type === "photo" ? (
-                <img
+          </NativeSelect>
+        </div>
+        {message && !noMedia ? <div className="mt-6"><Status message={message} /></div> : null}
+        <div className="mt-6">
+          {!loaded ? (
+            <TileGrid aria-hidden="true">
+              {Array.from({ length: 12 }, (_, key) => (
+                <Skeleton key={key} className="aspect-square rounded-xl" />
+              ))}
+            </TileGrid>
+          ) : noMedia ? (
+            <EmptyState icon={<ImageOff />} title={message} description="Photos and videos from guests appear here." />
+          ) : (
+            <TileGrid>
+              {visible.map((item) => (
+                <MediaTile
+                  key={item.id}
+                  kind={tileKind(item)}
                   src={mediaUrl(item.thumbnail_path ?? item.content_path)}
-                  alt={item.filename ?? "Photo"}
-                  className="h-full w-full object-cover"
-                  onError={(event) => {
-                    event.currentTarget.src = mediaUrl(item.content_path);
-                  }}
+                  fallbackSrc={mediaUrl(item.content_path)}
+                  alt={tileKind(item) === "photo" ? (item.filename ?? "Photo") : tileLabel(item)}
+                  label={tileLabel(item)}
+                  selected={selected === item.id}
+                  onSelect={() => setSelected(item.id)}
                 />
-              ) : (
-                <span className="flex h-full items-center justify-center p-2 text-center text-xs">
-                  {item.content_type === "text_post" ? item.note || "Text post" : item.filename ?? item.content_type}
-                </span>
-              )}
-            </button>
-          ))}
+              ))}
+            </TileGrid>
+          )}
         </div>
         {active ? (
-          <section className="mt-8 max-w-lg rounded-lg border border-[#e5e5e5] p-4">
-            <h2 className="text-lg font-bold">Selected media</h2>
-            <p className="mt-1 text-sm text-[#666666]">{active.filename ?? active.content_type}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {active.group === "needs_approval" ? (
-                <Action label="Approve" onClick={() => void setStatus({ ids: [active.id], approved: 1 })} />
-              ) : null}
-              {active.group !== "hidden" && active.group !== "deleted" ? (
-                <Action label="Hide" onClick={() => void setStatus({ ids: [active.id], asset_visible: 0 })} />
-              ) : null}
-              {active.group === "hidden" ? (
-                <Action label="Show" onClick={() => void setStatus({ ids: [active.id], asset_visible: 1 })} />
-              ) : null}
-              {active.group !== "deleted" ? (
-                <Action label="Delete" tone="danger" onClick={() => void setStatus({ ids: [active.id], deleted: 1 })} />
-              ) : (
-                <Action
-                  label="Restore"
-                  onClick={() => void setStatus({ ids: [active.id], deleted: 0, asset_visible: 1, approved: 1 })}
-                />
-              )}
-              <a
-                href={mediaUrl(active.content_path)}
-                download={active.filename ?? undefined}
-                className="rounded-md border border-[#e5e5e5] px-3 py-2 text-sm font-semibold"
-              >
-                Download
-              </a>
-            </div>
-            {captionsEnabled ? (
-              <label className="mt-4 block text-sm font-semibold">
-                Caption
-                <textarea
-                  value={caption}
-                  onChange={(event) => setCaption(event.target.value)}
-                  className="mt-1 min-h-24 w-full rounded-md border border-[#e5e5e5] px-3 py-2"
-                />
-              </label>
-            ) : (
-              <p className="mt-4 text-sm text-[#666666]">Captions are off for this event.</p>
-            )}
-            {captionsEnabled ? (
-              <button
-                type="button"
-                className="mt-3 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white"
-                onClick={() => void saveCaption()}
-              >
-                Save caption
-              </button>
-            ) : null}
-          </section>
+          <SelectedMedia
+            key={active.id}
+            item={active}
+            captionsEnabled={captionsEnabled}
+            onStatus={(patch) => void setStatus({ ids: [active.id], ...patch })}
+            onDelete={() => setConfirm("delete")}
+            onSaveCaption={(caption) => void saveCaption(active.id, caption)}
+          />
         ) : null}
       </main>
+      <ConfirmDialog
+        open={confirm === "approve_all"}
+        onOpenChange={(next) => !next && setConfirm(null)}
+        title="Approve all waiting"
+        description="Every item waiting for approval will be published."
+        confirmLabel="Approve all"
+        cancelLabel="Cancel"
+        confirmVariant="default"
+        onConfirm={() => void setStatus({ approve_all: true })}
+      />
+      <ConfirmDialog
+        open={confirm === "delete"}
+        onOpenChange={(next) => !next && setConfirm(null)}
+        title="Delete media"
+        description={`Delete ${active ? tileLabel(active) : "this item"}? You can restore it from the Deleted tab.`}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        onConfirm={() => active && void setStatus({ ids: [active.id], deleted: 1 })}
+      />
     </Shell>
   );
 }
 
-function Action({
-  label,
-  onClick,
-  tone = "default",
+function SelectedMedia({
+  item,
+  captionsEnabled,
+  onStatus,
+  onDelete,
+  onSaveCaption,
 }: {
-  label: string;
-  onClick: () => void;
-  tone?: "default" | "danger";
+  item: MediaItem;
+  captionsEnabled: boolean;
+  onStatus: (patch: { approved?: 0 | 1; asset_visible?: 0 | 1; deleted?: 0 | 1 }) => void;
+  onDelete: () => void;
+  onSaveCaption: (caption: string) => void;
 }) {
+  const [caption, setCaption] = useState(item.note ?? "");
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-md px-3 py-2 text-sm font-semibold ${tone === "danger" ? "bg-red-500 text-white" : "border border-[#e5e5e5]"}`}
-    >
-      {label}
-    </button>
+    <Card className="mt-8 max-w-lg">
+      <div>
+        <CardTitle as="h2">Selected media</CardTitle>
+        <p className="mt-1 text-sm text-muted-foreground">{item.filename ?? item.content_type}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {item.group === "needs_approval" ? (
+          <Button size="sm" onClick={() => onStatus({ approved: 1 })}>Approve</Button>
+        ) : null}
+        {item.group !== "hidden" && item.group !== "deleted" ? (
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 0 })}>Hide</Button>
+        ) : null}
+        {item.group === "hidden" ? (
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ asset_visible: 1 })}>Show</Button>
+        ) : null}
+        {item.group !== "deleted" ? (
+          <Button size="sm" variant="destructive" onClick={onDelete}>Delete</Button>
+        ) : (
+          <Button size="sm" variant="secondary" onClick={() => onStatus({ deleted: 0, asset_visible: 1, approved: 1 })}>
+            Restore
+          </Button>
+        )}
+        <a
+          href={mediaUrl(item.content_path)}
+          download={item.filename ?? undefined}
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
+        >
+          Download
+        </a>
+      </div>
+      {captionsEnabled ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="media-caption">Caption</Label>
+            <Textarea id="media-caption" dir="auto" value={caption} onChange={(event) => setCaption(event.target.value)} />
+          </div>
+          <Button size="sm" className="self-start" onClick={() => onSaveCaption(caption)}>Save caption</Button>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">Captions are off for this event.</p>
+      )}
+    </Card>
   );
 }

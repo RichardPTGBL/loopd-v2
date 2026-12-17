@@ -166,7 +166,9 @@ export function Status({ message }: { message: string }) {
   }
   return (
     <div>
-      <Notice>{message}</Notice>
+      <div role="status">
+        <Notice>{message}</Notice>
+      </div>
       {message.startsWith("Sign-in is not available yet") ? <LocalSessionButton /> : null}
     </div>
   );

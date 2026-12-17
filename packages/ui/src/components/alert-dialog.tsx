@@ -38,8 +38,12 @@ function AlertDialogCancel({ className, ...props }: AlertDialogPrimitive.Close.P
   return <AlertDialogPrimitive.Close className={cn(buttonVariants({ variant: "secondary" }), className)} {...props} />
 }
 
-function AlertDialogAction({ className, ...props }: AlertDialogPrimitive.Close.Props) {
-  return <AlertDialogPrimitive.Close className={cn(buttonVariants({ variant: "destructive" }), className)} {...props} />
+function AlertDialogAction({
+  className,
+  variant = "destructive",
+  ...props
+}: AlertDialogPrimitive.Close.Props & { variant?: "destructive" | "default" }) {
+  return <AlertDialogPrimitive.Close className={cn(buttonVariants({ variant }), className)} {...props} />
 }
 
 export {

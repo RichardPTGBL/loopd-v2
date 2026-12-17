@@ -93,3 +93,18 @@ export const InGrid = meta.story({
     </div>
   ),
 });
+
+export const ApproveConfirm = meta.story({
+  render: () => (
+    <ConfirmDialog
+      open
+      onOpenChange={() => {}}
+      title="Approve all waiting"
+      description="Every item waiting for approval will be published."
+      confirmLabel="Approve all"
+      cancelLabel="Cancel"
+      confirmVariant="default"
+      onConfirm={() => {}}
+    />
+  ),
+});
