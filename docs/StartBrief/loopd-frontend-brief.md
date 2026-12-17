@@ -1,9 +1,9 @@
 # Loopd v2 — frontend agent strategy brief
 
 **Agent:** frontend  
-**Goal:** Port Loopd **v1** screens onto the v2 API with **minimal visual change**. Build a small, Storybook-tested component layer on **shadcn + Tailwind**.  
-**Oracle:** v1 prototype UI (reference clone). Screenshots / running v1 beat speculation.  
-**Non-goals:** redesign, Authory editor patterns, “Connect Authory”, marketing site rebuild.
+**Goal:** Port Loopd **v1** screens onto the v2 API in the **glass UI** (violet, aqua and coral glassmorphism). Build a small, Storybook-tested component layer on **shadcn + Tailwind**.  
+**Oracle:** v1 prototype UI for **behaviour, data fields and components**: every field, control, state and message on a v1 screen must still be on the migrated screen. The **visual style** is no longer held to v1; the glass UI leads it. Screenshots / running v1 beat speculation.  
+**Non-goals:** changing behaviour or dropping data while restyling, Authory editor patterns, “Connect Authory”, marketing site rebuild.
 
 Related: [`loopd-agents/frontend.md`](loopd-agents/frontend.md), [`loopd-project-start-briefing.md`](loopd-project-start-briefing.md), Authory OpenAPI (backend; frontend uses Loopd product client).
 
@@ -13,8 +13,8 @@ Related: [`loopd-agents/frontend.md`](loopd-agents/frontend.md), [`loopd-project
 
 | Choice | Rule |
 | --- | --- |
-| **shadcn/ui** | Base primitives in `packages/ui` via shadcn CLI. Theme tokens to **match v1** (do not invent a new brand system). |
-| **Tailwind CSS** | Layout, spacing, responsive utilities. Map v1 colours/radii/fonts to CSS variables + Tailwind theme. |
+| **shadcn/ui** | Base primitives in `packages/ui` via shadcn CLI. Theme tokens are the glass UI tokens in `packages/ui/src/styles/tokens.css`; the glass recipes are in `glass.css`. Do not add one-off brand colours. |
+| **Tailwind CSS** | Layout, spacing, responsive utilities. Use the semantic tokens (CSS variables mapped into the Tailwind theme). No hex colours or `[#…]` classes in `apps/web` or `@loopd/ui`; the one exception is user data such as an event theme colour. |
 | **Composition** | **Parent → child:** pages/features own routing, data fetching, and mutations; children are presentational or small controlled widgets. |
 | **Hydration** | Use SSR/RSC only where it helps; interactive chrome as client components. Avoid hydration mismatches (auth chrome, dates, `localStorage`, random ids). Prefer client-only mounts for upload/QR widgets if v1 was client-heavy. |
 | **Storybook** | Required for shared + listed feature components. Variants + a11y smoke. Catalogue before inventing duplicates. |
@@ -88,7 +88,7 @@ Confirm against v1; adjust names to match existing copy.
 
 | Component | Parent screen(s) | Responsibility |
 | --- | --- | --- |
-| `AppShell` | all signed-in | Nav, account menu, logout — match v1 chrome |
+| `AppShell` | all signed-in | Nav, account menu, logout — same items as v1, glass style |
 | `SignInForm` / `SignUpForm` | auth | Loopd auth only |
 | `EventList` / `EventCard` | home / dashboard | List events; paid badge if v1 has it |
 | `EventHeader` | event detail | Name, date, media count, actions |
@@ -128,13 +128,13 @@ For each component in §4.1 (customised) and §4.2:
 4. a11y addon / axe smoke on default story
 5. CI job builds Storybook (lean; not full Playwright matrix per component)
 
-**Done for a UI WP:** stories render in Storybook; visual match to v1 checked by human or side-by-side screenshot — not necessarily pixel CI.
+**Done for a UI WP:** stories render in Storybook with no axe violations; every v1 data field, control and state is still present and behaves as before (checked by a before-and-after run or side-by-side screenshot); the screen is checked at 390px and in an RTL locale. Pixel match to v1 is not required.
 
 ---
 
 ## 6. Suggested frontend WPs (order)
 
-1. **FE-0** — Tailwind + shadcn init in `packages/ui`, tokens from v1, Storybook shell  
+1. **FE-0** — Tailwind + shadcn init in `packages/ui`, glass UI tokens, Storybook shell  
 2. **FE-1** — `AppShell` + auth forms (against mock auth)  
 3. **FE-2** — Event list + empty states  
 4. **FE-3** — Event detail: header, folders, `MediaGrid`/`MediaTile`  
