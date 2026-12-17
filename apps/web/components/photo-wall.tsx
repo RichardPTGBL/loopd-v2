@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { publicApi, type GuestMedia, type PublicEvent } from "../lib/guest";
 
 const WALL_TYPES = new Set(["photo", "video", "text_post"]);
@@ -29,19 +29,12 @@ export function PhotoWall({ eventId }: { eventId: string }) {
   const [index, setIndex] = useState(0);
   const [cycle, setCycle] = useState(0);
   const [message, setMessage] = useState("Loading the wall");
-  const [textBody, setTextBody] = useState("");
-  const itemsRef = useRef(items);
-  itemsRef.current = items;
+  const [loadedText, setLoadedText] = useState<{ id: string; body: string } | null>(null);
 
-  const advanceRef = useRef(() => {});
-  advanceRef.current = () => {
-    setIndex((value) => {
-      const length = itemsRef.current.length;
-      return length === 0 ? 0 : (value + 1) % length;
-    });
+  const advance = useCallback(() => {
+    setIndex((value) => (items.length === 0 ? 0 : (value + 1) % items.length));
     setCycle((value) => value + 1);
-  };
-  const advance = () => advanceRef.current();
+  }, [items.length]);
 
   useEffect(() => {
     void (async () => {
@@ -66,20 +59,20 @@ export function PhotoWall({ eventId }: { eventId: string }) {
 
   useEffect(() => {
     if (!current || current.content_type !== "text_post") {
-      setTextBody("");
       return;
     }
+    const id = current.id;
     let cancelled = false;
     void (async () => {
       try {
         const response = await fetch(mediaUrl(current.content_path));
         const text = response.ok ? await response.text() : "";
         if (!cancelled) {
-          setTextBody(text.trim() || "Text post");
+          setLoadedText({ id, body: text.trim() || "Text post" });
         }
       } catch {
         if (!cancelled) {
-          setTextBody("Text post");
+          setLoadedText({ id, body: "Text post" });
         }
       }
     })();
@@ -92,9 +85,11 @@ export function PhotoWall({ eventId }: { eventId: string }) {
     if (!event || !current || items.length === 0 || current.content_type === "video") {
       return;
     }
-    const timer = window.setTimeout(() => advanceRef.current(), dwellSeconds(event, current) * 1000);
+    const timer = window.setTimeout(advance, dwellSeconds(event, current) * 1000);
     return () => window.clearTimeout(timer);
-  }, [event, current, items.length, index, cycle]);
+  }, [event, current, items.length, index, cycle, advance]);
+
+  const textBody = loadedText?.id === current?.id ? loadedText?.body : "";
 
   const opacity = clampPercent(event?.wall_opacity, 100) / 100;
   const blurPx = Math.round((clampPercent(event?.wall_blur, 0) / 100) * 24);
