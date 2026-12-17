@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Button } from "@loopd/ui/components/button";
 import { api } from "../lib/api";
 import { LocaleProvider, useLocale } from "../lib/locale";
 import { sessionMessage, SignOutButton, Status } from "./shell";
@@ -62,36 +63,31 @@ function AgencyBillingBody() {
 
   return (
     <main className="mx-auto max-w-lg px-5 py-12">
-      <p className="text-lg font-extrabold tracking-tight">Loopd</p>
-      <h1 className="mt-8 text-[28px] font-extrabold">Payment required</h1>
-      <p className="mt-3 text-base text-[#666666]">
-        Your agency account is suspended because the renewal payment failed. Update your payment
-        method to reactivate. If payment is not received, the account and all event data will be
-        deleted.
-      </p>
-      {account?.billing_delete_marked_at ? (
-        <p className="mt-3 text-sm font-semibold text-[#b42318]">
-          This account is marked for deletion. Pay as soon as possible to keep your data.
+      <p className="font-display text-lg font-extrabold tracking-tight">Loopd</p>
+      <div className="glass mt-6 flex flex-col gap-4 rounded-3xl p-8">
+        <h1 className="text-3xl font-extrabold">Payment required</h1>
+        <p className="text-base text-muted-foreground">
+          Your agency account is suspended because the renewal payment failed. Update your payment
+          method to reactivate. If payment is not received, the account and all event data will be
+          deleted.
         </p>
-      ) : null}
-      {search.get("reactivated") === "1" ? (
-        <p className="mt-3 text-sm text-[#666666]">
-          If Stripe confirmed payment, refresh after a moment for access to restore.
-        </p>
-      ) : null}
-      <button
-        type="button"
-        disabled={busy || !account}
-        onClick={() => void openPortal()}
-        className="mt-8 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-      >
-        {busy ? "Opening…" : "Update payment method"}
-      </button>
-      <div className="mt-4">
-        <SignOutButton onError={setMessage} />
+        {account?.billing_delete_marked_at ? (
+          <p className="text-sm font-semibold text-destructive">
+            This account is marked for deletion. Pay as soon as possible to keep your data.
+          </p>
+        ) : null}
+        {search.get("reactivated") === "1" ? (
+          <p className="text-sm text-muted-foreground">
+            If Stripe confirmed payment, refresh after a moment for access to restore.
+          </p>
+        ) : null}
+        <Button type="button" disabled={busy || !account} onClick={() => void openPortal()} className="self-start">
+          {busy ? "Opening…" : "Update payment method"}
+        </Button>
+        <div><SignOutButton onError={setMessage} /></div>
+        <Status message={message} />
       </div>
-      <Status message={message} />
-      <p className="mt-8 text-xs text-[#999999]">{translate("agency.title")}</p>
+      <p className="mt-6 text-center text-xs text-muted-foreground">{translate("agency.title")}</p>
     </main>
   );
 }
