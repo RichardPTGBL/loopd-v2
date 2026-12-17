@@ -1,7 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { cloneElement, useEffect, useId, useState } from "react";
+import { Button } from "@loopd/ui/components/button";
+import { Checkbox } from "@loopd/ui/components/checkbox";
+import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
+import { Input } from "@loopd/ui/components/input";
+import { Label } from "@loopd/ui/components/label";
+import { LockedControl } from "@loopd/ui/components/locked-control";
+import { NativeSelect } from "@loopd/ui/components/native-select";
+import { Skeleton } from "@loopd/ui/components/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@loopd/ui/components/tabs";
+import { Textarea } from "@loopd/ui/components/textarea";
 import { api, type EventItem } from "../lib/api";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -81,9 +92,10 @@ const languages = [
 ] as const;
 
 export function EventSettings({ eventId, tab }: { eventId: string; tab: string }) {
+  const router = useRouter();
   const active: Tab = tabs.some(([id]) => id === tab) ? (tab as Tab) : "general";
   const [event, setEvent] = useState<EventSettings | null>(null);
-  const [message, setMessage] = useState("Loading settings");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     void api<EventSettings>(`/events/${eventId}`)
@@ -96,29 +108,36 @@ export function EventSettings({ eventId, tab }: { eventId: string; tab: string }
 
   return (
     <Shell eventId={eventId}>
-      <main className="px-5 py-8 md:pl-[45px]">
-        <h1 className="text-[28px] font-extrabold">Settings</h1>
-        <nav className="mt-6 flex flex-wrap gap-2">
-          {tabs.map(([id, label]) => (
-            <Link
-              key={id}
-              href={`/events/${eventId}/settings?tab=${id}`}
-              className={`rounded-md px-3 py-2 text-sm font-semibold ${active === id ? "bg-[#fff0f6] text-[#fd0890]" : "border border-[#e5e5e5]"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+      <main className="px-5 py-8 ps-6 md:ps-12">
+        <h1 className="text-3xl font-extrabold">Settings</h1>
+        <Tabs
+          className="mt-6"
+          value={active}
+          onValueChange={(value) => router.push(`/events/${eventId}/settings?tab=${value}`)}
+        >
+          <TabsList className="flex-wrap">
+            {tabs.map(([id, label]) => (
+              <TabsTrigger key={id} value={id}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         {message ? <div className="mt-6"><Status message={message} /></div> : null}
-        {event && active === "general" ? (
-          <>
-            <GeneralForm event={event} onMessage={setMessage} />
-            <WelcomeForm event={event} onMessage={setMessage} />
-          </>
+        {!event && !message ? <Skeleton className="mt-8 h-64 max-w-lg rounded-2xl" aria-hidden="true" /> : null}
+        {event && active !== "collaborators" ? (
+          <div className="mt-8 flex flex-col gap-8">
+            {active === "general" ? (
+              <>
+                <GeneralForm event={event} onMessage={setMessage} />
+                <WelcomeForm event={event} onMessage={setMessage} />
+              </>
+            ) : null}
+            {active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
+            {active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}
+            {active === "moderation" ? <ModerationForm event={event} onMessage={setMessage} /> : null}
+          </div>
         ) : null}
-        {event && active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
-        {event && active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}
-        {event && active === "moderation" ? <ModerationForm event={event} onMessage={setMessage} /> : null}
         {event && active === "collaborators" ? <Collaborators eventId={eventId} onMessage={setMessage} /> : null}
       </main>
     </Shell>
@@ -131,26 +150,26 @@ function GeneralForm({ event, onMessage }: { event: EventSettings; onMessage: (v
   const [type, setType] = useState(event.event_type);
   const [locale, setLocale] = useState(event.locale);
   return (
-    <form className="mt-8 max-w-lg" onSubmit={(submit) => void save(submit, event.event_id, { event_name: name, event_date: date || null, event_type: type, locale }, onMessage)}>
+    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { event_name: name, event_date: date || null, event_type: type, locale }, onMessage)}>
       <Field label="Name">
-        <input required value={name} onChange={(input) => setName(input.target.value)} className={controlClass} />
+        <Input required value={name} onChange={(input) => setName(input.target.value)} />
       </Field>
       <Field label="Date">
-        <input type="date" value={date} onChange={(input) => setDate(input.target.value)} className={controlClass} />
+        <Input type="date" value={date} onChange={(input) => setDate(input.target.value)} />
       </Field>
       <Field label="Type">
-        <select value={type} onChange={(input) => setType(input.target.value)} className={controlClass}>
+        <NativeSelect value={type} onChange={(input) => setType(input.target.value)}>
           {["Wedding", "Party", "Conference", "Birthday", "Other"].map((item) => (
             <option key={item}>{item}</option>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       <Field label="Language">
-        <select value={locale} onChange={(input) => setLocale(input.target.value)} className={controlClass}>
+        <NativeSelect value={locale} onChange={(input) => setLocale(input.target.value)}>
           {languages.map(([code, label]) => (
             <option key={code} value={code}>{label}</option>
           ))}
-        </select>
+        </NativeSelect>
       </Field>
       <Save />
     </form>
@@ -166,7 +185,7 @@ function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (v
   const [requireConsent, setRequireConsent] = useState(event.guest_require_consent);
   return (
     <form
-      className="mt-10 max-w-lg border-t border-[#e5e5e5] pt-8"
+      className={formClass}
       onSubmit={(submit) => {
         submit.preventDefault();
         void api(`/events/${event.event_id}/welcome-screen`, {
@@ -184,33 +203,33 @@ function WelcomeForm({ event, onMessage }: { event: EventSettings; onMessage: (v
           .catch((error: unknown) => onMessage(sessionMessage(error)));
       }}
     >
-      <h2 className="text-base font-bold">Welcome screen</h2>
-      <p className="mt-1 text-sm text-[#666666]">Copy guests see before sign-in.</p>
+      <div>
+        <h2 className="text-xl font-bold">Welcome screen</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Copy guests see before sign-in.</p>
+      </div>
       <Field label="Title">
-        <input value={title} onChange={(input) => setTitle(input.target.value)} className={controlClass} />
+        <Input value={title} onChange={(input) => setTitle(input.target.value)} />
       </Field>
       <Field label="Description">
-        <textarea
+        <Textarea
           rows={3}
           value={description}
           onChange={(input) => setDescription(input.target.value)}
-          className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
         />
       </Field>
       <Field label="Submit label">
-        <input required value={submitLabel} onChange={(input) => setSubmitLabel(input.target.value)} className={controlClass} />
+        <Input required value={submitLabel} onChange={(input) => setSubmitLabel(input.target.value)} />
       </Field>
       <Check label="Require consent" checked={requireConsent} onChange={setRequireConsent} />
       <Field label="Consent message">
-        <textarea
+        <Textarea
           rows={3}
           value={consent}
           onChange={(input) => setConsent(input.target.value)}
-          className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
         />
       </Field>
       <Field label="Terms link">
-        <input type="url" value={terms} onChange={(input) => setTerms(input.target.value)} className={controlClass} />
+        <Input type="url" value={terms} onChange={(input) => setTerms(input.target.value)} />
       </Field>
       <Save label="Save welcome" />
     </form>
@@ -229,9 +248,9 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
   const plus = event.event_level === "plus" || event.event_level === "pro";
   const pro = event.event_level === "pro";
   return (
-    <form className="mt-8 max-w-lg" onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage)}>
+    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage)}>
       <Field label="Colour">
-        <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-11 w-16" />
+        <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-12 w-20 cursor-pointer rounded-lg border border-field-edge bg-input p-1" />
       </Field>
       <Check label="Darker shade" checked={shade} onChange={setShade} />
       <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
@@ -319,15 +338,18 @@ function AssetUpload({
   onUploaded: (path: string) => void;
   onError: (message: string) => void;
 }) {
+  const id = useId();
   return (
-    <div className="mt-4">
-      <Field label={label}>
+    <Locked plan={plan} open={open} href={href}>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={id}>{label}</Label>
         {path ? (
-          <img src={`/api${path}`} alt={label} className="mb-2 h-24 w-auto rounded-md border border-[#e5e5e5] object-cover" />
+          <img src={`/api${path}`} alt={label} className="h-24 w-auto self-start rounded-lg border border-border object-cover" />
         ) : (
-          <p className="mb-2 text-sm font-normal text-[#666666]">No image yet</p>
+          <p className="text-sm text-muted-foreground">No image yet</p>
         )}
-        <input
+        <Input
+          id={id}
           type="file"
           accept="image/*"
           disabled={!open}
@@ -346,15 +368,9 @@ function AssetUpload({
                 onError(required ? `Requires the ${required} plan.` : sessionMessage(error));
               });
           }}
-          className="block w-full text-sm font-normal"
         />
-      </Field>
-      {open ? null : (
-        <Link href={href} className="mt-1 inline-block text-sm font-semibold text-[#fd0890]">
-          Requires {plan}
-        </Link>
-      )}
-    </div>
+      </div>
+    </Locked>
   );
 }
 
@@ -369,7 +385,7 @@ function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (valu
   const [blur, setBlur] = useState(event.wall_blur);
   return (
     <form
-      className="mt-8 max-w-lg"
+      className={formClass}
       onSubmit={(submit) => void save(submit, event.event_id, {
         image_seconds: imageSeconds,
         video_seconds: videoSeconds,
@@ -382,16 +398,16 @@ function WallForm({ event, onMessage }: { event: EventSettings; onMessage: (valu
       }, onMessage)}
     >
       <Field label="Image time, 3 to 15 seconds">
-        <input type="number" min={3} max={15} value={imageSeconds} onChange={(input) => setImageSeconds(Number(input.target.value))} className={controlClass} />
+        <Input type="number" min={3} max={15} value={imageSeconds} onChange={(input) => setImageSeconds(Number(input.target.value))} />
       </Field>
       <Field label="Video time, 3 to 15 seconds">
-        <input type="number" min={3} max={15} value={videoSeconds} onChange={(input) => setVideoSeconds(Number(input.target.value))} className={controlClass} />
+        <Input type="number" min={3} max={15} value={videoSeconds} onChange={(input) => setVideoSeconds(Number(input.target.value))} />
       </Field>
       <Field label="Opacity">
-        <input type="number" min={0} max={100} value={opacity} onChange={(input) => setOpacity(Number(input.target.value))} className={controlClass} />
+        <Input type="number" min={0} max={100} value={opacity} onChange={(input) => setOpacity(Number(input.target.value))} />
       </Field>
       <Field label="Blur">
-        <input type="number" min={0} max={100} value={blur} onChange={(input) => setBlur(Number(input.target.value))} className={controlClass} />
+        <Input type="number" min={0} max={100} value={blur} onChange={(input) => setBlur(Number(input.target.value))} />
       </Field>
       <Check label="Video sound" checked={sound} onChange={setSound} />
       <Check label="Captions" checked={captions} onChange={setCaptions} />
@@ -415,7 +431,7 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
   const [fields, setFields] = useState<GuestFieldDraft[]>(event.custom_datafields ?? []);
   return (
     <form
-      className="mt-8 max-w-lg"
+      className={formClass}
       onSubmit={(submit) => void save(submit, event.event_id, {
         ...(plus
           ? {
@@ -445,11 +461,11 @@ function ModerationForm({ event, onMessage }: { event: EventSettings; onMessage:
       <Locked plan="Pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
         <Check label="Approve guest uploads" checked={approval} onChange={setApproval} disabled={!pro} />
         <Field label="Album permissions">
-          <select value={rights} disabled={!pro} onChange={(input) => setRights(input.target.value)} className={controlClass}>
+          <NativeSelect value={rights} disabled={!pro} onChange={(input) => setRights(input.target.value)}>
             <option value="1">View and upload</option>
             <option value="2">View only</option>
             <option value="3">Upload only</option>
-          </select>
+          </NativeSelect>
         </Field>
         <Check label="Guest download" checked={download} onChange={setDownload} disabled={!pro} />
       </Locked>
@@ -473,24 +489,25 @@ function GuestFieldsEditor({
 }) {
   return (
     <Locked plan="Plus" open={plus} href={`/events/${eventId}/upgrade`}>
-      <h2 className="mt-8 text-base font-bold">Guest form</h2>
-      <p className="mt-1 text-sm text-[#666666]">Custom fields shown on guest sign-in.</p>
-      <ul className="mt-4 flex flex-col gap-4">
+      <div>
+        <h2 className="text-xl font-bold">Guest form</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Custom fields shown on guest sign-in.</p>
+      </div>
+      <ul className="flex flex-col gap-4">
         {fields.map((field, index) => (
-          <li key={field.id} className="rounded-md border border-[#e5e5e5] p-3">
+          <li key={field.id} className="glass flex flex-col gap-4 rounded-xl p-4">
             <Field label="Title">
-              <input
+              <Input
                 required
                 disabled={!plus}
                 value={field.title}
                 onChange={(input) =>
                   onChange(fields.map((item, itemIndex) => (itemIndex === index ? { ...item, title: input.target.value } : item)))
                 }
-                className={controlClass}
               />
             </Field>
             <Field label="Type">
-              <select
+              <NativeSelect
                 disabled={!plus}
                 value={field.type}
                 onChange={(input) =>
@@ -506,17 +523,16 @@ function GuestFieldsEditor({
                     ),
                   )
                 }
-                className={controlClass}
               >
                 <option value="text">Text</option>
                 <option value="number">Number</option>
                 <option value="email">Email</option>
                 <option value="phone">Phone</option>
                 <option value="list">List</option>
-              </select>
+              </NativeSelect>
             </Field>
             <Field label="Prompt">
-              <input
+              <Input
                 disabled={!plus}
                 value={field.prompt ?? ""}
                 onChange={(input) =>
@@ -526,12 +542,11 @@ function GuestFieldsEditor({
                     ),
                   )
                 }
-                className={controlClass}
               />
             </Field>
             {field.type === "list" ? (
               <Field label="List options, one per line">
-                <textarea
+                <Textarea
                   disabled={!plus}
                   rows={3}
                   value={(field.list_options ?? []).join("\n")}
@@ -544,7 +559,6 @@ function GuestFieldsEditor({
                       ),
                     )
                   }
-                  className="w-full rounded-md border border-[#e5e5e5] px-3 py-2"
                 />
               </Field>
             ) : null}
@@ -568,21 +582,25 @@ function GuestFieldsEditor({
                 }
               />
             ) : null}
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               disabled={!plus}
-              className="mt-3 text-sm font-semibold text-red-500 disabled:opacity-40"
+              className="self-start text-destructive"
               onClick={() => onChange(fields.filter((_, itemIndex) => itemIndex !== index))}
             >
               Remove field
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
         disabled={!plus || fields.length >= 30}
-        className="mt-4 text-sm font-semibold text-[#3D38F5] disabled:opacity-40"
+        className="self-start"
         onClick={() =>
           onChange([
             ...fields,
@@ -597,7 +615,7 @@ function GuestFieldsEditor({
         }
       >
         Add field
-      </button>
+      </Button>
     </Locked>
   );
 }
@@ -611,45 +629,67 @@ type InviteRow = {
   sms_delivery: string;
 };
 
+type Editor = { account_id: string; account_name: string; role: string };
+type AuditRow = { id: string; action: string; subject: string; after_status: string | null };
+
+async function fetchCollaborators(eventId: string) {
+  const [people, sent, trail] = await Promise.all([
+    api<{ items: Editor[] }>(`/events/${eventId}/editors`),
+    api<{ items: InviteRow[] }>(`/events/${eventId}/invites`),
+    api<{ items: AuditRow[] }>(`/events/${eventId}/audit`),
+  ]);
+  return { editors: people.items, invites: sent.items, audit: trail.items };
+}
+
 function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (value: string) => void }) {
-  const [editors, setEditors] = useState<Array<{ account_id: string; account_name: string; role: string }>>([]);
+  const [editors, setEditors] = useState<Editor[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
-  const [audit, setAudit] = useState<Array<{ id: string; action: string; subject: string; after_status: string | null }>>([]);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [pending, setPending] = useState<string | null>(null);
 
   async function load() {
-    const [people, sent, trail] = await Promise.all([
-      api<{ items: Array<{ account_id: string; account_name: string; role: string }> }>(`/events/${eventId}/editors`),
-      api<{ items: InviteRow[] }>(`/events/${eventId}/invites`),
-      api<{ items: Array<{ id: string; action: string; subject: string; after_status: string | null }> }>(`/events/${eventId}/audit`),
-    ]);
-    setEditors(people.items);
-    setInvites(sent.items);
-    setAudit(trail.items);
+    const loaded = await fetchCollaborators(eventId);
+    setEditors(loaded.editors);
+    setInvites(loaded.invites);
+    setAudit(loaded.audit);
   }
 
   useEffect(() => {
-    void load().catch((error: unknown) => onMessage(sessionMessage(error)));
-  }, [eventId]);
+    let cancelled = false;
+    void fetchCollaborators(eventId)
+      .then((loaded) => {
+        if (cancelled) return;
+        setEditors(loaded.editors);
+        setInvites(loaded.invites);
+        setAudit(loaded.audit);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) onMessage(sessionMessage(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, onMessage]);
 
+  const pendingEditor = editors.find((person) => person.account_id === pending);
   return (
-    <div className="mt-8 max-w-lg">
-      <ul className="flex flex-col gap-2">
+    <div className="mt-8 flex max-w-lg flex-col gap-8">
+      <ul className="flex flex-col gap-3">
         {editors.map((person) => (
-          <li key={person.account_id} className="flex items-center justify-between rounded-md border border-[#e5e5e5] px-3 py-2">
+          <li key={person.account_id} className="glass flex items-center justify-between gap-3 rounded-xl px-4 py-2">
             <span>{person.account_name} · {person.role}</span>
             {person.role === "editor" ? (
-              <button type="button" className="text-sm font-semibold text-red-500" onClick={() => setPending(person.account_id)}>
+              <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setPending(person.account_id)}>
                 Remove
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
       </ul>
       <form
-        className="mt-6"
+        className={formClass}
         onSubmit={(submit) => {
           submit.preventDefault();
           void api<{ delivery: string; email_delivery: string; sms_delivery: string }>(`/events/${eventId}/invites`, {
@@ -666,28 +706,29 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
         }}
       >
         <Field label="Email">
-          <input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} className={controlClass} />
+          <Input type="email" required value={email} onChange={(input) => setEmail(input.target.value)} />
         </Field>
         <Field label="Phone">
-          <input required value={phone} onChange={(input) => setPhone(input.target.value)} className={controlClass} />
+          <Input required value={phone} onChange={(input) => setPhone(input.target.value)} />
         </Field>
         <Save label="Invite editor" />
       </form>
       {invites.length > 0 ? (
-        <ul className="mt-6 flex flex-col gap-3 text-sm text-[#666666]">
+        <ul className="flex flex-col gap-3 text-sm text-muted-foreground">
           {invites.map((invite) => (
-            <li key={invite.id} className="rounded-md border border-[#e5e5e5] px-3 py-2">
+            <li key={invite.id} className="glass flex flex-col gap-2 rounded-xl px-4 py-3">
               <div>
                 {invite.email} · {invite.phone} · {invite.status}
               </div>
-              <div className="mt-1">
+              <div>
                 Email {invite.email_delivery} · SMS {invite.sms_delivery}
               </div>
               {invite.status === "pending" ? (
-                <div className="mt-2 flex gap-3">
-                  <button
+                <div className="flex gap-2">
+                  <Button
                     type="button"
-                    className="font-semibold text-[#3D38F5]"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       void api<{ email_delivery: string; sms_delivery: string }>(
                         `/events/${eventId}/invites/${invite.id}/send`,
@@ -701,10 +742,12 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
                     }}
                   >
                     Send again
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="font-semibold text-red-500"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive"
                     onClick={() => {
                       void api(`/events/${eventId}/invites/${invite.id}`, { method: "DELETE" })
                         .then(() => {
@@ -715,7 +758,7 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
                     }}
                   >
                     Revoke
-                  </button>
+                  </Button>
                 </div>
               ) : null}
             </li>
@@ -723,37 +766,29 @@ function Collaborators({ eventId, onMessage }: { eventId: string; onMessage: (va
         </ul>
       ) : null}
       {audit.length > 0 ? (
-        <ul className="mt-6 text-sm">
+        <ul className="text-sm">
           {audit.map((row) => (
             <li key={row.id}>{row.action} · {row.subject} · {row.after_status}</li>
           ))}
         </ul>
       ) : null}
-      {pending ? (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
-            <h2 className="text-lg font-bold">Remove editor</h2>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setPending(null)} className="text-sm font-semibold">Cancel</button>
-              <button
-                type="button"
-                className="rounded-md bg-red-500 px-4 py-2 text-sm font-semibold text-white"
-                onClick={() => {
-                  void api(`/events/${eventId}/editors/${pending}`, { method: "DELETE" })
-                    .then(() => {
-                      setPending(null);
-                      onMessage("Editor removed");
-                      return load();
-                    })
-                    .catch((error: unknown) => onMessage(sessionMessage(error)));
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(next) => !next && setPending(null)}
+        title="Remove editor"
+        description={`Remove ${pendingEditor?.account_name ?? "this editor"} from this event?`}
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          void api(`/events/${eventId}/editors/${pending}`, { method: "DELETE" })
+            .then(() => {
+              setPending(null);
+              onMessage("Editor removed");
+              return load();
+            })
+            .catch((error: unknown) => onMessage(sessionMessage(error)));
+        }}
+      />
     </div>
   );
 }
@@ -779,12 +814,15 @@ async function save(submit: React.FormEvent<HTMLFormElement>, eventId: string, b
   }
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+const formClass = "glass flex max-w-lg flex-col gap-4 rounded-2xl p-6";
+
+function Field({ label, children }: { label: string; children: React.ReactElement<{ id?: string }> }) {
+  const id = useId();
   return (
-    <label className="mt-4 block text-sm font-semibold">
-      {label}
-      <div className="mt-1">{children}</div>
-    </label>
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      {cloneElement(children, { id })}
+    </div>
   );
 }
 
@@ -799,29 +837,29 @@ function Check({
   onChange: (value: boolean) => void;
   disabled?: boolean;
 }) {
+  const id = useId();
   return (
-    <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(input) => onChange(input.target.checked)} />
-      {label}
-    </label>
+    <div className="flex items-center gap-3">
+      <Checkbox id={id} checked={checked} disabled={disabled} onCheckedChange={(value) => onChange(value)} />
+      <Label htmlFor={id} className="font-semibold">
+        {label}
+      </Label>
+    </div>
   );
 }
 
 function Locked({ plan, open, href, children }: { plan: string; open: boolean; href: string; children: React.ReactNode }) {
   return (
-    <div className="mt-4">
-      {children}
-      {open ? null : (
-        <Link href={href} className="mt-1 inline-block text-sm font-semibold text-[#fd0890]">
-          Requires {plan}
-        </Link>
-      )}
-    </div>
+    <LockedControl locked={!open} lockedLabel={`Requires ${plan}`} render={<Link href={href} />}>
+      <div className="flex flex-col gap-4">{children}</div>
+    </LockedControl>
   );
 }
 
 function Save({ label = "Save" }: { label?: string }) {
-  return <button type="submit" className="mt-6 rounded-md bg-[#3D38F5] px-4 py-2 text-sm font-semibold text-white">{label}</button>;
+  return (
+    <Button type="submit" className="self-start">
+      {label}
+    </Button>
+  );
 }
-
-const controlClass = "h-11 w-full rounded-md border border-[#e5e5e5] px-3";

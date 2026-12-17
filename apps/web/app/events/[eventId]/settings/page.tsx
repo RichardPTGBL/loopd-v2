@@ -9,7 +9,7 @@ export default function SettingsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-[#666666]">Loading settings</p>}>
+    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading settings</p>}>
       <SettingsScreen params={params} searchParams={searchParams} />
     </Suspense>
   );

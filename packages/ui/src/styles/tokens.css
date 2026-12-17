@@ -49,6 +49,8 @@
   /* Semantic: glass */
   --border: rgba(255, 255, 255, 0.75);
   --input: rgba(255, 255, 255, 0.6);
+  /* Form control boundary, 4.5:1 on the field fill (WCAG 1.4.11 needs 3:1). */
+  --field-edge: #6b6899;
   --glass-fill: rgba(255, 255, 255, 0.48);
   --glass-fill-strong: rgba(255, 255, 255, 0.72);
   --glass-fill-solid: rgba(255, 255, 255, 0.88);
@@ -106,6 +108,7 @@
 
   --border: rgba(255, 255, 255, 0.28);
   --input: rgba(255, 255, 255, 0.12);
+  --field-edge: #c8c3f0;
   --glass-fill: rgba(255, 255, 255, 0.09);
   --glass-fill-strong: rgba(255, 255, 255, 0.16);
   --glass-fill-solid: rgba(30, 22, 80, 0.92);
