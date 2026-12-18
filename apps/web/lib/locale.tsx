@@ -146,8 +146,8 @@ export function useLocale() {
   if (!value) {
     return {
       locale: "en" as Locale,
-      setLocale: (_locale: Locale) => undefined,
-      applyLocale: (_locale: Locale) => undefined,
+      setLocale: () => undefined,
+      applyLocale: () => undefined,
       translate: (key: MessageKey, vars?: Record<string, string | number>) => t("en", key, vars),
       languages: localeCodes.map((code) => ({ code, label: languageLabels[code] })),
     };

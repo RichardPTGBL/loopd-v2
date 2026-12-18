@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
@@ -27,15 +27,15 @@ export function AccountManage({ id }: { id: string }) {
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
 
-  function load() {
+  const load = useCallback(() => {
     void api<AccountDetail>(`/admin/accounts/${id}`)
       .then(setDetail)
       .catch((error: unknown) => setMessage(sessionMessage(error)));
-  }
+  }, [id]);
 
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
 
   function act(path: string) {
     setMessage("");

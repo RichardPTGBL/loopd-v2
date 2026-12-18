@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button, buttonVariants } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
@@ -35,18 +35,18 @@ export function AccountView({ id }: { id: string }) {
   const [message, setMessage] = useState("");
   const [confirmingClose, setConfirmingClose] = useState(false);
 
-  function load() {
+  const load = useCallback(() => {
     void api<AccountDetail>(`/agency/accounts/${id}`)
       .then((body) => {
         setDetail(body);
         setMessage("");
       })
       .catch((error: unknown) => setMessage(sessionMessage(error)));
-  }
+  }, [id]);
 
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
 
   function act(path: string) {
     setMessage("");

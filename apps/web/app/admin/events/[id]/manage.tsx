@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
@@ -22,15 +22,15 @@ export function EventManage({ id }: { id: string }) {
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
 
-  function load() {
+  const load = useCallback(() => {
     void api<AdminEvent>(`/admin/events/${id}`)
       .then(setEvent)
       .catch((error: unknown) => setMessage(sessionMessage(error)));
-  }
+  }, [id]);
 
   useEffect(() => {
     load();
-  }, [id]);
+  }, [load]);
 
   function act(path: string) {
     setMessage("");
