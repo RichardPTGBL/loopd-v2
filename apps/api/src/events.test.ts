@@ -408,6 +408,21 @@ test("settings save general fields, reject a free plan change, and store an invi
   });
   assert.equal(blocked.statusCode, 403);
   assert.equal(blocked.json().plan, "pro");
+  const branding = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { remove_branding: true },
+  });
+  assert.equal(branding.statusCode, 403);
+  assert.equal(branding.json().plan, "pro");
+  const unchanged = await app.inject({
+    method: "PUT",
+    url: `/events/${event.event_id}`,
+    headers: { cookie: owner },
+    payload: { remove_branding: false },
+  });
+  assert.equal(unchanged.statusCode, 200);
   const invite = await app.inject({
     method: "POST",
     url: `/events/${event.event_id}/invites`,

@@ -258,6 +258,7 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
   const { translate } = useLocale();
   const [colour, setColour] = useState(event.theme_colour);
   const [shade, setShade] = useState(event.theme_shade);
+  const [removeBranding, setRemoveBranding] = useState(event.remove_branding);
   const [paths, setPaths] = useState({
     event_logo: event.event_logo,
     album_background: event.album_background,
@@ -267,13 +268,13 @@ function AppearanceForm({ event, onMessage }: { event: EventSettings; onMessage:
   const plus = event.event_level === "plus" || event.event_level === "pro";
   const pro = event.event_level === "pro";
   return (
-    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade }, onMessage, translate)}>
+    <form className={formClass} onSubmit={(submit) => void save(submit, event.event_id, { theme_colour: colour, theme_shade: shade, remove_branding: removeBranding }, onMessage, translate)}>
       <Field label={translate("settings.colour")}>
         <input type="color" value={colour} onChange={(input) => setColour(input.target.value)} className="h-12 w-20 cursor-pointer rounded-lg border border-field-edge bg-input p-1" />
       </Field>
       <CheckField label={translate("settings.darkerShade")} checked={shade} onChange={setShade} />
       <Locked plan="pro" open={pro} href={`/events/${event.event_id}/upgrade`}>
-        {translate("settings.removeBranding")}
+        <CheckField label={translate("settings.removeBranding")} checked={removeBranding} onChange={setRemoveBranding} disabled={!pro} />
       </Locked>
       <AssetUpload
         label={translate("settings.logo")}
