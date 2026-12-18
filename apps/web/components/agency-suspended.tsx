@@ -46,6 +46,7 @@ function AgencySuspendedBody() {
     setBusy(true);
     void api("/account/close", { method: "POST" })
       .then(() => {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
         window.location.assign("/sign-in");
       })
       .catch((error: unknown) => {

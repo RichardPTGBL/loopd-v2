@@ -364,6 +364,7 @@ function AssetUpload({
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>{label}</Label>
         {path ? (
+          // eslint-disable-next-line @next/next/no-img-element -- user media from the API has unknown size, so next/image cannot optimise it
           <img src={`/api${path}`} alt={label} className="h-24 w-auto self-start rounded-lg border border-border object-cover" />
         ) : (
           <p className="text-sm text-muted-foreground">{translate("settings.noImage")}</p>

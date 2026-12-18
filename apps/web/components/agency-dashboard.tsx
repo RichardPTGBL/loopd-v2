@@ -167,6 +167,7 @@ function AgencyBody() {
         run: () => {
           void api("/account/suspend", { method: "POST" })
             .then(() => {
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
               window.location.assign("/agency/suspended");
             })
             .catch((error: unknown) => setMessage(sessionMessage(error)));
@@ -182,6 +183,7 @@ function AgencyBody() {
         run: () => {
           void api("/account/close", { method: "POST" })
             .then(() => {
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
               window.location.assign("/sign-in");
             })
             .catch((error: unknown) => setMessage(sessionMessage(error)));

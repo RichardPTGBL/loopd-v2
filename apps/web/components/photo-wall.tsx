@@ -118,6 +118,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
 
         <div className="relative flex max-h-screen min-h-[40vh] w-full max-w-5xl flex-col items-center justify-center">
           {current?.content_type === "photo" ? (
+            // eslint-disable-next-line @next/next/no-img-element -- user media from the API has unknown size, so next/image cannot optimise it
             <img
               src={mediaUrl(current.thumbnail_path ?? current.content_path)}
               alt={current.filename ?? tr("wall.photo")}
@@ -221,6 +222,7 @@ function SideThumb({ item, label }: { item: GuestMedia; label: string }) {
   return (
     <div className="hidden h-40 w-28 shrink-0 overflow-hidden rounded-xl bg-foreground/10 md:block lg:h-52 lg:w-36">
       {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- user media from the API has unknown size, so next/image cannot optimise it
         <img
           src={src}
           alt=""

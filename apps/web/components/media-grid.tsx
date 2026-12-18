@@ -93,6 +93,7 @@ const [items, setItems] = useState<MediaItem[]>([]);
     return () => {
       cancelled = true;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- translate only builds error text, and a language switch should not reload the media
   }, [eventId]);
 
   const visible = items.filter((item) => {

@@ -165,6 +165,7 @@ function ProfileBody() {
           onClick={() => {
             void api("/session/sign-out", { method: "POST" })
               .then(() => {
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
                 window.location.href = "/events";
               })
               .catch((error: unknown) => say(sessionMessage(error)));
@@ -186,6 +187,7 @@ function ProfileBody() {
         onConfirm={() => {
           void api("/users", { method: "DELETE" })
             .then(() => {
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
               window.location.href = "/events";
             })
             .catch((error: unknown) => say(sessionMessage(error)));

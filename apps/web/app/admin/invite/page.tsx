@@ -43,6 +43,7 @@ function AcceptAdminInvite() {
                 .catch((error: unknown) => {
                   const text = sessionMessage(error);
                   if (text === "signed_out") {
+                    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load clears the session state
                     window.location.href = "/sign-in?next=/admin/invite";
                     return;
                   }
