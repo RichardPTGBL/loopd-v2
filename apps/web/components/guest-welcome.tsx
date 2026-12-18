@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { buttonVariants } from "@loopd/ui/components/button";
 import { LanguageSwitcher, LocaleProvider, useLocale } from "../lib/locale";
 import { PageLoading } from "./page-loading";
-import { publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
+import { DEFAULT_EVENT_COLOUR, publicApi, readGuestSession, type PublicEvent } from "../lib/guest";
 
 export function GuestWelcome({ eventId }: { eventId: string }) {
   const [event, setEvent] = useState<PublicEvent | null>(null);
@@ -48,8 +48,7 @@ function GuestWelcomeBody({
   return (
     <main
       className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-5 py-10"
-      // eslint-disable-next-line no-restricted-syntax -- default for user-chosen event data, not a UI colour
-      style={{ background: event?.theme_colour ?? "#3A7BD5" }}
+      style={{ background: event?.theme_colour ?? DEFAULT_EVENT_COLOUR }}
     >
       <div className="glass-strong rounded-3xl bg-background/95 p-6">
         <LanguageSwitcher />

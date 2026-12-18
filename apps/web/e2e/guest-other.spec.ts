@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { DEFAULT_EVENT_COLOUR } from "../lib/guest";
 
 const event = {
-  event_id: "e1", event_name: "W", event_level: "pro", locale: "en", theme_colour: "#3A7BD5",
+  event_id: "e1", event_name: "W", event_level: "pro", locale: "en", theme_colour: DEFAULT_EVENT_COLOUR,
   welcome_title: "Hi", welcome_description: "", welcome_submit: "Go", album_rights: 1,
   remove_branding: false, guest_require_consent: false,
   custom_datafields: [

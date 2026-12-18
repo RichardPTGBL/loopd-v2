@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { DEFAULT_EVENT_COLOUR } from "../lib/guest";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name));
 const event = {
   event_id: "e1", event_uuid: "u1", event_name: "Wall", event_status: "active", event_level: "pro", locale: "en",
-  theme_colour: "#3A7BD5", welcome_title: "t", welcome_description: "d", welcome_submit: "s", guest_consent_message: "",
+  theme_colour: DEFAULT_EVENT_COLOUR, welcome_title: "t", welcome_description: "d", welcome_submit: "s", guest_consent_message: "",
   photos_allowed: true, videos_allowed: true, text_posts_allowed: true, public_upload: true, album_rights: 1,
   image_seconds: 3, video_seconds: 3, side_images: true, video_sound: false, captions: false, wall_opacity: 80, wall_blur: 60,
 };

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { DEFAULT_EVENT_COLOUR } from "../lib/guest";
 
 const event = {
   event_id: "e1",
@@ -12,7 +13,7 @@ const event = {
   created_at: "2026-03-02T10:00:00Z",
   role: "owner",
   locale: "en",
-  theme_colour: "#3A7BD5",
+  theme_colour: DEFAULT_EVENT_COLOUR,
   welcome_title: "Maya and Dev's wedding",
   welcome_description: "Share your photos",
   welcome_submit: "Get started",

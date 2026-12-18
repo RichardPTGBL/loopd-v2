@@ -32,6 +32,10 @@ export function writeGuestSession(session: GuestSession) {
   window.localStorage.setItem(key, JSON.stringify(session));
 }
 
+/** Default event theme colour from the product spec, used until an event loads. */
+// eslint-disable-next-line no-restricted-syntax -- default for user-chosen event data, not a UI colour
+export const DEFAULT_EVENT_COLOUR = "#3A7BD5";
+
 export type PublicEvent = {
   event_id: string;
   event_name: string;
