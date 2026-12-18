@@ -12,8 +12,8 @@ function previewPath(item: GuestMedia): string | null {
 }
 
 /** After a thumbnail fails, try the full file once. Re-assigning the same failing address would loop. */
-function fallBackToFile(image: HTMLImageElement, contentPath: string): void {
-  const full = new URL(mediaUrl(contentPath), window.location.href).href;
+function fallBackToFile(image: HTMLImageElement, path: string): void {
+  const full = new URL(mediaUrl(path), window.location.href).href;
   if (image.src !== full) {
     image.src = full;
   }
@@ -126,18 +126,18 @@ export function PhotoWall({ eventId }: { eventId: string }) {
       ) : null}
       <div aria-hidden className="absolute inset-0 bg-black" style={{ opacity: 1 - opacity * 0.85 }} />
 
-      <div className="relative z-10 flex w-full max-w-7xl items-center justify-center gap-4 px-4">
+      <div className="relative z-10 flex w-full items-center justify-center gap-4 px-4">
         {showSides && previous ? <SideThumb item={previous} label={tr(previous.content_type === "video" ? "wall.video" : "wall.text")} /> : null}
 
-        <div className="relative flex max-h-screen min-h-[40vh] w-full max-w-5xl flex-col items-center justify-center">
+        <div className="relative flex max-h-screen min-h-[40vh] w-full flex-col items-center justify-center">
           {current?.content_type === "photo" ? (
             // eslint-disable-next-line @next/next/no-img-element -- user media from the API has unknown size, so next/image cannot optimise it
             <img
-              src={mediaUrl(current.thumbnail_path ?? current.content_path)}
+              src={mediaUrl(current.content_path)}
               alt={current.filename ?? tr("wall.photo")}
-              className="max-h-[85vh] max-w-full object-contain"
+              className="h-[85vh] w-full object-contain"
               style={{ opacity }}
-              onError={(image) => fallBackToFile(image.currentTarget, current.content_path)}
+              onError={(image) => current.thumbnail_path && fallBackToFile(image.currentTarget, current.thumbnail_path)}
             />
           ) : null}
 
@@ -217,7 +217,7 @@ function WallVideo({
     <video
       ref={videoRef}
       src={src}
-      className="max-h-[85vh] max-w-full object-contain"
+      className="h-[85vh] w-full object-contain"
       style={{ opacity }}
       playsInline
       muted={!sound}
