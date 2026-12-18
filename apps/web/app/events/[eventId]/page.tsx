@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../components/loading-text";
 import { GuestWelcome } from "../../../components/guest-welcome";
 
 export default function GuestWelcomePage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading the event</p>}>
+    <Suspense fallback={<LoadingText message="guest.loading" />}>
       <Screen params={params} />
     </Suspense>
   );

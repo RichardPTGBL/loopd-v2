@@ -5,6 +5,7 @@ import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
 import { api } from "../../../../lib/api";
+import { formatDate, statusText } from "../../../../lib/format";
 import { useLocale } from "../../../../lib/locale";
 
 type AdminEvent = {
@@ -16,7 +17,7 @@ type AdminEvent = {
 };
 
 export function EventManage({ id }: { id: string }) {
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const [event, setEvent] = useState<AdminEvent | null>(null);
   const [message, setMessage] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -45,8 +46,8 @@ export function EventManage({ id }: { id: string }) {
         {event ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
-              {event.event_status}
-              {event.event_closed_at ? ` · ${event.event_closed_at}` : ""}
+              {statusText(translate, event.event_status)}
+              {event.event_closed_at ? ` · ${formatDate(locale, event.event_closed_at)}` : ""}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button type="button" variant="secondary" onClick={() => act(`/admin/events/${id}/suspend`)}>

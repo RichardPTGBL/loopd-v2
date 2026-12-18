@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { CheckField, Field } from "@loopd/ui/components/field";
+import { FileInput } from "@loopd/ui/components/file-input";
 import { Input } from "@loopd/ui/components/input";
 import { Label } from "@loopd/ui/components/label";
 import { LockedControl } from "@loopd/ui/components/locked-control";
@@ -354,16 +355,13 @@ function AssetUpload({
         ) : (
           <p className="text-sm text-muted-foreground">{translate("settings.noImage")}</p>
         )}
-        <Input
+        <FileInput
           id={id}
-          type="file"
           accept="image/*"
           disabled={!open}
-          onChange={(input) => {
-            const file = input.target.files?.[0];
-            if (!file) {
-              return;
-            }
+          chooseLabel={translate("file.choose")}
+          emptyLabel={translate("file.none")}
+          onFile={(file) => {
             const body = new FormData();
             body.set("kind", kind);
             body.set("file", file);

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { EventHome } from "../../../../components/event-home";
 
 export default function EventHomePage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading event</p>}>
+    <Suspense fallback={<LoadingText message="home.loading" />}>
       <EventHomeScreen params={params} />
     </Suspense>
   );

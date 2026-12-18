@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../components/loading-text";
 import { MemberAuth } from "../../components/member-auth";
 
 export default function SignUpPage({
@@ -7,7 +8,7 @@ export default function SignUpPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   return (
-    <Suspense fallback={<p>Loading…</p>}>
+    <Suspense fallback={<LoadingText message="common.loading" />}>
       <SignUpScreen searchParams={searchParams} />
     </Suspense>
   );

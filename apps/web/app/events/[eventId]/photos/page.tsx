@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { MediaGrid } from "../../../../components/media-grid";
 
 export default function PhotosPage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading photos</p>}>
+    <Suspense fallback={<LoadingText message="loading.photos" />}>
       <PhotosScreen params={params} />
     </Suspense>
   );

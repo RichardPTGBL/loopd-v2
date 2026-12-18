@@ -1,3 +1,5 @@
+import { request } from "./api";
+
 export type GuestSession = {
   id: string;
   event_id: string;
@@ -85,7 +87,7 @@ export type GuestMedia = {
 };
 
 export async function publicApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await request(`/api${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "content-type": "application/json" }),

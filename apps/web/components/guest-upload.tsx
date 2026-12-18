@@ -86,11 +86,7 @@ function GuestUploadBody({
     if (guest?.id) {
       body.set("guest_id", guest.id);
     }
-    const response = await fetch(`/api/file/guest-upload/${eventId}`, { method: "POST", body });
-    if (!response.ok) {
-      const error = (await response.json().catch(() => ({}))) as { error?: string };
-      throw new Error(error.error ?? "upload_failed");
-    }
+    await publicApi(`/file/guest-upload/${eventId}`, { method: "POST", body });
     setText("");
     setMessage(translate("guest.uploaded"));
   }

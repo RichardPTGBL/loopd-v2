@@ -29,8 +29,17 @@ export type MediaItem = {
 
 const apiBase = "/api";
 
+/** fetch that turns a browser network failure into the translatable `network_error` code. */
+export async function request(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error("network_error");
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
+  const response = await request(`${apiBase}${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "content-type": "application/json" }),

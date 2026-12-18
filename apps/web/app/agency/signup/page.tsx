@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../components/loading-text";
 import {
   isAgencyBillingInterval,
   isAgencyBundleSize,
@@ -14,7 +15,7 @@ export default function AgencySignupPage({
   searchParams: Promise<{ code?: string; bundle?: string; interval?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<LoadingText message="common.loading" />}>
       <AgencySignupGate searchParams={searchParams} />
     </Suspense>
   );

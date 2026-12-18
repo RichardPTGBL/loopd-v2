@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { AccountView } from "./manage";
 
 export default function AgencyAccountPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading account</p>}>
+    <Suspense fallback={<LoadingText message="loading.account" />}>
       <AccountScreen params={params} />
     </Suspense>
   );

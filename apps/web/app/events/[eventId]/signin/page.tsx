@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { GuestSignIn } from "../../../../components/guest-signin";
 
 export default function GuestSignInPage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading sign-in</p>}>
+    <Suspense fallback={<LoadingText message="loading.signIn" />}>
       <Screen params={params} />
     </Suspense>
   );

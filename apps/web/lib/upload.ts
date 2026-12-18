@@ -19,7 +19,7 @@ export function postWithProgress(url: string, body: FormData, onProgress: (perce
       } catch {}
       reject(Object.assign(new Error(code), { status: request.status }));
     };
-    request.onerror = () => reject(new Error("upload_failed"));
+    request.onerror = () => reject(new Error("network_error"));
     request.send(body);
   });
 }

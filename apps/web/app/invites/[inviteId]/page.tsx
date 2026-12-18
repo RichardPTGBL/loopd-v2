@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../components/loading-text";
 import { InviteAccept } from "../../../components/invite-accept";
 
 export default function InvitePage({ params }: { params: Promise<{ inviteId: string }> }) {
   return (
-    <Suspense fallback={<p>Loading invite…</p>}>
+    <Suspense fallback={<LoadingText message="loading.invite" />}>
       <InviteScreen params={params} />
     </Suspense>
   );

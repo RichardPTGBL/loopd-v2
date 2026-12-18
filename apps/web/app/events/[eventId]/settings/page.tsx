@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { EventSettings } from "../../../../components/event-settings";
 
 export default function SettingsPage({
@@ -9,7 +10,7 @@ export default function SettingsPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading settings</p>}>
+    <Suspense fallback={<LoadingText message="loading.settings" />}>
       <SettingsScreen params={params} searchParams={searchParams} />
     </Suspense>
   );

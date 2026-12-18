@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@loopd/ui/components/button";
 import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { api } from "../../lib/api";
+import { formatPounds } from "../../lib/format";
 import { useLocale } from "../../lib/locale";
 import { Shell, Status, sessionMessage } from "../../components/shell";
 
@@ -18,7 +19,7 @@ export default function AdminPage() {
 }
 
 function AdminInvite() {
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [summary, setSummary] = useState<{
@@ -54,7 +55,7 @@ function AdminInvite() {
           </div>
           <div className="glass rounded-2xl px-5 py-4">
             <dt className="text-muted-foreground">{translate("admin.mrr")}</dt>
-            <dd className="mt-1 text-2xl font-extrabold">£{summary.mrr_gbp.toFixed(2)}</dd>
+            <dd className="mt-1 text-2xl font-extrabold">{formatPounds(locale, summary.mrr_gbp)}</dd>
           </div>
           <div className="glass rounded-2xl px-5 py-4">
             <dt className="text-muted-foreground">{translate("admin.failedPayments")}</dt>

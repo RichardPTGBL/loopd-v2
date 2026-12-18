@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@loopd/ui/components/avatar
 import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Field } from "@loopd/ui/components/field";
+import { FileInput } from "@loopd/ui/components/file-input";
 import { Input } from "@loopd/ui/components/input";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { Switch } from "@loopd/ui/components/switch";
@@ -125,15 +126,12 @@ function ProfileBody() {
               </Avatar>
               {avatarPath ? null : <p className="text-sm text-muted-foreground">{translate("profile.noAvatar")}</p>}
             </div>
-            <Input
-              type="file"
+            <FileInput
+              label={translate("profile.avatar")}
               accept="image/*"
-              aria-label={translate("profile.avatar")}
-              onChange={(input) => {
-                const file = input.target.files?.[0];
-                if (!file) {
-                  return;
-                }
+              chooseLabel={translate("file.choose")}
+              emptyLabel={translate("file.none")}
+              onFile={(file) => {
                 const body = new FormData();
                 body.set("file", file);
                 void api<{ avatar_path: string }>("/account/avatar", { method: "POST", body })

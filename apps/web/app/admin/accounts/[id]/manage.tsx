@@ -6,6 +6,7 @@ import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
 import { api } from "../../../../lib/api";
+import { statusText } from "../../../../lib/format";
 import { useLocale } from "../../../../lib/locale";
 
 type AccountDetail = {
@@ -72,7 +73,7 @@ export function AccountManage({ id }: { id: string }) {
                     {event.event_name}
                   </Link>
                   {" · "}
-                  {event.event_status}
+                  {statusText(translate, event.event_status)}
                 </li>
               ))}
             </ul>

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { UploadPanel } from "../../../../components/upload-panel";
 
 export default function UploadPage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading upload</p>}>
+    <Suspense fallback={<LoadingText message="loading.upload" />}>
       <UploadScreen params={params} />
     </Suspense>
   );

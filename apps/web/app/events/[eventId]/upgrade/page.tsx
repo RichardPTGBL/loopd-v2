@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import { LoadingText } from "../../../../components/loading-text";
 import { EventUpgrade } from "../../../../components/event-upgrade";
 
 export default function UpgradePage({ params }: { params: Promise<{ eventId: string }> }) {
   return (
-    <Suspense fallback={<p className="px-6 py-8 text-sm text-muted-foreground">Loading plans</p>}>
+    <Suspense fallback={<LoadingText message="upgrade.loading" />}>
       <UpgradeScreen params={params} />
     </Suspense>
   );

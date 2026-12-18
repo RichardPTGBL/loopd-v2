@@ -8,6 +8,7 @@ import { Input } from "@loopd/ui/components/input";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { Shell, Status, sessionMessage } from "../../../components/shell";
 import { api } from "../../../lib/api";
+import { formatBytes, formatDate, statusText } from "../../../lib/format";
 import { useLocale } from "../../../lib/locale";
 
 type DirectoryRow = {
@@ -31,7 +32,7 @@ export default function AdminDirectoryPage() {
 }
 
 function Directory() {
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const [items, setItems] = useState<DirectoryRow[]>([]);
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
@@ -106,13 +107,13 @@ function Directory() {
                   {item.event_name}
                 </Link>
                 {" · "}
-                {item.event_status}
+                {statusText(translate, item.event_status ?? "")}
                 {" · "}
-                {item.storage_bytes} bytes
-                {item.event_closed_at ? ` · ${translate("common.closedInline", { date: item.event_closed_at })}` : ""}
+                {formatBytes(locale, item.storage_bytes)}
+                {item.event_closed_at ? ` · ${translate("common.closedInline", { date: formatDate(locale, item.event_closed_at) })}` : ""}
               </p>
             ) : (
-              <p className="mt-1 text-muted-foreground">No events</p>
+              <p className="mt-1 text-muted-foreground">{translate("directory.noEvents")}</p>
             )}
           </li>
         ))}

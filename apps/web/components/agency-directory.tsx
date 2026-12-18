@@ -7,7 +7,7 @@ import { Field } from "@loopd/ui/components/field";
 import { Input } from "@loopd/ui/components/input";
 import { NativeSelect } from "@loopd/ui/components/native-select";
 import { api } from "../lib/api";
-import { formatDate, statusText } from "../lib/format";
+import { formatBytes, formatDate, statusText } from "../lib/format";
 import { useLocale } from "../lib/locale";
 import { sessionMessage, Status } from "./shell";
 
@@ -73,7 +73,7 @@ const [directory, setDirectory] = useState<Directory | null>(null);
     <section className="mt-8 flex max-w-3xl flex-col gap-4">
       {directory ? (
         <p className="text-sm font-semibold">
-          {translate("directory.storage", { used: formatBytes(directory.storage_bytes, translate), cap: formatBytes(directory.storage_cap_bytes, translate) })}
+          {translate("directory.storage", { used: formatBytes(locale, directory.storage_bytes), cap: formatBytes(locale, directory.storage_cap_bytes) })}
           {price ? ` · ${translate("directory.price", { price })}` : ""}
         </p>
       ) : null}
@@ -116,7 +116,7 @@ const [directory, setDirectory] = useState<Directory | null>(null);
                 {" · "}
                 {statusText(translate, item.event_status ?? "")}
                 {" · "}
-                {formatBytes(item.storage_bytes, translate)}
+                {formatBytes(locale, item.storage_bytes)}
                 {item.event_end_at ? ` · ${translate("directory.ends", { date: formatDate(locale, item.event_end_at) })}` : ""}
                 {item.event_closed_at ? ` · ${translate("directory.closed", { date: formatDate(locale, item.event_closed_at) })}` : ""}
               </p>
@@ -129,15 +129,4 @@ const [directory, setDirectory] = useState<Directory | null>(null);
       {message ? <Status message={message} /> : null}
     </section>
   );
-}
-
-function formatBytes(value: string, translate: ReturnType<typeof useLocale>["translate"]): string {
-  const bytes = Number(value);
-  if (!Number.isFinite(bytes)) {
-    return value;
-  }
-  if (bytes >= 1_000_000_000) {
-    return translate("bundle.storage", { gb: bytes / 1_000_000_000 });
-  }
-  return translate("directory.bytes", { value: bytes });
 }

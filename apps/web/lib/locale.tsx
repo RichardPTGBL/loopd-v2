@@ -174,3 +174,13 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
     </label>
   );
 }
+
+/** Language for text shown outside a LocaleProvider: the stored visitor choice, else the browser language. */
+export function useVisitorLocale(): Locale {
+  const stored = useSyncExternalStore(
+    subscribeGuestLocale,
+    () => window.localStorage.getItem(visitorStorageKey) ?? window.navigator.language.split("-")[0],
+    serverGuestLocale,
+  );
+  return normalizeLocale(stored);
+}

@@ -444,7 +444,18 @@ export type MessageKey =
   | "theme.label"
   | "theme.light"
   | "theme.dark"
-  | "theme.darkSwitch";
+  | "theme.darkSwitch"
+  | "loading.account"
+  | "loading.upload"
+  | "loading.settings"
+  | "loading.signIn"
+  | "loading.photos"
+  | "loading.invite"
+  | "loading.agency"
+  | "loading.billing"
+  | "file.choose"
+  | "file.none"
+  | "error.network_error";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -896,6 +907,17 @@ const en: Catalog = {
   "theme.light": "Light",
   "theme.dark": "Dark",
   "theme.darkSwitch": "Dark theme",
+  "loading.account": "Loading account",
+  "loading.upload": "Loading upload",
+  "loading.settings": "Loading settings",
+  "loading.signIn": "Loading sign-in",
+  "loading.photos": "Loading photos",
+  "loading.invite": "Loading invite",
+  "loading.agency": "Loading agency",
+  "loading.billing": "Loading billing",
+  "file.choose": "Choose file",
+  "file.none": "No file chosen",
+  "error.network_error": "Cannot reach the server. Check your connection and try again.",
 };
 
 const de: Catalog = {
@@ -1344,6 +1366,17 @@ const de: Catalog = {
   "theme.light": "Hell",
   "theme.dark": "Dunkel",
   "theme.darkSwitch": "Dunkles Design",
+  "loading.account": "Konto wird geladen",
+  "loading.upload": "Upload wird geladen",
+  "loading.settings": "Einstellungen werden geladen",
+  "loading.signIn": "Anmeldung wird geladen",
+  "loading.photos": "Fotos werden geladen",
+  "loading.invite": "Einladung wird geladen",
+  "loading.agency": "Agentur wird geladen",
+  "loading.billing": "Abrechnung wird geladen",
+  "file.choose": "Datei wählen",
+  "file.none": "Keine Datei ausgewählt",
+  "error.network_error": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
 };
 
 const ar: Catalog = {
@@ -1792,6 +1825,17 @@ const ar: Catalog = {
   "theme.light": "فاتح",
   "theme.dark": "داكن",
   "theme.darkSwitch": "السمة الداكنة",
+  "loading.account": "جارٍ تحميل الحساب",
+  "loading.upload": "جارٍ تحميل صفحة الرفع",
+  "loading.settings": "جارٍ تحميل الإعدادات",
+  "loading.signIn": "جارٍ تحميل تسجيل الدخول",
+  "loading.photos": "جارٍ تحميل الصور",
+  "loading.invite": "جارٍ تحميل الدعوة",
+  "loading.agency": "جارٍ تحميل الوكالة",
+  "loading.billing": "جارٍ تحميل الفوترة",
+  "file.choose": "اختر ملفًا",
+  "file.none": "لم يتم اختيار ملف",
+  "error.network_error": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
 };
 
 const fr: Catalog = {
@@ -2242,6 +2286,17 @@ const fr: Catalog = {
   "theme.light": "Clair",
   "theme.dark": "Sombre",
   "theme.darkSwitch": "Thème sombre",
+  "loading.account": "Chargement du compte",
+  "loading.upload": "Chargement de l'envoi",
+  "loading.settings": "Chargement des paramètres",
+  "loading.signIn": "Chargement de la connexion",
+  "loading.photos": "Chargement des photos",
+  "loading.invite": "Chargement de l'invitation",
+  "loading.agency": "Chargement de l'agence",
+  "loading.billing": "Chargement de la facturation",
+  "file.choose": "Choisir un fichier",
+  "file.none": "Aucun fichier choisi",
+  "error.network_error": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
 };
 
 const es: Catalog = {
@@ -2692,6 +2747,17 @@ const es: Catalog = {
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
   "theme.darkSwitch": "Tema oscuro",
+  "loading.account": "Cargando cuenta",
+  "loading.upload": "Cargando subida",
+  "loading.settings": "Cargando ajustes",
+  "loading.signIn": "Cargando inicio de sesión",
+  "loading.photos": "Cargando fotos",
+  "loading.invite": "Cargando invitación",
+  "loading.agency": "Cargando agencia",
+  "loading.billing": "Cargando facturación",
+  "file.choose": "Elegir archivo",
+  "file.none": "Ningún archivo elegido",
+  "error.network_error": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
 };
 
 const ru: Catalog = {
@@ -3142,6 +3208,17 @@ const ru: Catalog = {
   "theme.light": "Светлая",
   "theme.dark": "Тёмная",
   "theme.darkSwitch": "Тёмная тема",
+  "loading.account": "Загрузка аккаунта",
+  "loading.upload": "Загрузка страницы выгрузки",
+  "loading.settings": "Загрузка настроек",
+  "loading.signIn": "Загрузка входа",
+  "loading.photos": "Загрузка фото",
+  "loading.invite": "Загрузка приглашения",
+  "loading.agency": "Загрузка агентства",
+  "loading.billing": "Загрузка оплаты",
+  "file.choose": "Выбрать файл",
+  "file.none": "Файл не выбран",
+  "error.network_error": "Не удаётся связаться с сервером. Проверьте подключение и повторите попытку.",
 };
 
 const vi: Catalog = {
@@ -3592,6 +3669,17 @@ const vi: Catalog = {
   "theme.light": "Sáng",
   "theme.dark": "Tối",
   "theme.darkSwitch": "Giao diện tối",
+  "loading.account": "Đang tải tài khoản",
+  "loading.upload": "Đang tải trang tải lên",
+  "loading.settings": "Đang tải cài đặt",
+  "loading.signIn": "Đang tải trang đăng nhập",
+  "loading.photos": "Đang tải ảnh",
+  "loading.invite": "Đang tải lời mời",
+  "loading.agency": "Đang tải đại lý",
+  "loading.billing": "Đang tải thanh toán",
+  "file.choose": "Chọn tệp",
+  "file.none": "Chưa chọn tệp",
+  "error.network_error": "Không thể kết nối với máy chủ. Hãy kiểm tra kết nối và thử lại.",
 };
 
 const it: Catalog = {
@@ -4042,6 +4130,17 @@ const it: Catalog = {
   "theme.light": "Chiaro",
   "theme.dark": "Scuro",
   "theme.darkSwitch": "Tema scuro",
+  "loading.account": "Caricamento account",
+  "loading.upload": "Caricamento upload",
+  "loading.settings": "Caricamento impostazioni",
+  "loading.signIn": "Caricamento accesso",
+  "loading.photos": "Caricamento foto",
+  "loading.invite": "Caricamento invito",
+  "loading.agency": "Caricamento agenzia",
+  "loading.billing": "Caricamento fatturazione",
+  "file.choose": "Scegli file",
+  "file.none": "Nessun file scelto",
+  "error.network_error": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
 };
 
 const hi: Catalog = {
@@ -4492,6 +4591,17 @@ const hi: Catalog = {
   "theme.light": "हल्का",
   "theme.dark": "गहरा",
   "theme.darkSwitch": "गहरी थीम",
+  "loading.account": "अकाउंट लोड हो रहा है",
+  "loading.upload": "अपलोड लोड हो रहा है",
+  "loading.settings": "सेटिंग्स लोड हो रही हैं",
+  "loading.signIn": "साइन-इन लोड हो रहा है",
+  "loading.photos": "फ़ोटो लोड हो रही हैं",
+  "loading.invite": "आमंत्रण लोड हो रहा है",
+  "loading.agency": "एजेंसी लोड हो रही है",
+  "loading.billing": "बिलिंग लोड हो रही है",
+  "file.choose": "फ़ाइल चुनें",
+  "file.none": "कोई फ़ाइल नहीं चुनी गई",
+  "error.network_error": "सर्वर तक नहीं पहुँच पा रहे हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
 };
 
 const pl: Catalog = {
@@ -4942,6 +5052,17 @@ const pl: Catalog = {
   "theme.light": "Jasny",
   "theme.dark": "Ciemny",
   "theme.darkSwitch": "Ciemny motyw",
+  "loading.account": "Ładowanie konta",
+  "loading.upload": "Ładowanie przesyłania",
+  "loading.settings": "Ładowanie ustawień",
+  "loading.signIn": "Ładowanie logowania",
+  "loading.photos": "Ładowanie zdjęć",
+  "loading.invite": "Ładowanie zaproszenia",
+  "loading.agency": "Ładowanie agencji",
+  "loading.billing": "Ładowanie rozliczeń",
+  "file.choose": "Wybierz plik",
+  "file.none": "Nie wybrano pliku",
+  "error.network_error": "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
 };
 
 const tr: Catalog = {
@@ -5392,6 +5513,17 @@ const tr: Catalog = {
   "theme.light": "Açık",
   "theme.dark": "Koyu",
   "theme.darkSwitch": "Koyu tema",
+  "loading.account": "Hesap yükleniyor",
+  "loading.upload": "Yükleme sayfası yükleniyor",
+  "loading.settings": "Ayarlar yükleniyor",
+  "loading.signIn": "Giriş yükleniyor",
+  "loading.photos": "Fotoğraflar yükleniyor",
+  "loading.invite": "Davet yükleniyor",
+  "loading.agency": "Ajans yükleniyor",
+  "loading.billing": "Faturalandırma yükleniyor",
+  "file.choose": "Dosya seç",
+  "file.none": "Dosya seçilmedi",
+  "error.network_error": "Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
 };
 
 export const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };
