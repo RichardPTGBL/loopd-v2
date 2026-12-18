@@ -14,5 +14,5 @@ The decisions already made, and the v1 gaps that v2 does not copy, are listed in
 
 - No literal colours: ESLint covers `apps/web`, `node scripts/check-colours.mjs` covers `packages/ui`. Use tokens.
 - `pnpm --filter web test:e2e` (after `pnpm --filter web build`) runs axe plus visual snapshots on the main screens, desktop and mobile, English and Arabic, plus dark theme in English. `VISUAL=off` skips snapshots.
-- Update baselines with `pnpm --filter web test:e2e --update-snapshots`. CI does the same via the manual `update_snapshots` run.
+- Baselines must come from the CI runner, not a local machine (fonts differ). After a UI change, run the `ci` workflow manually with `update_snapshots` on the branch; it commits the new images. That bot commit does not start a push run, so push any follow-up commit or run the workflow once more to confirm.
 - Add a screen to `apps/web/e2e/screens.ts` when you add a page.
