@@ -11,6 +11,8 @@ import { errorText } from "../lib/error-text";
 import { PageLoading } from "./page-loading";
 import { publicApi, readGuestSession, writeGuestSession, type PublicEvent } from "../lib/guest";
 
+const OTHER = "__other__";
+
 export function GuestSignIn({ eventId }: { eventId: string }) {
   const router = useRouter();
   const [event, setEvent] = useState<PublicEvent | null>(null);
@@ -58,6 +60,7 @@ function GuestSignInBody({
   const [consent, setConsent] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [otherChosen, setOtherChosen] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState(missing ? translate("guest.notFound") : "");
   const fields = [...(event?.custom_datafields ?? [])].sort((a, b) => a.position - b.position);
 
@@ -113,8 +116,12 @@ function GuestSignInBody({
                 {field.type === "list" ? (
                   <NativeSelect
                     required={field.required}
-                    value={answers[field.id] ?? ""}
-                    onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
+                    value={otherChosen[field.id] ? OTHER : answers[field.id] ?? ""}
+                    onChange={(input) => {
+                      const choseOther = input.target.value === OTHER;
+                      setOtherChosen({ ...otherChosen, [field.id]: choseOther });
+                      setAnswers({ ...answers, [field.id]: choseOther ? "" : input.target.value });
+                    }}
                   >
                     <option value="">{translate("guest.choose")}</option>
                     {(field.list_options ?? []).map((option) => (
@@ -122,6 +129,7 @@ function GuestSignInBody({
                         {option}
                       </option>
                     ))}
+                    {field.allow_other ? <option value={OTHER}>{translate("guest.other")}</option> : null}
                   </NativeSelect>
                 ) : (
                   <Input
@@ -138,11 +146,12 @@ function GuestSignInBody({
                   />
                 )}
               </Field>
-                {field.type === "list" && field.allow_other ? (
+                {field.type === "list" && otherChosen[field.id] ? (
                   <Input
+                    required={field.required}
                     aria-label={translate("guest.otherFor", { title: field.title })}
                     placeholder={translate("guest.other")}
-                    value={answers[field.id] && !(field.list_options ?? []).includes(answers[field.id]) ? answers[field.id] : ""}
+                    value={answers[field.id] ?? ""}
                     onChange={(input) => setAnswers({ ...answers, [field.id]: input.target.value })}
                   />
                 ) : null}
