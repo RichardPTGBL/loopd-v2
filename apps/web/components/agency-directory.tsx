@@ -106,7 +106,7 @@ const [directory, setDirectory] = useState<Directory | null>(null);
       </form>
       <ul className="flex flex-col gap-3">
         {directory?.items.map((item) => (
-          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm">
+          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm wrap-anywhere">
             <Link href={`/agency/accounts/${item.account_id}`} className="font-extrabold text-primary underline-offset-4 hover:underline">
               {item.account_name}
             </Link>

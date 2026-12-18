@@ -204,7 +204,7 @@ function EventUpgradeBody({ eventId }: { eventId: string }) {
             </label>
           </fieldset>
         ) : null}
-        <ul className="mt-6 grid max-w-4xl gap-4 md:grid-cols-3">
+        <ul className="mt-6 grid max-w-4xl grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-4">
           {plans.map((plan) => {
             const active = currentLevel === plan.id;
             const canBuy = plan.id !== "free" && planRankAbove(currentLevel, plan.id);

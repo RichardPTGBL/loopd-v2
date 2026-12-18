@@ -96,7 +96,7 @@ function Directory() {
       </form>
       <ul className="mt-6 flex max-w-4xl flex-col gap-3">
         {items.map((item) => (
-          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm">
+          <li key={`${item.account_id}-${item.event_uuid ?? "none"}`} className="glass rounded-2xl px-5 py-4 text-sm wrap-anywhere">
             <Link href={`/admin/accounts/${item.account_id}`} className="font-extrabold text-primary underline-offset-4 hover:underline">
               {item.account_name}
             </Link>

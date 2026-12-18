@@ -197,6 +197,13 @@ function ProfileBody() {
   );
 }
 
+/** First character of a name, upper-cased. Works on whole characters, so emoji stay intact and ß stays one letter. */
+function initial(name: string): string {
+  const first = [...name.trim()][0] ?? "";
+  const upper = first.toUpperCase();
+  return [...upper].length === 1 ? upper : first;
+}
+
 function initials(givenName: string, familyName: string) {
-  return `${givenName.charAt(0)}${familyName.charAt(0)}`.toUpperCase();
+  return `${initial(givenName)}${initial(familyName)}`;
 }

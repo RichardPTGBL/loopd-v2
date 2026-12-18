@@ -47,7 +47,7 @@ export function AccountManage({ id }: { id: string }) {
   return (
     <Shell>
       <main className="px-5 py-8 ps-6 md:ps-12">
-        <h1 className="text-3xl font-extrabold">{detail?.account.account_name ?? translate("admin.directory")}</h1>
+        <h1 className="text-3xl font-extrabold wrap-anywhere">{detail?.account.account_name ?? translate("admin.directory")}</h1>
         {detail ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -68,7 +68,7 @@ export function AccountManage({ id }: { id: string }) {
             </div>
             <ul className="mt-8 flex max-w-3xl flex-col gap-3 text-sm">
               {detail.events.map((event) => (
-                <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4">
+                <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4 wrap-anywhere">
                   <Link href={`/admin/events/${event.event_uuid}`} className="font-semibold text-primary underline-offset-4 hover:underline">
                     {event.event_name}
                   </Link>

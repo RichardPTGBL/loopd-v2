@@ -455,7 +455,8 @@ export type MessageKey =
   | "loading.billing"
   | "file.choose"
   | "file.none"
-  | "error.network_error";
+  | "error.network_error"
+  | "wall.video";
 
 type Catalog = Record<MessageKey, string>;
 
@@ -918,6 +919,7 @@ const en: Catalog = {
   "file.choose": "Choose file",
   "file.none": "No file chosen",
   "error.network_error": "Cannot reach the server. Check your connection and try again.",
+  "wall.video": "Video",
 };
 
 const de: Catalog = {
@@ -1377,6 +1379,7 @@ const de: Catalog = {
   "file.choose": "Datei wählen",
   "file.none": "Keine Datei ausgewählt",
   "error.network_error": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "wall.video": "Video",
 };
 
 const ar: Catalog = {
@@ -1836,6 +1839,7 @@ const ar: Catalog = {
   "file.choose": "اختر ملفًا",
   "file.none": "لم يتم اختيار ملف",
   "error.network_error": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
+  "wall.video": "فيديو",
 };
 
 const fr: Catalog = {
@@ -2297,6 +2301,7 @@ const fr: Catalog = {
   "file.choose": "Choisir un fichier",
   "file.none": "Aucun fichier choisi",
   "error.network_error": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+  "wall.video": "Vidéo",
 };
 
 const es: Catalog = {
@@ -2758,6 +2763,7 @@ const es: Catalog = {
   "file.choose": "Elegir archivo",
   "file.none": "Ningún archivo elegido",
   "error.network_error": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+  "wall.video": "Vídeo",
 };
 
 const ru: Catalog = {
@@ -3219,6 +3225,7 @@ const ru: Catalog = {
   "file.choose": "Выбрать файл",
   "file.none": "Файл не выбран",
   "error.network_error": "Не удаётся связаться с сервером. Проверьте подключение и повторите попытку.",
+  "wall.video": "Видео",
 };
 
 const vi: Catalog = {
@@ -3680,6 +3687,7 @@ const vi: Catalog = {
   "file.choose": "Chọn tệp",
   "file.none": "Chưa chọn tệp",
   "error.network_error": "Không thể kết nối với máy chủ. Hãy kiểm tra kết nối và thử lại.",
+  "wall.video": "Video",
 };
 
 const it: Catalog = {
@@ -4141,6 +4149,7 @@ const it: Catalog = {
   "file.choose": "Scegli file",
   "file.none": "Nessun file scelto",
   "error.network_error": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
+  "wall.video": "Video",
 };
 
 const hi: Catalog = {
@@ -4602,6 +4611,7 @@ const hi: Catalog = {
   "file.choose": "फ़ाइल चुनें",
   "file.none": "कोई फ़ाइल नहीं चुनी गई",
   "error.network_error": "सर्वर तक नहीं पहुँच पा रहे हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "wall.video": "वीडियो",
 };
 
 const pl: Catalog = {
@@ -5063,6 +5073,7 @@ const pl: Catalog = {
   "file.choose": "Wybierz plik",
   "file.none": "Nie wybrano pliku",
   "error.network_error": "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+  "wall.video": "Wideo",
 };
 
 const tr: Catalog = {
@@ -5524,6 +5535,7 @@ const tr: Catalog = {
   "file.choose": "Dosya seç",
   "file.none": "Dosya seçilmedi",
   "error.network_error": "Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
+  "wall.video": "Video",
 };
 
 export const catalogs: Record<string, Catalog> = { en, de, ar, fr, es, ru, vi, it, hi, pl, tr };

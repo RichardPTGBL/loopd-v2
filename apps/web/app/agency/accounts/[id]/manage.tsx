@@ -64,7 +64,7 @@ export function AccountView({ id }: { id: string }) {
           <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
           {translate("nav.agency")}
         </Link>
-        <h1 className="mt-4 text-3xl font-extrabold">{detail?.account.account_name ?? translate("nav.accountHeading")}</h1>
+        <h1 className="mt-4 text-3xl font-extrabold wrap-anywhere">{detail?.account.account_name ?? translate("nav.accountHeading")}</h1>
         {detail ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -89,7 +89,7 @@ export function AccountView({ id }: { id: string }) {
             ) : null}
             <ul className="mt-8 flex max-w-3xl flex-col gap-3 text-sm">
               {detail.events.map((event) => (
-                <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4">
+                <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4 wrap-anywhere">
                   <span className="font-semibold">{event.event_name}</span>
                   {" · "}
                   {statusText(translate, event.event_status)}

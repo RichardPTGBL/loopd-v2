@@ -6,6 +6,19 @@ import { publicApi, type GuestMedia, type PublicEvent } from "../lib/guest";
 
 const WALL_TYPES = new Set(["photo", "video", "text_post"]);
 
+/** Picture for an item: its thumbnail, else the file itself for photos. A video without a thumbnail has none. */
+function previewPath(item: GuestMedia): string | null {
+  return item.thumbnail_path ?? (item.content_type === "photo" ? item.content_path : null);
+}
+
+/** After a thumbnail fails, try the full file once. Re-assigning the same failing address would loop. */
+function fallBackToFile(image: HTMLImageElement, contentPath: string): void {
+  const full = new URL(mediaUrl(contentPath), window.location.href).href;
+  if (image.src !== full) {
+    image.src = full;
+  }
+}
+
 function mediaUrl(path: string) {
   return `/api${path}`;
 }
@@ -100,12 +113,12 @@ export function PhotoWall({ eventId }: { eventId: string }) {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden dark bg-background text-foreground">
-      {current && (current.content_type === "photo" || current.content_type === "video") ? (
+      {current && previewPath(current) ? (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 scale-110 bg-cover bg-center"
           style={{
-            backgroundImage: `url(${mediaUrl(current.thumbnail_path ?? current.content_path)})`,
+            backgroundImage: `url(${mediaUrl(previewPath(current) ?? "")})`,
             filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
             opacity: Math.min(opacity, 0.45),
           }}
@@ -114,7 +127,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
       <div aria-hidden className="absolute inset-0 bg-black" style={{ opacity: 1 - opacity * 0.85 }} />
 
       <div className="relative z-10 flex w-full max-w-7xl items-center justify-center gap-4 px-4">
-        {showSides && previous ? <SideThumb item={previous} label={tr("wall.text")} /> : null}
+        {showSides && previous ? <SideThumb item={previous} label={tr(previous.content_type === "video" ? "wall.video" : "wall.text")} /> : null}
 
         <div className="relative flex max-h-screen min-h-[40vh] w-full max-w-5xl flex-col items-center justify-center">
           {current?.content_type === "photo" ? (
@@ -124,9 +137,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
               alt={current.filename ?? tr("wall.photo")}
               className="max-h-[85vh] max-w-full object-contain"
               style={{ opacity }}
-              onError={(image) => {
-                image.currentTarget.src = mediaUrl(current.content_path);
-              }}
+              onError={(image) => fallBackToFile(image.currentTarget, current.content_path)}
             />
           ) : null}
 
@@ -152,7 +163,7 @@ export function PhotoWall({ eventId }: { eventId: string }) {
           ) : null}
         </div>
 
-        {showSides && next ? <SideThumb item={next} label={tr("wall.text")} /> : null}
+        {showSides && next ? <SideThumb item={next} label={tr(next.content_type === "video" ? "wall.video" : "wall.text")} /> : null}
       </div>
 
       {message ? <p className="glass absolute bottom-8 z-10 rounded-full px-4 py-1.5 text-sm">{tr(message)}</p> : null}
@@ -216,8 +227,8 @@ function WallVideo({
 }
 
 function SideThumb({ item, label }: { item: GuestMedia; label: string }) {
-  const src =
-    item.content_type === "text_post" ? null : mediaUrl(item.thumbnail_path ?? item.content_path);
+  const path = previewPath(item);
+  const src = path ? mediaUrl(path) : null;
 
   return (
     <div className="hidden h-40 w-28 shrink-0 overflow-hidden rounded-xl bg-foreground/10 md:block lg:h-52 lg:w-36">
@@ -227,11 +238,7 @@ function SideThumb({ item, label }: { item: GuestMedia; label: string }) {
           src={src}
           alt=""
           className="h-full w-full object-cover opacity-70"
-          onError={(image) => {
-            if (item.content_path) {
-              image.currentTarget.src = mediaUrl(item.content_path);
-            }
-          }}
+          onError={(image) => fallBackToFile(image.currentTarget, item.content_path)}
         />
       ) : (
         <div className="flex h-full items-center justify-center p-2 text-center text-xs text-muted-foreground">          {label}

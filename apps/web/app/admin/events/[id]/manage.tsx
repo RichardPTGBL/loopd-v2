@@ -42,7 +42,7 @@ export function EventManage({ id }: { id: string }) {
   return (
     <Shell>
       <main className="px-5 py-8 ps-6 md:ps-12">
-        <h1 className="text-3xl font-extrabold">{event?.event_name ?? translate("admin.directory")}</h1>
+        <h1 className="text-3xl font-extrabold wrap-anywhere">{event?.event_name ?? translate("admin.directory")}</h1>
         {event ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">

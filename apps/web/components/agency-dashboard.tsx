@@ -338,7 +338,7 @@ function AgencyBody() {
       <ul className="mt-8 flex max-w-3xl flex-col gap-3">
         {list?.items.map((item) => (
           <li key={item.id} className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-4">
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
               <p className="font-semibold">{item.account_name}</p>
               <Badge variant={item.suspended ? "attention" : "live"} className="self-start">
                 {item.suspended ? translate("agency.suspended") : translate("agency.active")}

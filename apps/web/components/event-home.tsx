@@ -58,7 +58,7 @@ function EventHomeBody({ eventId }: { eventId: string }) {
           {loading ? (
             <Skeleton className="h-10 w-64 max-w-full" aria-hidden="true" />
           ) : (
-            <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? translate("home.fallbackName")}</h1>
+            <h1 className="font-display text-3xl font-extrabold wrap-anywhere md:text-4xl">{event?.event_name ?? translate("home.fallbackName")}</h1>
           )}
           {event && (level === "free" || level === "plus" || level === "pro") ? (
             <PlanBadge level={level} className="uppercase tracking-wide">
