@@ -6,6 +6,7 @@ import { ArrowLeft, Download, Plus } from "lucide-react";
 import { Badge } from "@loopd/ui/components/badge";
 import { buttonVariants } from "@loopd/ui/components/button";
 import { PlanBadge } from "@loopd/ui/components/plan-badge";
+import { Skeleton } from "@loopd/ui/components/skeleton";
 import { api, type EventItem, type MediaItem } from "../lib/api";
 import { formatDate } from "../lib/format";
 import { useLocale } from "../lib/locale";
@@ -24,7 +25,7 @@ const planKeys = { free: "events.freePlan", plus: "events.plusPlan", pro: "event
 function EventHomeBody({ eventId }: { eventId: string }) {
   const { translate, locale } = useLocale();
   const [event, setEvent] = useState<EventItem | null>(null);
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -44,6 +45,7 @@ function EventHomeBody({ eventId }: { eventId: string }) {
   }, [eventId]);
 
   const level = event?.event_level;
+  const loading = !event && !message;
   return (
     <main className="px-5 py-8 ps-6 md:ps-12">
         <div className="mx-auto max-w-3xl">
@@ -53,7 +55,11 @@ function EventHomeBody({ eventId }: { eventId: string }) {
         </div>
         <section className="glass-strong mx-auto mt-4 flex max-w-3xl flex-col items-center gap-3 rounded-3xl px-6 py-12 text-center">
           <p className="text-sm text-muted-foreground">{translate("guest.madeWith")}</p>
-          <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? translate("home.fallbackName")}</h1>
+          {loading ? (
+            <Skeleton className="h-10 w-64 max-w-full" aria-hidden="true" />
+          ) : (
+            <h1 className="font-display text-3xl font-extrabold md:text-4xl">{event?.event_name ?? translate("home.fallbackName")}</h1>
+          )}
           {event && (level === "free" || level === "plus" || level === "pro") ? (
             <PlanBadge level={level} className="uppercase tracking-wide">
               {translate(planKeys[level])}
@@ -70,7 +76,11 @@ function EventHomeBody({ eventId }: { eventId: string }) {
             <Plus aria-hidden="true" />
             {translate("home.addToAlbum")}
           </Link>
-          <p className="text-sm text-muted-foreground">{translate("home.mediaCount", { count })}</p>
+          {count === null ? (
+            loading ? <Skeleton className="h-5 w-32" aria-hidden="true" /> : null
+          ) : (
+            <p className="text-sm text-muted-foreground">{translate("home.mediaCount", { count })}</p>
+          )}
         </section>
         <div className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-3">
           <Link href={`/events/${eventId}/photos`} className={buttonVariants({ variant: "secondary" })}>
@@ -91,7 +101,7 @@ function EventHomeBody({ eventId }: { eventId: string }) {
           </a>
         </div>
         {!event && !message ? (
-          <p className="mx-auto mt-6 max-w-3xl text-sm text-muted-foreground">{translate("home.loading")}</p>
+          <p role="status" className="sr-only">{translate("home.loading")}</p>
         ) : null}
         {message ? <div className="mx-auto mt-6 max-w-3xl"><Status message={message} /></div> : null}      </main>
   );

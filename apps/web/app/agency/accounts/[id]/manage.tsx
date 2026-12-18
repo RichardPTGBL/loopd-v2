@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { Shell, Status, sessionMessage } from "../../../../components/shell";
 import { api } from "../../../../lib/api";
+import { formatBytes, formatDate, statusText } from "../../../../lib/format";
 import { useLocale } from "../../../../lib/locale";
 
 type AccountDetail = {
@@ -29,7 +30,7 @@ type AccountDetail = {
 };
 
 export function AccountView({ id }: { id: string }) {
-  const { translate } = useLocale();
+  const { translate, locale } = useLocale();
   const [detail, setDetail] = useState<AccountDetail | null>(null);
   const [message, setMessage] = useState("");
   const [confirmingClose, setConfirmingClose] = useState(false);
@@ -61,23 +62,26 @@ export function AccountView({ id }: { id: string }) {
       <main className="px-5 py-8 ps-6 md:ps-12">
         <Link href="/agency" className={buttonVariants({ variant: "ghost", size: "sm" })}>
           <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-          Agency
+          {translate("nav.agency")}
         </Link>
-        <h1 className="mt-4 text-3xl font-extrabold">{detail?.account.account_name ?? "Account"}</h1>
+        <h1 className="mt-4 text-3xl font-extrabold">{detail?.account.account_name ?? translate("nav.accountHeading")}</h1>
         {detail ? (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
-              {detail.account.kind}
+              {statusText(translate, detail.account.kind)}
               {detail.account.suspended ? ` · ${translate("agency.suspended")}` : ""}
             </p>
             {subAccount ? (
               <div className="mt-6 flex flex-wrap gap-3">
-                <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/suspend`)}>
-                  {translate("agency.suspend")}
-                </Button>
-                <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/restore`)}>
-                  {translate("agency.restore")}
-                </Button>
+                {detail.account.suspended ? (
+                  <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/restore`)}>
+                    {translate("agency.restore")}
+                  </Button>
+                ) : (
+                  <Button type="button" variant="secondary" onClick={() => act(`/account/sub-accounts/${id}/suspend`)}>
+                    {translate("agency.suspend")}
+                  </Button>
+                )}
                 <Button type="button" variant="destructive" onClick={() => setConfirmingClose(true)}>
                   {translate("agency.close")}
                 </Button>
@@ -88,11 +92,11 @@ export function AccountView({ id }: { id: string }) {
                 <li key={event.event_uuid} className="glass rounded-2xl px-5 py-4">
                   <span className="font-semibold">{event.event_name}</span>
                   {" · "}
-                  {event.event_status}
+                  {statusText(translate, event.event_status)}
                   {" · "}
-                  {event.storage_bytes} bytes
-                  {event.event_end_at ? ` · ${translate("common.endsInline", { date: event.event_end_at })}` : ""}
-                  {event.event_closed_at ? ` · ${translate("common.closedInline", { date: event.event_closed_at })}` : ""}
+                  {formatBytes(locale, event.storage_bytes)}
+                  {event.event_end_at ? ` · ${translate("common.endsInline", { date: formatDate(locale, event.event_end_at) })}` : ""}
+                  {event.event_closed_at ? ` · ${translate("common.closedInline", { date: formatDate(locale, event.event_closed_at) })}` : ""}
                 </li>
               ))}
             </ul>
