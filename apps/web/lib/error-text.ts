@@ -8,8 +8,12 @@ const codePattern = /^[a-z][a-z0-9_]*$/;
  * Turns an API error code (snake_case) into a translated sentence.
  * Text that is not a code passes through, so already-translated messages are safe to wrap.
  */
+export function isErrorCode(message: string): boolean {
+  return codePattern.test(message);
+}
+
 export function errorText(translate: Translate, message: string): string {
-  if (!codePattern.test(message)) {
+  if (!isErrorCode(message)) {
     return message;
   }
   const key = `error.${message}`;

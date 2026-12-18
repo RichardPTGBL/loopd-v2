@@ -32,3 +32,23 @@ export const Language = meta.story({
     </div>
   ),
 });
+
+const zones = Array.from({ length: 60 }, (_, i) => ({ value: `zone-${i + 1}`, label: `Time zone ${i + 1}` }));
+
+export const LongList = meta.story({
+  render: () => (
+    <div className="glass flex w-80 flex-col gap-2 rounded-2xl p-6">
+      <Label htmlFor="zone">Time zone</Label>
+      <Select defaultValue="zone-1" items={zones}>
+        <SelectTrigger id="zone" aria-label="Time zone">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {zones.map((z) => (
+            <SelectItem key={z.value} value={z.value}>{z.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  ),
+});

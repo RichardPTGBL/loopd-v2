@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Button } from "@loopd/ui/components/button";
 import { ConfirmDialog } from "@loopd/ui/components/confirm-dialog";
 import { CheckField, Field } from "@loopd/ui/components/field";
@@ -15,6 +15,7 @@ import { Skeleton } from "@loopd/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@loopd/ui/components/tabs";
 import { Textarea } from "@loopd/ui/components/textarea";
 import { api, type EventItem } from "../lib/api";
+import { notify } from "../lib/notify";
 import { useLocale } from "../lib/locale";
 import { statusText } from "../lib/format";
 import { sessionMessage, Shell, Status } from "./shell";
@@ -102,6 +103,18 @@ function EventSettingsBody({ eventId, tab }: { eventId: string; tab: string }) {
   const [event, setEvent] = useState<EventSettings | null>(null);
   const [message, setMessage] = useState("");
 
+  /** Results appear as toasts. The signed-out notice stays inline because it carries a recovery button. */
+  const say = useCallback(
+    (value: string) => {
+      if (value === "signed_out") {
+        setMessage(value);
+      } else {
+        notify(translate, value);
+      }
+    },
+    [translate],
+  );
+
   useEffect(() => {
     void api<EventSettings>(`/events/${eventId}`)
       .then((found) => {
@@ -133,16 +146,16 @@ function EventSettingsBody({ eventId, tab }: { eventId: string; tab: string }) {
           <div className="mt-8 flex flex-col gap-8">
             {active === "general" ? (
               <>
-                <GeneralForm event={event} onMessage={setMessage} />
-                <WelcomeForm event={event} onMessage={setMessage} />
+                <GeneralForm event={event} onMessage={say} />
+                <WelcomeForm event={event} onMessage={say} />
               </>
             ) : null}
-            {active === "appearance" ? <AppearanceForm event={event} onMessage={setMessage} /> : null}
-            {active === "photo-wall" ? <WallForm event={event} onMessage={setMessage} /> : null}
-            {active === "moderation" ? <ModerationForm event={event} onMessage={setMessage} /> : null}
+            {active === "appearance" ? <AppearanceForm event={event} onMessage={say} /> : null}
+            {active === "photo-wall" ? <WallForm event={event} onMessage={say} /> : null}
+            {active === "moderation" ? <ModerationForm event={event} onMessage={say} /> : null}
           </div>
         ) : null}
-        {event && active === "collaborators" ? <Collaborators eventId={eventId} onMessage={setMessage} /> : null}
+        {event && active === "collaborators" ? <Collaborators eventId={eventId} onMessage={say} /> : null}
       </main>
   );
 }

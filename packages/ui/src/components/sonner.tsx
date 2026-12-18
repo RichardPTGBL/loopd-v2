@@ -1,14 +1,23 @@
 "use client"
 
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import type * as React from "react"
+
+import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
       className="toaster"
+      style={
+        {
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
+        } as React.CSSProperties
+      }
       toastOptions={{
         classNames: {
-          toast: "glass-strong! rounded-xl! text-foreground! border-border! font-sans!",
+          toast: "glass-strong rounded-xl! text-foreground! border-border! font-sans!",
           description: "text-muted-foreground!",
         },
       }}
@@ -17,4 +26,4 @@ function Toaster(props: ToasterProps) {
   )
 }
 
-export { Toaster }
+export { Toaster, toast }

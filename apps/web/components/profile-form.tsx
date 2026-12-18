@@ -12,6 +12,7 @@ import { NativeSelect } from "@loopd/ui/components/native-select";
 import { Switch } from "@loopd/ui/components/switch";
 import { api, mediaUrl } from "../lib/api";
 import { useLocale } from "../lib/locale";
+import { notify } from "../lib/notify";
 import { applyTheme, useTheme } from "../lib/theme";
 import { sessionMessage, Shell, Status } from "./shell";
 
@@ -43,6 +44,15 @@ function ProfileBody() {
   const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  /** Results appear as toasts. The signed-out notice stays inline because it carries a recovery button. */
+  function say(value: string) {
+    if (value === "signed_out") {
+      setMessage(value);
+    } else {
+      notify(translate, value);
+    }
+  }
 
   useEffect(() => {
     void api<AccountProfile>("/account")
@@ -77,9 +87,9 @@ function ProfileBody() {
               .then((saved) => {
                 setProfile(saved);
                 applyLocale(normalizeLocale(saved.locale));
-                setMessage(translate("common.saved"));
+                say(translate("common.saved"));
               })
-              .catch((error: unknown) => setMessage(sessionMessage(error)));
+              .catch((error: unknown) => say(sessionMessage(error)));
           }}
         >
           <Field label={translate("profile.givenName")}>
@@ -108,7 +118,7 @@ function ProfileBody() {
                   const next = dark ? "dark" : "light";
                   applyTheme(next);
                   api("/users/theme", { method: "PUT", body: JSON.stringify({ theme: next }) }).catch((error: unknown) =>
-                    setMessage(sessionMessage(error)),
+                    say(sessionMessage(error)),
                   );
                 }}
               />
@@ -137,9 +147,9 @@ function ProfileBody() {
                 void api<{ avatar_path: string }>("/account/avatar", { method: "POST", body })
                   .then((saved) => {
                     setAvatarPath(saved.avatar_path);
-                    setMessage(translate("profile.avatarUploaded"));
+                    say(translate("profile.avatarUploaded"));
                   })
-                  .catch((error: unknown) => setMessage(sessionMessage(error)));
+                  .catch((error: unknown) => say(sessionMessage(error)));
               }}
             />
           </div>
@@ -157,7 +167,7 @@ function ProfileBody() {
               .then(() => {
                 window.location.href = "/events";
               })
-              .catch((error: unknown) => setMessage(sessionMessage(error)));
+              .catch((error: unknown) => say(sessionMessage(error)));
           }}
         >
           {translate("common.signOut")}
@@ -178,7 +188,7 @@ function ProfileBody() {
             .then(() => {
               window.location.href = "/events";
             })
-            .catch((error: unknown) => setMessage(sessionMessage(error)));
+            .catch((error: unknown) => say(sessionMessage(error)));
         }}
       />
     </main>
