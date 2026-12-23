@@ -36,7 +36,7 @@ rsync -a --delete \
   /Volumes/Data/Projects/loopd-v2/ "$LOOPD_BUILD_CONTEXT/"
 ```
 
-Web/worker builders also use remote `ssh://loopd-staging-builder` (amd64) to avoid QEMU Next.js segfaults.
+Web/worker build locally on amd64 hosts (WSL, Linux). On Apple Silicon set `LOOPD_REMOTE_BUILDER=ssh://loopd-staging-builder` in `.env` to avoid QEMU Next.js segfaults; that alias is a per-machine `~/.ssh/config` entry, not in git.
 
 Deploy after images exist in the registry (GitLab `build:*` jobs):
 

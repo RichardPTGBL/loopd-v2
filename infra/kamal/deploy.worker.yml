@@ -26,8 +26,11 @@ registry:
 
 builder:
   arch: amd64
-  remote: ssh://loopd-staging-builder
+  # Apple Silicon: set LOOPD_REMOTE_BUILDER (Next.js segfaults under local QEMU). amd64 hosts build locally.
+<% if ENV["LOOPD_REMOTE_BUILDER"].to_s != "" %>
+  remote: <%= ENV["LOOPD_REMOTE_BUILDER"] %>
   local: false
+<% end %>
   # Prefer a clean local APFS tree (see README) — /Volumes/... AppleDouble ._* breaks buildx.
   dockerfile: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>/apps/worker/Dockerfile
   context: <%= ENV.fetch("LOOPD_BUILD_CONTEXT", "../..") %>
